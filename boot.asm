@@ -13,7 +13,7 @@
 
 [org 0x7c00] 
     pusha                           ; Read sectors from disk; place directly after boot sector
-    mov ax, 0x0203                  ; ah = 0x02 "Read sectors from drive", al = 3 sectors to read
+    mov ax, 0x0280                  ; ah = 0x02 "Read sectors from drive", al = 128 sectors to read
     inc cx
     inc cx                          ; cl = Sector 2
     xor dh, dh                      ; dl = drive 0, dh = head 0
@@ -30,11 +30,13 @@
     ;mov di, 0x4000
     ;int 0x10
 
+    xor ax, ax
+    mov es, ax
     mov edi, PML4T_ADDR             ; Clear page table
     mov cr3, edi
-    ;mov ecx, PT_SIZE
-    ;rep stosd
-    ;mov edi, cr3
+    mov ecx, PT_SIZE
+    rep stosd
+    mov edi, cr3
 
     mov dword [PML4T_ADDR], 0x2003  ; Link first entries of each table
     mov dword [PDPT_ADDR], 0x3003
@@ -98,15 +100,18 @@ dd gdt
 
 [bits 64]
 start_long_mode:
+    mov ax, DATA_SEG                ; Set up segment registers for data segment
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    mov ss, ax
+
     xor ecx, ecx                    ; Enable x87/SSE/AVX
     xgetbv
     or eax, 7
     xsetbv
 
-    vpcmpeqd ymm0, ymm0, ymm0
-
-    xor eax, eax
-    ;mov rax, 0x0444044304420441
+    mov rax, 0x0441044104410441
     mov edi, 0xb8000
     mov ecx, 0x1f4
     rep stosq
