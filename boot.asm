@@ -25,10 +25,10 @@
     ;mov bx, 0x411f
     ;int 0x10
 
-    ;mov ax, 0x4f01                  ;
-    ;mov cx, 0x411f
-    ;mov di, 0x4000
-    ;int 0x10
+    mov ax, 0x4f01                  ; Collect video mode info
+    mov cx, 0x411f
+    mov di, 0x5000
+    int 0x10
 
     xor ax, ax
     mov es, ax
