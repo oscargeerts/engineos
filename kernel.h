@@ -1,4 +1,4 @@
 #pragma once
 
-void die();
+__attribute((noreturn)) void die();
 int main();

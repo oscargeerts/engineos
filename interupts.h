@@ -1,0 +1,29 @@
+#include <stddef.h>
+#include "stdint.h"
+
+#include "kernel.h"
+#include "memory.h"
+#include "io.h"
+
+#define IDT_MAX_INTERUPTS 0x100
+#define GDT_CS_OFFSET 0x8
+
+typedef struct {
+	uint16_t    isr_low;
+	uint16_t    kernel_cs;
+	uint8_t	    ist;
+	uint8_t     attributes;
+	uint16_t    isr_mid;
+	uint32_t    isr_high;
+	uint32_t    reserved;
+} __attribute__((packed)) idt_entry_t;
+
+typedef struct {
+	uint16_t	limit;
+	uint64_t	base;
+} __attribute__((packed)) idtr_t;
+
+__attribute((noreturn)) void exception_no_err_handler(void);
+__attribute((noreturn)) void exception_err_handler(uint64_t err);
+void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr);
+void idt_init();

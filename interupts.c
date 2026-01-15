@@ -1,0 +1,51 @@
+#include <stddef.h>
+#include "stdint.h"
+
+#include "kernel.h"
+#include "memory.h"
+#include "io.h"
+#include "print.h"
+
+#include "interupts.h"
+
+static idtr_t idtr;
+__attribute((aligned(0x10))) static idt_entry_t idt[256];
+extern void* isr_stub_table[32];
+
+__attribute((noreturn)) void exception_no_err_handler(void) {
+    die();
+}
+
+__attribute((noreturn)) void exception_err_handler(uint64_t err) {
+    tnewline();
+    tputs("Fatal: unhandled exception\nError code: ");
+    tprint_hex(err);
+    die();
+}
+
+void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
+    uint64_t handler = (uint64_t)handler_ptr;
+
+    idt_entry_t* idt_entry = &idt[id];
+
+	idt_entry->isr_low = handler & 0xffff;
+	idt_entry->kernel_cs = GDT_CS_OFFSET;
+	idt_entry->ist = 0;
+	idt_entry->attributes = attr;
+	idt_entry->isr_mid = handler >> 16 & 0xffff;
+	idt_entry->isr_high = handler >> 32;
+	idt_entry->reserved = 0;
+
+    return;
+}
+
+void idt_init() {
+    idtr.base = (uint64_t)idt;
+    idtr.limit = sizeof(idt_entry_t)*IDT_MAX_INTERUPTS - 1;
+
+    for (int v = 0; v < 32; v++) {
+        idt_set_handler(v, isr_stub_table[v], 0x8e);
+    }
+
+    __asm__ volatile("lidt %0; sti"::"m"(idtr));
+}
