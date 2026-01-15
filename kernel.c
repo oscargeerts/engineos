@@ -1,4 +1,6 @@
 #include <stdint.h>
+#include "io.h"
+#include "memory.h"
 #include "print.h"
 #include "vesa.h"
 
@@ -7,12 +9,26 @@ void die() {
 }
 
 int main() {
-    //fill_screen_white();
     tclear();
-    print_mode_info();
-    //tprint_hex(0x1234);
- 
-    //tputs("Hello from tputs!\nHello from newline!\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\nsup\n\n\n\n\nbruh");
+
+    BGA_set_res(640, 480, VBE_DISPI_BPP_32);
+    //set_BGA_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
+    tprint_hex(read_BGA_register(VBE_DISPI_INDEX_ID));
+    tnewline();
+
+    void* framebuffer = BGA_get_framebuffer();
+    tprint_hex((uint64_t)framebuffer);
+
+    /*
+    for (size_t i = 0x30000000;; i += 0x100000) {
+        tprint_hex(i);
+        tputs(" ");
+        tprint_hex(*(uint64_t*)i);
+        tnewline();
+    }
+    */
+
+    //memset(framebuffer, 0xff, 0x1000);//0x12e5800);
 
     die();
 }

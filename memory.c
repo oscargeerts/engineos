@@ -64,6 +64,16 @@ void* get_paddress(void* laddress) {
     return 0;
 }
 
-void map_laddress(void* paddress, void* laddress, unsigned int flags) {
+void map_vaddress(void* paddress_ptr, void* vaddress_ptr, unsigned int flags) {
+    uint64_t paddress = (uint64_t)paddress_ptr & 0xfffffffffffff000;
+    uint64_t vaddress = (uint64_t)vaddress_ptr & 0xfffffffffffff000;
+
+    uint64_t pml4_addr = vaddress >> 39;
+    uint64_t pdp_addr = vaddress >> 30 & 0x1ff;
+    uint64_t pd_addr = vaddress >> 21 & 0x1ff;
+    uint64_t pt_addr = vaddress >> 12 & 0xfff;
+
+    uint64_t* pml4_entry;
+
     return;
 }
