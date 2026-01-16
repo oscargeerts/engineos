@@ -1,11 +1,11 @@
 #include <stddef.h>
 #include <stdint.h>
+
+#include "print.h"
+
 #include "memory.h"
 
 void* memset(void* s, uint8_t c, size_t n){
-    if (s == NULL) return NULL;
-    if (n == 0) return NULL;
-
     for (size_t i = 0; i < n; i++) {
         ((uint8_t*)s)[i] = c;
     }
@@ -76,4 +76,18 @@ void map_vaddress(void* paddress_ptr, void* vaddress_ptr, unsigned int flags) {
     uint64_t* pml4_entry;
 
     return;
+}
+
+void idpage_map_4gb() {
+    uint64_t* pml4 = (uint64_t*)PML4T_ADDR;
+    uint64_t* pdpt = (uint64_t*)BOOT_PDPT_ADDR;
+
+    for (uint64_t i = 1; i < 4; i++) {
+        pdpt[i] = 0x300000 + 0x1000*i | 0x23;
+
+        uint64_t* pdt = (uint64_t*)(pdpt[i] & 0xffffffffffffff00);
+        for (int j = 0; j < 1<<9; j++) {
+            pdt[j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x83);
+        }
+    }
 }

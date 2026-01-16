@@ -32,7 +32,7 @@ void print_mode_info() {
 void fill_screen_white() {
     size_t framebuffer_size = vbe_mode_info_ptr->width*vbe_mode_info_ptr->height*vbe_mode_info_ptr->bpp;
     //*(uint64_t*)vbe_mode_info_ptr->framebuffer = 0xffffffffffffffff;
-    //memset((void*)(uint64_t)vbe_mode_info_ptr->framebuffer, 0xff, framebuffer_size);
+    memset((void*)(uint64_t)vbe_mode_info_ptr->framebuffer, 0xff, 0x4000);//framebuffer_size);
 }
 
 uint16_t read_BGA_register(uint8_t idx) {
@@ -60,5 +60,5 @@ void* BGA_get_framebuffer() {
         if (PCI_get_vendor_device_info(bus, dev) == BGA_PCI_ID) break;
     }
 
-    return (void*)(uint64_t)PCI_read_at_offset(bus, dev, PCI_BAR0_OFFSET);
+    return (void*)((uint64_t)PCI_read_at_offset(bus, dev, PCI_BAR0_OFFSET) & 0xfffffffffffffff0);
 }

@@ -8,6 +8,13 @@
 #define IDT_MAX_INTERUPTS 0x100
 #define GDT_CS_OFFSET 0x8
 
+#define PIC1_COMMAND 0x20
+#define PIC1_DATA 0x21
+#define PIC2_COMMAND 0xA0
+#define PIC2_DATA 0xA1
+
+#define PIC_EOI 0x20
+
 typedef struct {
 	uint16_t    isr_low;
 	uint16_t    kernel_cs;
@@ -23,7 +30,12 @@ typedef struct {
 	uint64_t	base;
 } __attribute__((packed)) idtr_t;
 
-__attribute((noreturn)) void exception_no_err_handler(void);
-__attribute((noreturn)) void exception_err_handler(uint64_t err);
+__attribute((noreturn)) void exception_no_err_handler(uint64_t vector);
+__attribute((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);
 void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr);
 void idt_init();
+
+void PIC_disable();
+
+void page_fault_handler(uint64_t err);
+__attribute((noreturn)) void double_fault_handler(uint64_t err);

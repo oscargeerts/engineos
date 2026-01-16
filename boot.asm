@@ -21,21 +21,6 @@
     int 0x13
     popa
 
-    ;mov ax, 0x4f00                  ; Collect list of video modes
-    ;mov di, 0x5000
-    ;int 0x10
-
-    ;mov ax, 0x4f01                  ; Collect video mode info
-    ;mov cx, 0x411f
-    ;mov di, 0x6000
-    ;int 0x10
-
-    ;mov ax, 0x4f02                  ; Set 1600x1200x24 video mode
-    ;mov bx, 0x411f
-    ;int 0x10
-
-
-
     xor ax, ax
     ;mov es, ax
     mov edi, PML4T_ADDR             ; Clear page table
@@ -89,14 +74,14 @@ code_desc:
     dw 0xffff      ; First 16 bits of limit
     dw 0x0000      ; First 24 bits of base
     db 0x00        ; ^ 
-    db 0b10011010  ; Present, Privilege, Type, Type flags
+    db 0b10011011  ; Present, Privilege, Type, Type flags
     db 0b10101111  ; Other, final 4 bits of limit
     db 0
 data_desc: 
     dw 0xffff      ; First 16 bits of limit
     dw 0x0000      ; First 24 bits of base
     db 0x00        ; ^ 
-    db 0b10010010  ; Present, Privilege, Type, Type flags
+    db 0b10010011  ; Present, Privilege, Type, Type flags
     db 0b11001111  ; Other, final 4 bits of limit
     db 0
 gdt_desc:
@@ -124,13 +109,6 @@ start_long_mode:
 
     mov ebp, 0x90000
     mov esp, ebp
-
-    ;mov eax, 0x80000000
-    ;mov dx, 0x0cf8
-    ;out dx, eax
-    ;mov dx, 0x0cfc
-    ;in eax, dx
-    ;mov dword [0x6000], eax
 
     jmp 0x7e00
 

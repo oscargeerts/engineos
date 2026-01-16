@@ -59,6 +59,10 @@ int tputs(char* str) {
         }
         *curr_pos = colour << 8 | str[i];
         curr_pos++;
+        if (get_position() == ((COLS-1)<<8|(ROWS-1))) {
+            tscroll();
+            set_position(0, ROWS-1);
+        }
     }
 
     return i;

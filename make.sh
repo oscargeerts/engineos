@@ -1,7 +1,7 @@
 nasm -f bin -o boot.bin boot.asm
 nasm -f elf64 -o kernel_entry.o kernel_entry.asm
 nasm -f elf64 -o idt.o idt.asm
-x86_64-elf-gcc -ffreestanding -masm=intel -ggdb3 -O2 -c \
+x86_64-elf-gcc -ffreestanding -nostdlib -nostartfiles -masm=intel -mno-red-zone -ggdb3 -O2 -c \
     kernel.c kernel.h \
     memory.c memory.h \
     print.c print.h \
@@ -20,4 +20,4 @@ x86_64-elf-ld -o kernel.bin -Ttext 0x7e00 --oformat binary \
 cat boot.bin kernel.bin > engineos.bin
 #truncate -s 16K engineos.bin
 
-qemu-system-x86_64 -cpu host -enable-kvm -vga std -m 16g -drive format=raw,file=engineos.bin -full-screen #-nographic -s -S
+qemu-system-x86_64 -cpu max -vga std -m 16g -drive format=raw,file=engineos.bin -full-screen -D qemu.log -d int,in_asm #-s -S -nographic
