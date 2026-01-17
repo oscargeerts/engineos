@@ -20,10 +20,10 @@ int main() {
 
     uint32_t* framebuffer = BGA_get_framebuffer();
     kp_puts(framebuffer, "Hello from graphical terminal!\nHello from newline!\n");
-    kp_print_hex(framebuffer, 0x123456789);
+    kp_printf(framebuffer, "Printf hex numbers: %x %x %x!\n", 0x123456789, 0x987654321, 0xffffffff);
     kp_newline(framebuffer);
     kp_puts(framebuffer, "Long string: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
-    kp_puts(framebuffer, "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nHello from scrolled terminal!");
+    //kp_puts(framebuffer, "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nHello from scrolled terminal!\n");
  
     die();
 }

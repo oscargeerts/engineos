@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <stdarg.h>
 #include "print.h"
 #include "memory.h"
 #include "vesa.h"
@@ -192,4 +193,34 @@ void kp_print_hex(uint32_t* framebuffer, uint64_t n) {
     }
   
     kp_puts(framebuffer, buf);
+}
+
+int kp_printf(uint32_t* framebuffer, char* fmt, ...) {
+    if (fmt == NULL) return 0;
+
+    va_list args;
+    va_start(args, fmt);
+
+    int i = 0;
+    for (; fmt[i]; i++) {
+        if (fmt[i] == '%' && fmt[i+1] == 'x') {
+            kp_print_hex(framebuffer, va_arg(args, uint64_t));
+            i++;
+            continue;
+        }
+        if (fmt[i] == '\n') {
+            kp_newline(framebuffer);
+            continue;
+        }
+
+        kp_putc_at_pos(framebuffer, fmt[i], kp_curr_x_pos, kp_curr_y_pos);
+        
+        kp_curr_x_pos++;
+
+        if (kp_curr_x_pos == KP_COLS) {
+            kp_newline(framebuffer);
+        }
+    }
+
+    return i;
 }
