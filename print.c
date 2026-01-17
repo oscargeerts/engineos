@@ -2,10 +2,14 @@
 #include <stdint.h>
 #include "print.h"
 #include "memory.h"
+#include "vesa.h"
 
 static const uint16_t* vram = (uint16_t*)0xb8000;
 static uint16_t* curr_pos = (uint16_t*)0xb8000;
 static uint8_t colour = 0x0f; // FG = Bright White, BG = Black
+
+static uint32_t kp_curr_x_pos = 0;
+static uint32_t kp_curr_y_pos = 0;
 
 extern font_t font;
 
@@ -101,4 +105,91 @@ void draw_font_image(uint32_t* framebuffer) {
             framebuffer[3440*i + j] = font.font_data[1995*i + j];
         }
     }
+}
+
+int is_printable_char(char chr) {
+    return (chr >= 32 && chr <= 126);
+}
+
+uint64_t kp_get_position_fb_offset(uint32_t x, uint32_t y) {
+    uint32_t px = KP_PADDING + x * font.glyph_width;
+    uint32_t py = KP_PADDING + y * font.glyph_height;
+
+    return XRES*py + px;
+}
+
+void kp_clear(uint32_t* framebuffer) {
+    memset((void*)framebuffer, 0, XRES*YRES*sizeof(uint32_t));
+}
+
+void kp_scroll(uint32_t* framebuffer) {
+    memmove((void*)(framebuffer + kp_get_position_fb_offset(0, 0)),
+            (void*)(framebuffer + kp_get_position_fb_offset(0, 1)),
+            kp_get_position_fb_offset(0, KP_ROWS - 1) * sizeof(uint32_t));
+    memset((void*)(framebuffer + kp_get_position_fb_offset(0, KP_ROWS-1)),
+            0,
+            kp_get_position_fb_offset(0, 1) * sizeof(uint32_t));
+}
+
+void kp_newline(uint32_t* framebuffer) {
+    kp_curr_x_pos = 0;
+    kp_curr_y_pos++;
+
+    if (kp_curr_y_pos == KP_ROWS) {
+        kp_scroll(framebuffer);
+        kp_curr_y_pos--;
+        return;
+    }
+}
+
+void kp_putc_at_pos(uint32_t* framebuffer, char chr, uint32_t x, uint32_t y) {
+    if (!is_printable_char(chr)) return;
+
+    uint32_t fb_offset = kp_get_position_fb_offset(x, y);
+    uint32_t font_offset = (chr-32) * font.glyph_width;
+
+    for (int i = 0; i < font.glyph_height; i++) {
+        for (int j = 0; j < font.glyph_width; j++) {
+            uint32_t font_image_width = PRINTABLE_CHARS * font.glyph_width;
+            framebuffer[XRES * i + fb_offset + j] = font.font_data[font_image_width * i + font_offset + j];
+        }
+    }
+}
+
+int kp_puts(uint32_t* framebuffer, char* str) {
+    if (str == NULL) return 0;
+
+    int i = 0;
+    for (; str[i]; i++) {
+        if (str[i] == '\n') {
+            kp_newline(framebuffer);
+            continue;
+        }
+
+        kp_putc_at_pos(framebuffer, str[i], kp_curr_x_pos, kp_curr_y_pos);
+        
+        kp_curr_x_pos++;
+
+        if (kp_curr_x_pos == KP_COLS) {
+            kp_newline(framebuffer);
+        }
+    }
+
+    return i;
+}
+
+void kp_print_hex(uint32_t* framebuffer, uint64_t n) {
+    static char* chr = "0123456789abcdef";
+
+    char buf[19];
+    memset((void*)buf, 0, 18);
+    buf[0] = '0';
+    buf[1] = 'x';
+    buf[18] = 0;
+
+    for (int i = 0; i < 16; i++) {
+        buf[i+2] = chr[n >> (4*(15-i)) & 0xf];
+    }
+  
+    kp_puts(framebuffer, buf);
 }

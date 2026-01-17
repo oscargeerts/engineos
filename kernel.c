@@ -11,21 +11,19 @@ __attribute((noreturn)) void die() {
 }
 
 int main() {
-    //tclear();
     idt_init();
     
     idpage_map_4gb();
     
-    BGA_set_res(3440, 1440, 32);
+    BGA_set_res(XRES, YRES, VBE_DISPI_BPP_32);
     set_BGA_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
 
     uint32_t* framebuffer = BGA_get_framebuffer();
-    draw_font_image(framebuffer);
-    /*
-    for (uint64_t i = 0; i <= 0xffffffff; i++) {
-        framebuffer[i % (3440*1440)] = i;
-    }
-    */
+    kp_puts(framebuffer, "Hello from graphical terminal!\nHello from newline!\n");
+    kp_print_hex(framebuffer, 0x123456789);
+    kp_newline(framebuffer);
+    kp_puts(framebuffer, "Long string: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    kp_puts(framebuffer, "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nHello from scrolled terminal!");
  
     die();
 }

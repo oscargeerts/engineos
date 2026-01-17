@@ -31,17 +31,17 @@ void* memcpy(void* dst, const void* src, size_t n) {
 
 void* memmove(void* dst, const void* src, size_t n) {
     if (dst == NULL || src == NULL) return NULL;
-    if (src == dst) return dst;
+    if ((uint64_t)src == (uint64_t)dst) return dst;
     if (n == 0) return dst;
 
-    uint8_t tmp[n];
-
-    for (size_t i = 0; i < n; i++) {
-        tmp[i] = ((uint8_t*)src)[i];
-    }
-
-    for (size_t i = 0; i < n; i++) {
-        ((uint8_t*)dst)[i] = tmp[i];
+    if ((uint64_t)src > (uint64_t)dst) {
+        for (size_t i = 0; i < n; i++) {
+            ((uint8_t*)dst)[i] = ((uint8_t*)src)[i];
+        }
+    } else {
+        for (size_t i = n; i > 0; i--) {
+            ((uint8_t*)dst)[i-1] = ((uint8_t*)src)[i-1];
+        }
     }
 
     return dst;
