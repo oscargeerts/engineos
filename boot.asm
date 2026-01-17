@@ -12,14 +12,16 @@
 ;%define PT_ADDR 0x4000
 
 [org 0x7c00] 
-    pusha                           ; Read sectors from disk; place directly after boot sector
-    mov ax, 0x0280                  ; ah = 0x02 "Read sectors from drive", al = 128 sectors to read
-    inc cx
-    inc cx                          ; cl = Sector 2
-    xor dh, dh                      ; dl = drive 0, dh = head 0
-    mov bx, 0x7e00                  ; bx = 0x7e00 (location directly proceeding boot sector)
+    mov cx, 8                       ; 8*128 == 1024 sectors == 524288 bytes
+disk_read_loop:
+    mov si, dapack                  ; Read sectors from disk; place directly after boot sector
+    mov ax, 0x4200
+    mov dl, 0x80
     int 0x13
-    popa
+
+    add word [loc_page], 0x1000
+    add dword [sector], 0x80
+    loop disk_read_loop
 
     xor ax, ax
     ;mov es, ax
@@ -67,22 +69,37 @@ setloop:
     lgdt [gdt_desc]
     jmp CODE_SEG:start_long_mode
 
-gdt:
+ALIGN 4
+dapack:                             ; Data structure for disk reads
+    db 0x18                         ; sizeof(dapack)
+    db 0
+    dw 0x80                         ; 128 sectors per read
+loc_offset:
+    dw 0x7e00                       ; Offset
+loc_page:
+    dw 0x0000                       ; Segment
+sector:
+    dd 1
+    dd 0
+    dd 0
+    dd 0
+
+gdt:                                ; Global descriptor table
 null_desc: 
     dq 0 
 code_desc: 
-    dw 0xffff      ; First 16 bits of limit
-    dw 0x0000      ; First 24 bits of base
-    db 0x00        ; ^ 
-    db 0b10011011  ; Present, Privilege, Type, Type flags
-    db 0b10101111  ; Other, final 4 bits of limit
+    dw 0xffff                       ; First 16 bits of limit
+    dw 0x0000                       ; First 24 bits of base
+    db 0x00                         ; ^ 
+    db 0b10011011                   ; Present, Privilege, Type, Type flags
+    db 0b10101111                   ; Other, final 4 bits of limit
     db 0
 data_desc: 
-    dw 0xffff      ; First 16 bits of limit
-    dw 0x0000      ; First 24 bits of base
-    db 0x00        ; ^ 
-    db 0b10010011  ; Present, Privilege, Type, Type flags
-    db 0b11001111  ; Other, final 4 bits of limit
+    dw 0xffff                       ; First 16 bits of limit
+    dw 0x0000                       ; First 24 bits of base
+    db 0x00                         ; ^ 
+    db 0b10010011                   ; Present, Privilege, Type, Type flags
+    db 0b11001111                   ; Other, final 4 bits of limit
     db 0
 gdt_desc:
 dw gdt_desc-gdt - 1
@@ -102,7 +119,7 @@ start_long_mode:
     or eax, 7
     xsetbv
 
-    mov rax, 0x0454044f044f0442
+    mov rax, 0x0454044f044f0442     ; Display boot message to screen
     mov edi, 0xb8000
     mov ecx, 0x1f4
     rep stosq

@@ -7,6 +7,8 @@ static const uint16_t* vram = (uint16_t*)0xb8000;
 static uint16_t* curr_pos = (uint16_t*)0xb8000;
 static uint8_t colour = 0x0f; // FG = Bright White, BG = Black
 
+extern font_t font;
+
 uint16_t get_position() {
     uint8_t x = (curr_pos - vram) % COLS;
     uint8_t y = (curr_pos - vram) / COLS;
@@ -82,4 +84,21 @@ void tprint_hex(uint64_t n) {
     }
   
     tputs(buf);
+}
+
+void print_font_data() {
+    tprint_hex((uint64_t)(&font.font_data));
+    tnewline();
+    tprint_hex(font.glyph_width);
+    tnewline();
+    tprint_hex(font.glyph_height);
+    tnewline();
+}
+
+void draw_font_image(uint32_t* framebuffer) {
+    for (int i = 0; i < font.glyph_height; i++) {
+        for (int j = 0; j < PRINTABLE_CHARS*font.glyph_width; j++) {
+            framebuffer[3440*i + j] = font.font_data[1995*i + j];
+        }
+    }
 }
