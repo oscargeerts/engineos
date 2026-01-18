@@ -65,6 +65,18 @@ void PIC_disable() {
     outb(PIC2_DATA, 0xff);
 }
 
+void PIC_mask(uint8_t IRQ_line) {
+    uint8_t port = IRQ_line < 8 ? PIC1_DATA : PIC2_DATA;
+    uint8_t mask = inb(port) | (1 << (IRQ_line & 0x7));
+    outb(port, mask);
+}
+
+void PIC_unmask(uint8_t IRQ_line) {
+    uint8_t port = IRQ_line < 8 ? PIC1_DATA : PIC2_DATA;
+    uint8_t mask = inb(port) ^ (1 << (IRQ_line & 0x7));
+    outb(port, mask);
+}
+
 void page_fault_handler(uint64_t err) {
     tnewline();
     tputs("Page fault.\nVirtual address: ");

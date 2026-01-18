@@ -37,6 +37,8 @@ void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr);
 void idt_init();
 
 void PIC_disable();
+void PIC_mask(uint8_t IRQ_line);
+void PIC_unmask(uint8_t IRQ_line);
 
 void page_fault_handler(uint64_t err);
 __attribute((noreturn)) void double_fault_handler(uint64_t err);

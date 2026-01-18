@@ -62,3 +62,7 @@ void* BGA_get_framebuffer() {
 
     return (void*)((uint64_t)PCI_read_at_offset(bus, dev, PCI_BAR0_OFFSET) & 0xfffffffffffffff0);
 }
+
+void BGA_set_framebuffer(uint32_t* new_fb) {
+    framebuffer = new_fb;
+}

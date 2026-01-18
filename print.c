@@ -9,6 +9,8 @@ static const uint16_t* vram = (uint16_t*)0xb8000;
 static uint16_t* curr_pos = (uint16_t*)0xb8000;
 static uint8_t colour = 0x0f; // FG = Bright White, BG = Black
 
+uint32_t* framebuffer = NULL;
+
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
 
@@ -100,7 +102,7 @@ void print_font_data() {
     tnewline();
 }
 
-void draw_font_image(uint32_t* framebuffer) {
+void draw_font_image() {
     for (int i = 0; i < font.glyph_height; i++) {
         for (int j = 0; j < PRINTABLE_CHARS*font.glyph_width; j++) {
             framebuffer[3440*i + j] = font.font_data[1995*i + j];
@@ -119,11 +121,11 @@ uint64_t kp_get_position_fb_offset(uint32_t x, uint32_t y) {
     return XRES*py + px;
 }
 
-void kp_clear(uint32_t* framebuffer) {
+void kp_clear() {
     memset((void*)framebuffer, 0, XRES*YRES*sizeof(uint32_t));
 }
 
-void kp_scroll(uint32_t* framebuffer) {
+void kp_scroll() {
     memmove((void*)(framebuffer + kp_get_position_fb_offset(0, 0)),
             (void*)(framebuffer + kp_get_position_fb_offset(0, 1)),
             kp_get_position_fb_offset(0, KP_ROWS - 1) * sizeof(uint32_t));
@@ -132,18 +134,18 @@ void kp_scroll(uint32_t* framebuffer) {
             kp_get_position_fb_offset(0, 1) * sizeof(uint32_t));
 }
 
-void kp_newline(uint32_t* framebuffer) {
+void kp_newline() {
     kp_curr_x_pos = 0;
     kp_curr_y_pos++;
 
     if (kp_curr_y_pos == KP_ROWS) {
-        kp_scroll(framebuffer);
+        kp_scroll();
         kp_curr_y_pos--;
         return;
     }
 }
 
-void kp_putc_at_pos(uint32_t* framebuffer, char chr, uint32_t x, uint32_t y) {
+void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
     if (!is_printable_char(chr)) return;
 
     uint32_t fb_offset = kp_get_position_fb_offset(x, y);
@@ -157,29 +159,29 @@ void kp_putc_at_pos(uint32_t* framebuffer, char chr, uint32_t x, uint32_t y) {
     }
 }
 
-int kp_puts(uint32_t* framebuffer, char* str) {
+int kp_puts(char* str) {
     if (str == NULL) return 0;
 
     int i = 0;
     for (; str[i]; i++) {
         if (str[i] == '\n') {
-            kp_newline(framebuffer);
+            kp_newline();
             continue;
         }
 
-        kp_putc_at_pos(framebuffer, str[i], kp_curr_x_pos, kp_curr_y_pos);
+        kp_putc_at_pos(str[i], kp_curr_x_pos, kp_curr_y_pos);
         
         kp_curr_x_pos++;
 
         if (kp_curr_x_pos == KP_COLS) {
-            kp_newline(framebuffer);
+            kp_newline();
         }
     }
 
     return i;
 }
 
-void kp_print_hex(uint32_t* framebuffer, uint64_t n) {
+void kp_print_hex(uint64_t n) {
     static char* chr = "0123456789abcdef";
 
     char buf[19];
@@ -192,10 +194,10 @@ void kp_print_hex(uint32_t* framebuffer, uint64_t n) {
         buf[i+2] = chr[n >> (4*(15-i)) & 0xf];
     }
   
-    kp_puts(framebuffer, buf);
+    kp_puts(buf);
 }
 
-int kp_printf(uint32_t* framebuffer, char* fmt, ...) {
+int kp_printf(char* fmt, ...) {
     if (fmt == NULL) return 0;
 
     va_list args;
@@ -204,21 +206,21 @@ int kp_printf(uint32_t* framebuffer, char* fmt, ...) {
     int i = 0;
     for (; fmt[i]; i++) {
         if (fmt[i] == '%' && fmt[i+1] == 'x') {
-            kp_print_hex(framebuffer, va_arg(args, uint64_t));
+            kp_print_hex(va_arg(args, uint64_t));
             i++;
             continue;
         }
         if (fmt[i] == '\n') {
-            kp_newline(framebuffer);
+            kp_newline();
             continue;
         }
 
-        kp_putc_at_pos(framebuffer, fmt[i], kp_curr_x_pos, kp_curr_y_pos);
+        kp_putc_at_pos(fmt[i], kp_curr_x_pos, kp_curr_y_pos);
         
         kp_curr_x_pos++;
 
         if (kp_curr_x_pos == KP_COLS) {
-            kp_newline(framebuffer);
+            kp_newline();
         }
     }
 

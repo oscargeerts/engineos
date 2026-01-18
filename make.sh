@@ -8,7 +8,8 @@ x86_64-elf-gcc -ffreestanding -nostdlib -nostartfiles -masm=intel -mno-red-zone 
     print.c print.h \
     vesa.c vesa.h \
     io.c io.h \
-    interupts.c interupts.h
+    interupts.c interupts.h \
+    keyboard.c keyboard.h
 x86_64-elf-ld -o kernel.bin -Ttext 0x7e00 --oformat binary \
     kernel_entry.o \
     idt.o \
@@ -18,8 +19,10 @@ x86_64-elf-ld -o kernel.bin -Ttext 0x7e00 --oformat binary \
     vesa.o \
     io.o \
     interupts.o \
+    keyboard.o \
     font.o
 cat boot.bin kernel.bin > engineos.bin
 #truncate -s 16K engineos.bin
 
-qemu-system-x86_64 -enable-kvm -cpu host -display sdl -device VGA,vgamem_mb=64 -m 16g -drive format=raw,file=engineos.bin,media=disk -full-screen #-D qemu.log -d int,in_asm -s -S #-nographic
+qemu-system-x86_64 -enable-kvm -cpu host -display sdl -device VGA,vgamem_mb=64  -m 16g -drive format=raw,file=engineos.bin,media=disk -full-screen
+#-D qemu.log -d int,in_asm -s -S #-nographic
