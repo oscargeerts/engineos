@@ -3,7 +3,7 @@
 #include "memory.h"
 #include "interupts.h"
 #include "print.h"
-#include "vesa.h"
+#include "bga.h"
 #include "keyboard.h"
 
 __attribute((noreturn)) void die() {

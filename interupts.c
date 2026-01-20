@@ -12,22 +12,15 @@ static idtr_t idtr;
 
 __attribute((aligned(0x10))) static idt_entry_t idt[256];
 
-extern void* isr_stub_table[32];
+extern void* isr_stub_table[34];
 
 __attribute((noreturn)) void exception_no_err_handler(uint64_t vector) {
-    tnewline();
-    tputs("Fatal: unhandled exception\nVector: ");
-    tprint_hex(vector);
-    tnewline();
+    kp_printf("\nFatal: unhandled exception\nVector: %x\n", vector);
     die();
 }
 
 __attribute((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
-    tnewline();
-    tputs("Fatal: unhandled exception\nVector:     ");
-    tprint_hex(vector);
-    tputs("\nError code: ");
-    tprint_hex(err);
+    kp_printf("\nFatal: unhandled exception\nVector:     %x\nError code: ", vector, err);
     die();
 }
 
@@ -51,7 +44,7 @@ void idt_init() {
     idtr.base = (uint64_t)&idt;
     idtr.limit = sizeof(idt)-1;
 
-    for (int v = 0; v < 32; v++) {
+    for (int v = 0; v < 34; v++) {
         idt_set_handler(v, isr_stub_table[v], 0x8e);
     }
 
@@ -78,28 +71,16 @@ void PIC_unmask(uint8_t IRQ_line) {
 }
 
 void page_fault_handler(uint64_t err) {
-    tnewline();
-    tputs("Page fault.\nVirtual address: ");
-
     volatile uint64_t vaddress = 0;
     __asm__ volatile("mov %0, cr2;":"=r"(vaddress));
-    tprint_hex(vaddress);
-    
-    tputs("\nError code:      ");
-    tprint_hex(err);
-    
-    //map_vaddress(vaddress);
 
-    tnewline();
+    kp_printf("\nPage fault.\nVirtual address: %x\nError code:      %s", vaddress, err);
+
     die();
 }
 
 __attribute((noreturn)) void double_fault_handler(uint64_t err) {
-    tnewline();
-
-    tputs("Fatal: Double fault.\nError code: ");
-    tprint_hex(err);
-
+    kp_printf("\nFatal: Double fault.\nError code: %x", err);
     die();
 }
 
