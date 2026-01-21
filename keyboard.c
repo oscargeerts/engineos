@@ -8,12 +8,14 @@
 #include "keyboard.h"
 
 void PS2_initialise() {
+    __asm__ volatile("cli");
+
     PS2_send_command_no_resp(PS2_DISABLE_FIRST_PORT);
     PS2_send_command_no_resp(PS2_DISABLE_SECOND_PORT);
 
     PS2_set_controller_configuration(0b01000111);
     
-    if (PS2_send_command(PS2_TEST_CONTROLLER) != 0x55) {
+    if (PS2_send_command(PS2_TEST_CONTROLLER) != PS2_CONTROLLER_TEST_SUCCESS) {
         kp_printf("Error: PS2 controller test failed.");
         return;
     }
@@ -34,10 +36,15 @@ void PS2_initialise() {
     PS2_send_device_command(1, PS2_RESET_DEVICE, 2);
     PS2_send_device_command(2, PS2_RESET_DEVICE, 2);
 
-    PS2_send_device_command(1, 0xf4, 1);
+    PS2_send_device_command(1, KEYBOARD_ENABLE_SCANNING, 1);
 
-    PIC_unmask(KEYBOARD_IRQ_LINE);
-    PIC_unmask(MOUSE_IRQ_LINE);
+    outb(PIC1_DATA, 0xfd);
+    outb(PIC2_DATA, 0xff);
+
+    //PIC_unmask(KEYBOARD_IRQ_LINE);
+    //PIC_unmask(MOUSE_IRQ_LINE);
+    
+    __asm__ volatile("sti");
 }
 
 uint8_t PS2_send_command(uint8_t command) {
@@ -63,4 +70,10 @@ void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) 
         while (!(inb(PS2_COMMAND)&1));
         kp_printf("%x\n", inb(PS2_DATA));
     }
+}
+
+void keyboard_isr_handler() {
+    kp_printf("keyboard (scan code %x)\n", inb(PS2_DATA));
+    send_PIC_EOI(KEYBOARD_IRQ_LINE);
+    return;
 }

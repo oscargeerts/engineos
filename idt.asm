@@ -3,6 +3,7 @@
 [extern exception_no_err_handler]
 [extern double_fault_handler]
 [extern page_fault_handler]
+[extern keyboard_isr_handler]
 
 %macro isr_err_stub 1
 isr_stub_%+%1:
@@ -61,8 +62,11 @@ isr_no_err_stub 28 ; Hypervisor Injection Exception
 isr_no_err_stub 29 ; VMM Communication Exception
 isr_err_stub    30 ; Security Exception
 isr_no_err_stub 31 ; Reserved
-isr_no_err_stub 32 ; 
-isr_no_err_stub 33 ; Keyboard Interupt
+isr_no_err_stub 32 ; PIT
+
+isr_keyboard_stub: ; Keyboard Interupt
+    call keyboard_isr_handler
+    iretq
 
 global isr_stub_table
 isr_stub_table:
@@ -98,5 +102,5 @@ dq isr_stub_28 ; Hypervisor Injection Exception
 dq isr_stub_29 ; VMM Communication Exception
 dq isr_stub_30 ; Security Exception
 dq isr_stub_31 ; Reserved
-dq isr_stub_32 
-dq isr_stub_33 ; Keyboard interupt
+dq isr_stub_32 ; PIT
+dq isr_keyboard_stub ; Keyboard interupt

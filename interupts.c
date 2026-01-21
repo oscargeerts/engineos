@@ -48,6 +48,7 @@ void idt_init() {
         idt_set_handler(v, isr_stub_table[v], 0x8e);
     }
 
+    PIC_remap();
     PIC_disable();
 
     __asm__ volatile("lidt %0; sti"::"m"(idtr));
@@ -56,6 +57,17 @@ void idt_init() {
 void PIC_disable() {
     outb(PIC1_DATA, 0xff);
     outb(PIC2_DATA, 0xff);
+}
+
+void PIC_remap() {
+	outb(PIC1_COMMAND, ICW1_INIT);
+	outb(PIC2_COMMAND, ICW1_INIT);
+
+	outb(PIC1_DATA, PIC1_OFFSET);
+	outb(PIC2_DATA, PIC2_OFFSET);
+
+	outb(PIC1_DATA, 1 << CASCADE_IRQ);
+	outb(PIC2_DATA, 1 << CASCADE_IRQ);
 }
 
 void PIC_mask(uint8_t IRQ_line) {
@@ -68,6 +80,11 @@ void PIC_unmask(uint8_t IRQ_line) {
     uint8_t port = IRQ_line < 8 ? PIC1_DATA : PIC2_DATA;
     uint8_t mask = inb(port) ^ (1 << (IRQ_line & 0x7));
     outb(port, mask);
+}
+
+void send_PIC_EOI(uint8_t IRQ_line) {
+    if (IRQ_line < 7) outb(PIC2_DATA, PIC_EOI);
+    outb(PIC1_DATA, PIC_EOI);
 }
 
 void page_fault_handler(uint64_t err) {

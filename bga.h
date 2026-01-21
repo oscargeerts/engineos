@@ -25,8 +25,8 @@
 #define VBE_DISPI_LFB_ENABLED 0x40
 #define VBE_DISPI_NOCLEARMEM 0x80
 
-#define XRES 1920
-#define YRES 1200
+#define XRES 3440
+#define YRES 1440
 
 #define BGA_PCI_ID 0x11111234
 

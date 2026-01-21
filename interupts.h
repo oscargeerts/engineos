@@ -14,7 +14,14 @@
 #define PIC2_COMMAND 0xA0
 #define PIC2_DATA 0xA1
 
+#define PIC1_OFFSET 0x20
+#define PIC2_OFFSET 0x28
+
 #define PIC_EOI 0x20
+
+#define ICW1_INIT 0x10
+
+#define CASCADE_IRQ 2
 
 typedef struct {
 	uint16_t    isr_low;
@@ -37,8 +44,10 @@ void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr);
 void idt_init();
 
 void PIC_disable();
+void PIC_remap();
 void PIC_mask(uint8_t IRQ_line);
 void PIC_unmask(uint8_t IRQ_line);
+void send_PIC_EOI(uint8_t IRQ_line);
 
 void page_fault_handler(uint64_t err);
 __attribute((noreturn)) void double_fault_handler(uint64_t err);
