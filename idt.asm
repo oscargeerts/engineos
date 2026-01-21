@@ -1,6 +1,7 @@
 [bits 64]
 [extern exception_err_handler]
 [extern exception_no_err_handler]
+[extern irq_placeholder_handler]
 [extern double_fault_handler]
 [extern page_fault_handler]
 [extern keyboard_isr_handler]
@@ -17,6 +18,13 @@ isr_stub_%+%1:
 isr_stub_%+%1:
     mov rdi, %1
     call exception_no_err_handler
+    iretq
+%endmacro
+
+%macro isr_irq_placeholder_stub 1
+isr_irq_stub_%+%1:
+    mov rdi, %1
+    call irq_placeholder_handler
     iretq
 %endmacro
 
@@ -62,11 +70,27 @@ isr_no_err_stub 28 ; Hypervisor Injection Exception
 isr_no_err_stub 29 ; VMM Communication Exception
 isr_err_stub    30 ; Security Exception
 isr_no_err_stub 31 ; Reserved
-isr_no_err_stub 32 ; PIT
+isr_irq_placeholder_stub 0  ; PIT
 
-isr_keyboard_stub: ; Keyboard Interupt
+isr_keyboard_stub:          ; Keyboard Interupt
     call keyboard_isr_handler
     iretq
+
+isr_irq_placeholder_stub 2  ; Cascade line (never used)
+isr_irq_placeholder_stub 3  ; COM2
+isr_irq_placeholder_stub 4  ; COM1
+isr_irq_placeholder_stub 5  ; LPT2
+isr_irq_placeholder_stub 6  ; Floppy disk
+isr_irq_placeholder_stub 7  ; LPT1 / Spurious IRQ
+isr_irq_placeholder_stub 8  ; CMOS real-time clock
+isr_irq_placeholder_stub 9  ; Free (Peripherals/Legacy SCSI/NIC)
+isr_irq_placeholder_stub 10 ; Free (Peripherals/Legacy SCSI/NIC)
+isr_irq_placeholder_stub 11 ; Free (Peripherals/Legacy SCSI/NIC)
+isr_irq_placeholder_stub 12 ; PS2 mouse
+isr_irq_placeholder_stub 13 ; FPU / Coprocessor / Inter-processor
+isr_irq_placeholder_stub 14 ; Primary ATA Hard Disk
+isr_irq_placeholder_stub 15 ; Secondary ATA Hard Disk
+
 
 global isr_stub_table
 isr_stub_table:
@@ -102,5 +126,20 @@ dq isr_stub_28 ; Hypervisor Injection Exception
 dq isr_stub_29 ; VMM Communication Exception
 dq isr_stub_30 ; Security Exception
 dq isr_stub_31 ; Reserved
-dq isr_stub_32 ; PIT
+dq isr_irq_stub_0  ; PIT
 dq isr_keyboard_stub ; Keyboard interupt
+dq isr_irq_stub_2  ; Cascade line (never used)
+dq isr_irq_stub_3  ; COM2
+dq isr_irq_stub_4  ; COM1
+dq isr_irq_stub_5  ; LPT2
+dq isr_irq_stub_6  ; Floppy disk
+dq isr_irq_stub_7  ; LPT1 / Spurious IRQ
+dq isr_irq_stub_8  ; CMOS real-time clock
+dq isr_irq_stub_9  ; Free (Peripherals/Legacy SCSI/NIC)
+dq isr_irq_stub_10 ; Free (Peripherals/Legacy SCSI/NIC)
+dq isr_irq_stub_11 ; Free (Peripherals/Legacy SCSI/NIC)
+dq isr_irq_stub_12 ; PS2 mouse
+dq isr_irq_stub_13 ; FPU / Coprocessor / Inter-processor
+dq isr_irq_stub_14 ; Primary ATA Hard Disk
+dq isr_irq_stub_15 ; Secondary ATA Hard Disk
+

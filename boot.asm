@@ -113,6 +113,10 @@ start_long_mode:
     mov es, ax
     mov fs, ax
     mov gs, ax
+    
+    mov ebp, 0x90000
+    mov esp, ebp
+    mov ss, ax
 
     xor ecx, ecx                    ; Enable x87/SSE/AVX
     xgetbv
@@ -123,9 +127,6 @@ start_long_mode:
     mov edi, 0xb8000
     mov ecx, 0x1f4
     rep stosq
-
-    mov ebp, 0x90000
-    mov esp, ebp
 
     jmp 0x7e00
 

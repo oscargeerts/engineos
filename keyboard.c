@@ -3,13 +3,11 @@
 #include "print.h"
 #include "io.h"
 #include "memory.h"
-#include "interupts.h"
+#include "interrupts.h"
 
 #include "keyboard.h"
 
 void PS2_initialise() {
-    __asm__ volatile("cli");
-
     PS2_send_command_no_resp(PS2_DISABLE_FIRST_PORT);
     PS2_send_command_no_resp(PS2_DISABLE_SECOND_PORT);
 
@@ -38,13 +36,8 @@ void PS2_initialise() {
 
     PS2_send_device_command(1, KEYBOARD_ENABLE_SCANNING, 1);
 
-    outb(PIC1_DATA, 0xfd);
-    outb(PIC2_DATA, 0xff);
-
-    //PIC_unmask(KEYBOARD_IRQ_LINE);
-    //PIC_unmask(MOUSE_IRQ_LINE);
-    
-    __asm__ volatile("sti");
+    PIC_unmask(KEYBOARD_IRQ_LINE);
+    PIC_unmask(MOUSE_IRQ_LINE);
 }
 
 uint8_t PS2_send_command(uint8_t command) {
@@ -74,6 +67,7 @@ void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) 
 
 void keyboard_isr_handler() {
     kp_printf("keyboard (scan code %x)\n", inb(PS2_DATA));
+    //(void)inb(PS2_DATA);
     send_PIC_EOI(KEYBOARD_IRQ_LINE);
     return;
 }

@@ -1,7 +1,7 @@
 #include <stdint.h>
 #include "io.h"
 #include "memory.h"
-#include "interupts.h"
+#include "interrupts.h"
 #include "print.h"
 #include "bga.h"
 #include "keyboard.h"
@@ -9,6 +9,11 @@
 __attribute((noreturn)) void die() {
     __asm__ volatile("cli; hlt");
     __builtin_unreachable();
+}
+
+__attribute((noreturn)) void hang() {
+    hang: __asm__ volatile("hlt");
+    goto hang;
 }
 
 int main() {
@@ -22,5 +27,6 @@ int main() {
 
     PS2_initialise();
  
+    hang();
     die();
 }

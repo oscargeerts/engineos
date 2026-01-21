@@ -5,7 +5,7 @@
 #include "print.h"
 #include "io.h"
 #include "memory.h"
-#include "interupts.h"
+#include "interrupts.h"
 
 #define KEYBOARD_IRQ_LINE 1
 #define MOUSE_IRQ_LINE 13

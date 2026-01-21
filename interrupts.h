@@ -20,6 +20,8 @@
 #define PIC_EOI 0x20
 
 #define ICW1_INIT 0x10
+#define ICW4_PRESENT 0x01
+#define ICW4_8086 0x01
 
 #define CASCADE_IRQ 2
 
@@ -40,6 +42,7 @@ typedef struct {
 
 __attribute((noreturn)) void exception_no_err_handler(uint64_t vector);
 __attribute((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);
+void irq_placeholder_handler(uint64_t vector);
 void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr);
 void idt_init();
 

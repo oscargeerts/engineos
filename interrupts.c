@@ -6,13 +6,13 @@
 #include "io.h"
 #include "print.h"
 
-#include "interupts.h"
+#include "interrupts.h"
 
 static idtr_t idtr;
 
 __attribute((aligned(0x10))) static idt_entry_t idt[256];
 
-extern void* isr_stub_table[34];
+extern void* isr_stub_table[48];
 
 __attribute((noreturn)) void exception_no_err_handler(uint64_t vector) {
     kp_printf("\nFatal: unhandled exception\nVector: %x\n", vector);
@@ -22,6 +22,10 @@ __attribute((noreturn)) void exception_no_err_handler(uint64_t vector) {
 __attribute((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
     kp_printf("\nFatal: unhandled exception\nVector:     %x\nError code: ", vector, err);
     die();
+}
+
+void irq_placeholder_handler(uint64_t vector) {
+    kp_printf("Warning: unhandled IRQ\nVector: %x\n", vector);
 }
 
 void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
@@ -44,7 +48,7 @@ void idt_init() {
     idtr.base = (uint64_t)&idt;
     idtr.limit = sizeof(idt)-1;
 
-    for (int v = 0; v < 34; v++) {
+    for (int v = 0; v < 48; v++) {
         idt_set_handler(v, isr_stub_table[v], 0x8e);
     }
 
@@ -60,14 +64,17 @@ void PIC_disable() {
 }
 
 void PIC_remap() {
-	outb(PIC1_COMMAND, ICW1_INIT);
-	outb(PIC2_COMMAND, ICW1_INIT);
+	outb(PIC1_COMMAND, ICW1_INIT | ICW4_PRESENT);
+	outb(PIC2_COMMAND, ICW1_INIT | ICW4_PRESENT);
 
 	outb(PIC1_DATA, PIC1_OFFSET);
 	outb(PIC2_DATA, PIC2_OFFSET);
 
 	outb(PIC1_DATA, 1 << CASCADE_IRQ);
 	outb(PIC2_DATA, 1 << CASCADE_IRQ);
+
+    outb(PIC1_DATA, ICW4_8086);
+    outb(PIC2_DATA, ICW4_8086);
 }
 
 void PIC_mask(uint8_t IRQ_line) {
@@ -83,8 +90,8 @@ void PIC_unmask(uint8_t IRQ_line) {
 }
 
 void send_PIC_EOI(uint8_t IRQ_line) {
-    if (IRQ_line < 7) outb(PIC2_DATA, PIC_EOI);
-    outb(PIC1_DATA, PIC_EOI);
+    if (IRQ_line > 7) outb(PIC2_COMMAND, PIC_EOI);
+    outb(PIC1_COMMAND, PIC_EOI);
 }
 
 void page_fault_handler(uint64_t err) {
