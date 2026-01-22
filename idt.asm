@@ -5,6 +5,7 @@
 [extern double_fault_handler]
 [extern page_fault_handler]
 [extern keyboard_isr_handler]
+[extern PIT_isr_handler]
 
 %macro isr_err_stub 1
 isr_stub_%+%1:
@@ -70,7 +71,10 @@ isr_no_err_stub 28 ; Hypervisor Injection Exception
 isr_no_err_stub 29 ; VMM Communication Exception
 isr_err_stub    30 ; Security Exception
 isr_no_err_stub 31 ; Reserved
-isr_irq_placeholder_stub 0  ; PIT
+
+isr_PIT_stub: ; PIT
+    call PIT_isr_handler
+    iretq
 
 isr_keyboard_stub:          ; Keyboard Interupt
     call keyboard_isr_handler
@@ -126,7 +130,7 @@ dq isr_stub_28 ; Hypervisor Injection Exception
 dq isr_stub_29 ; VMM Communication Exception
 dq isr_stub_30 ; Security Exception
 dq isr_stub_31 ; Reserved
-dq isr_irq_stub_0  ; PIT
+dq isr_PIT_stub ; PIT
 dq isr_keyboard_stub ; Keyboard interupt
 dq isr_irq_stub_2  ; Cascade line (never used)
 dq isr_irq_stub_3  ; COM2

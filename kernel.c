@@ -1,9 +1,11 @@
 #include <stdint.h>
+
 #include "io.h"
 #include "memory.h"
 #include "interrupts.h"
 #include "print.h"
 #include "bga.h"
+#include "time.h"
 #include "keyboard.h"
 
 __attribute((noreturn)) void die() {
@@ -26,6 +28,7 @@ int main() {
     BGA_set_framebuffer(BGA_get_framebuffer());
 
     PS2_initialise();
+    PIT_initialise();
  
     hang();
     die();

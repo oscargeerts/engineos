@@ -4,8 +4,12 @@
 #include "io.h"
 #include "memory.h"
 #include "interrupts.h"
+#include "time.h"
 
 #include "keyboard.h"
+
+uint64_t times[4] = {0, 0, 0, 0};
+uint8_t i = 0;
 
 void PS2_initialise() {
     PS2_send_command_no_resp(PS2_DISABLE_FIRST_PORT);
@@ -36,6 +40,11 @@ void PS2_initialise() {
 
     PS2_send_device_command(1, KEYBOARD_ENABLE_SCANNING, 1);
 
+    PS2_send_device_command(1, KEYBOARD_SET_SCAN_CODE, 1);
+    PS2_send_device_command(1, KEYBOARD_SCANCODE_3, 1);
+    PS2_send_device_command(1, KEYBOARD_SET_RATE_DELAY, 1);
+    PS2_send_device_command(1, KEYBOARD_RATE_30HZ | KEYBOARD_DELAY_250MS, 1);
+
     PIC_unmask(KEYBOARD_IRQ_LINE);
     PIC_unmask(MOUSE_IRQ_LINE);
 }
@@ -61,13 +70,20 @@ void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) 
     outb(PS2_DATA, command);
     for (uint8_t i = 0; i < resp_length; i++) {
         while (!(inb(PS2_COMMAND)&1));
-        kp_printf("%x\n", inb(PS2_DATA));
+        (void)inb(PS2_DATA);
+        //kp_printf("%x\n", inb(PS2_DATA));
     }
 }
 
 void keyboard_isr_handler() {
-    kp_printf("keyboard (scan code %x)\n", inb(PS2_DATA));
-    //(void)inb(PS2_DATA);
+    uint8_t scancode = inb(PS2_DATA);
+    //kp_printf("keyboard (scan code %x)\n", scancode);
+    if (scancode == 0x10 & i < 4) times[i++] = system_clock_ms;
+    if (scancode == 0x90) i = 0;
+    if (scancode == 0x11) {
+        kp_printf("%x %x %x\n", times[1]-times[0], times[2]-times[1], times[3]-times[2]);
+        memset(times, 0, 4*sizeof(uint64_t));
+    }
     send_PIC_EOI(KEYBOARD_IRQ_LINE);
     return;
 }
