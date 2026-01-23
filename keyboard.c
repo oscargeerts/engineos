@@ -5,6 +5,7 @@
 #include "memory.h"
 #include "interrupts.h"
 #include "time.h"
+#include "shell.h"
 
 #include "keyboard.h"
 
@@ -153,6 +154,25 @@ void print_keyboard_state() {
     __asm__ volatile("sti");
 }
 
+uint8_t key_pressed(uint8_t key) {
+    uint8_t is_control_key = key >> 7 & 1;
+
+    if (is_control_key) return keyboard_state.control_state >> (key & 0x7f) & 1;
+
+    return keyboard_state.chars_state >> key & 1;
+}
+
+char key_get_char(uint8_t key) {
+    static char key_char[2*NUM_CHAR_KEYS] = "`1234567890-=\b\tqwertyuiop[]\\asdfghjkl;'\nzxcvbnm,./ /*+0123456789~!@#$%^&*()_+\b\tQWERTYUIOP{}|ASDFGHJKL:\"\nZXCVBNM<>? /*0123456789";
+    
+    if (key & IS_CONTROL_KEY) return '\0';
+
+    if (key_pressed(CKEY_LSHIFT) || key_pressed(CKEY_RSHIFT)) key += NUM_CHAR_KEYS;
+
+    return key_char[key];
+}
+
+
 void update_keyboard_state(uint8_t key, uint8_t released) {
     uint8_t is_control_key = key >> 7 & 1;
     
@@ -173,6 +193,7 @@ void update_keyboard_state(uint8_t key, uint8_t released) {
 
 void keyboard_isr_handler() {
     static volatile uint8_t is_multibyte_scancode = 0;
+
     uint8_t scancode = inb(PS2_DATA);
 
     if (scancode == 0xfa) goto end;
@@ -180,9 +201,10 @@ void keyboard_isr_handler() {
 
     uint8_t offset = scancode & 0x7f;
     uint8_t key = is_multibyte_scancode ? ext_keys[offset] : keys[offset];
+    uint8_t is_released = scancode >> 7;
 
-    // Key released if bit 7 of scancode is set
-    update_keyboard_state(key, scancode >> 7);
+    update_keyboard_state(key, is_released);
+    sh_key_update(key, is_released);
 
     is_multibyte_scancode = 0;
 end:

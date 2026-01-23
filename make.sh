@@ -10,7 +10,8 @@ x86_64-elf-gcc -ffreestanding -fno-common -mcmodel=large -nostdlib -masm=intel -
     io.c io.h \
     interrupts.c interrupts.h \
     time.c time.h \
-    keyboard.c keyboard.h
+    keyboard.c keyboard.h \
+    shell.c shell.h
 x86_64-elf-ld -o kernel.elf -T link.ld -nostdlib \
     kernel_entry.o \
     idt.o \
@@ -22,6 +23,7 @@ x86_64-elf-ld -o kernel.elf -T link.ld -nostdlib \
     interrupts.o \
     time.o \
     keyboard.o \
+    shell.o \
     font.o
 objcopy -O binary kernel.elf kernel.bin
 cat boot.bin kernel.bin > engineos.bin

@@ -41,6 +41,9 @@
 #define NUM_CODES 89
 #define NUM_EXT_CODES 94
 
+#define NUM_CHAR_KEYS 64
+#define NUM_CONTROL_KEYS 32
+
 #define KEY_NONE 0xff
 #define KEY_BACKTICK 0x0
 #define KEY_1 0x1
@@ -154,5 +157,7 @@ void PS2_set_controller_configuration(uint8_t new_config);
 void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length);
 
 void print_keyboard_state();
+uint8_t key_pressed(uint8_t key);
+char key_get_char(uint8_t key);
 void update_keyboard_state(uint8_t key, uint8_t released);
 void keyboard_isr_handler();

@@ -1,9 +1,12 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdarg.h>
-#include "print.h"
+
 #include "memory.h"
 #include "bga.h"
+#include "keyboard.h"
+
+#include "print.h"
 
 uint32_t* framebuffer = NULL;
 
@@ -37,6 +40,11 @@ void kp_clear() {
     memset((void*)framebuffer, 0, XRES*YRES*sizeof(uint32_t));
 }
 
+void kp_set_pos(uint32_t x, uint32_t y) {
+    kp_curr_x_pos = x;
+    kp_curr_y_pos = y;
+}
+
 void kp_scroll() {
     memmove((void*)(framebuffer + kp_get_position_fb_offset(0, 0)),
             (void*)(framebuffer + kp_get_position_fb_offset(0, 1)),
@@ -44,17 +52,31 @@ void kp_scroll() {
     memset((void*)(framebuffer + kp_get_position_fb_offset(0, KP_ROWS-1)),
             0,
             kp_get_position_fb_offset(0, 1) * sizeof(uint32_t));
+
+    kp_curr_y_pos--;
 }
 
 void kp_newline() {
     kp_curr_x_pos = 0;
     kp_curr_y_pos++;
 
-    if (kp_curr_y_pos == KP_ROWS) {
-        kp_scroll();
-        kp_curr_y_pos--;
-        return;
-    }
+    if (kp_curr_y_pos == KP_ROWS) kp_scroll();
+}
+
+void kp_tab() {
+    if (kp_curr_x_pos >= KP_COLS - 1) return;
+    kp_curr_x_pos += 4-(kp_curr_x_pos % 4);
+}
+
+void kp_carriage_return() {
+    kp_curr_x_pos = 0;
+}
+
+void kp_backspace() {
+    if (kp_curr_x_pos == 0) return;
+
+    kp_curr_x_pos--;
+    kp_putc_at_pos(' ', kp_curr_x_pos, kp_curr_y_pos);
 }
 
 void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
@@ -66,8 +88,23 @@ void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
 
     for (int i = 0; i < font.glyph_height; i++) {
         memcpy(&(framebuffer[XRES * i + fb_offset]), 
-                &(font.font_data[font_image_width * i + font_offset]),
-                font.glyph_width * sizeof(uint32_t));
+               &(font.font_data[font_image_width * i + font_offset]),
+               font.glyph_width * sizeof(uint32_t));
+    }
+}
+
+void kp_putc(char chr) {
+    switch (chr) {
+    case '\n': {kp_newline(); return;}
+    case '\t': {kp_tab(); return;}
+    case '\r': {kp_carriage_return(); return;}
+    case '\b': {kp_backspace(); return;}
+    default:
+        if (!is_printable_char(chr)) return;
+
+        kp_putc_at_pos(chr, kp_curr_x_pos++, kp_curr_y_pos);
+
+        if (kp_curr_x_pos == KP_COLS) kp_newline();
     }
 }
 
@@ -75,20 +112,7 @@ int kp_puts(char* str) {
     if (str == NULL) return 0;
 
     int i = 0;
-    for (; str[i]; i++) {
-        if (str[i] == '\n') {
-            kp_newline();
-            continue;
-        }
-
-        kp_putc_at_pos(str[i], kp_curr_x_pos, kp_curr_y_pos);
-        
-        kp_curr_x_pos++;
-
-        if (kp_curr_x_pos == KP_COLS) {
-            kp_newline();
-        }
-    }
+    for (; str[i]; i++) kp_putc(str[i]);
 
     return i;
 }
@@ -122,18 +146,8 @@ int kp_printf(char* fmt, ...) {
             i++;
             continue;
         }
-        if (fmt[i] == '\n') {
-            kp_newline();
-            continue;
-        }
-
-        kp_putc_at_pos(fmt[i], kp_curr_x_pos, kp_curr_y_pos);
         
-        kp_curr_x_pos++;
-
-        if (kp_curr_x_pos == KP_COLS) {
-            kp_newline();
-        }
+        kp_putc(fmt[i]);
     }
 
     return i;
