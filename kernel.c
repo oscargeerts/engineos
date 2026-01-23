@@ -29,6 +29,17 @@ int main() {
 
     PS2_initialise();
     PIT_initialise();
+
+    //uint64_t times[2] = {system_clock_ms, 0};
+
+
+    //times[1] = system_clock_ms;
+
+    //kp_printf("%x\n%x\n", times[0], times[1]);
+
+    for (;;) {
+        print_keyboard_state();
+    }
  
     hang();
     die();

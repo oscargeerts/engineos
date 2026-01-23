@@ -22,4 +22,5 @@
 extern volatile uint64_t system_clock_ms;
 
 void PIT_initialise();
+void sleep_ms(uint64_t ms);
 void PIT_isr_handler();

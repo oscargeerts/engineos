@@ -2,7 +2,7 @@ nasm -f bin -o boot.bin boot.asm
 nasm -f elf64 -o kernel_entry.o kernel_entry.asm
 nasm -f elf64 -o idt.o idt.asm
 nasm -f elf64 -o font.o font.asm
-x86_64-elf-gcc -ffreestanding -fno-common -mcmodel=large -nostdlib -masm=intel -mno-red-zone -ggdb3 -O3 -c \
+x86_64-elf-gcc -ffreestanding -fno-common -mcmodel=large -nostdlib -masm=intel -mno-red-zone -ggdb3 -march=native -O3 -c  \
     kernel.c kernel.h \
     memory.c memory.h \
     print.c print.h \
@@ -27,5 +27,5 @@ objcopy -O binary kernel.elf kernel.bin
 cat boot.bin kernel.bin > engineos.bin
 #objcopy -O binary kernel.elf kernel.bin
 
-qemu-system-x86_64 -enable-kvm -cpu host -display sdl -device VGA,vgamem_mb=64  -m 8g -drive format=raw,file=engineos.bin,media=disk -full-screen \
+qemu-system-x86_64 -enable-kvm -cpu host -display sdl -device VGA,vgamem_mb=64 -m 16g -drive format=raw,file=engineos.bin,media=disk -full-screen \
 -D qemu.log -d int,in_asm #-s -S #-nographic

@@ -12,7 +12,7 @@
 ;%define PT_ADDR 0x4000
 
 [org 0x7c00] 
-    mov cx, 8                       ; 8*128 == 1024 sectors == 524288 bytes
+    mov cx, 16                       ; 8*128 == 1024 sectors == 524288 bytes
 disk_read_loop:
     mov si, dapack                  ; Read sectors from disk; place directly after boot sector
     mov ax, 0x4200

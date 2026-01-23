@@ -21,8 +21,10 @@ void PIT_initialise() {
     __asm__ volatile("sti");
 }
 
-uint64_t fixed_frac(uint64_t numerator, uint64_t denominator) {
-    return 0;
+void sleep_ms(uint64_t ms) {
+    countdown_ms = ms;
+    while (countdown_ms) {};
+    return;
 }
 
 void PIT_isr_handler() {
@@ -31,5 +33,8 @@ void PIT_isr_handler() {
                     :"=m"(system_clock_frac_ms), "=m"(system_clock_ms)
                     :"r"(frac_ms), "i"(0)
                     :"cc");
+
+    if (countdown_ms) countdown_ms--;
+
     send_PIC_EOI(PIT_IRQ_LINE);
 }
