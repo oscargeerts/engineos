@@ -122,18 +122,8 @@ int kp_puts(char* str) {
 }
 
 void kp_print_hex(uint64_t n) {
-    static char* chr = "0123456789abcdef";
-
     char buf[19];
-    memset((void*)buf, 0, 18);
-    buf[0] = '0';
-    buf[1] = 'x';
-    buf[18] = '\0';
-
-    for (int i = 0; i < 16; i++) {
-        buf[i+2] = chr[n >> (4*(15-i)) & 0xf];
-    }
-  
+    sprint_hex(buf, n);
     kp_puts(buf);
 }
 
@@ -155,4 +145,51 @@ int kp_printf(char* fmt, ...) {
     }
 
     return i;
+}
+
+int sputc(char* buf, char chr) {
+    *buf = chr;
+    return 1;
+}
+
+int sputs(char* buf, char* str) {
+    strcpy(buf, str);
+    return strlen(str);
+}
+
+int sprint_hex(char* buf, uint64_t n) {
+    static char* chr = "0123456789abcdef";
+
+    char strbuf[19];
+    memset((void*)strbuf, 0, 18);
+    strbuf[0] = '0';
+    strbuf[1] = 'x';
+    strbuf[18] = '\0';
+
+    for (int i = 0; i < 16; i++) {
+        strbuf[i+2] = chr[n >> (4*(15-i)) & 0xf];
+    }
+  
+    sputs(buf, strbuf);
+    return strlen(strbuf);
+}
+
+int sprintf(char* buf, const char* fmt, ...) {
+    if (fmt == NULL) return 0;
+
+    va_list args;
+    va_start(args, fmt);
+
+    int len = 0;
+    for (int i = 0; fmt[i]; i++) {
+        if (fmt[i] == '%' && fmt[i+1] == 'x') {
+            len += sprint_hex(buf + len, va_arg(args, uint64_t));
+            i++;
+            continue;
+        }
+        
+        len += sputc(buf + len, fmt[i]);
+    }
+
+    return len;
 }

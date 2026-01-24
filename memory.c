@@ -68,6 +68,10 @@ char* strcpy(char* restrict dst, const char* restrict src) {
     return memcpy(dst, src, strlen(src));
 }
 
+char* strmove(char* restrict dst, const char* restrict src) {
+    return memmove(dst, src, strlen(src) + 1);
+}
+
 int strcmp(const char* s1, const char* s2) {
     int n1 = strlen(s1), n2 = strlen(s2);
     return memcmp(s1, s2, 1 + (n1 < n2 ? n1 : n2));

@@ -33,5 +33,9 @@ void kp_putc_at_pos(char chr, uint32_t x, uint32_t y);
 void kp_putc(char chr);
 int kp_puts(char* str);
 void kp_print_hex(uint64_t n);
-
 int kp_printf(char* fmt, ...);
+
+int sputc(char* buf, char chr);
+int sputs(char* buf, char* str);
+int sprint_hex(char* buf, uint64_t n);
+int sprintf(char* buf, const char* fmt, ...);
