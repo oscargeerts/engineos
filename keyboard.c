@@ -39,36 +39,6 @@ const uint8_t ext_keys[NUM_EXT_CODES] = {
     KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, CKEY_APPS
 };
 
-char* keys_str[NUM_CODES] = {
-    "KEY_NONE \0", "CKEY_ESC \0", "KEY_1 \0", "KEY_2 \0", "KEY_3 \0", "KEY_4 \0", "KEY_5 \0", "KEY_6 \0",
-    "KEY_7 \0", "KEY_8 \0", "KEY_9 \0", "KEY_0 \0", "KEY_MINUS \0", "KEY_EQUALS \0", "KEY_BACKSPACE \0",
-    "KEY_TAB \0", "KEY_Q \0", "KEY_W \0", "KEY_E \0", "KEY_R \0", "KEY_T \0", "KEY_Y \0", "KEY_U \0", "KEY_I \0",
-    "KEY_O \0", "KEY_P \0", "KEY_OPEN_SQUARE_BRACKET \0", "KEY_CLOSE_SQUARE_BRACKET \0", "KEY_ENTER \0", "CKEY_LCTRL \0", "KEY_A \0", "KEY_S \0",
-    "KEY_D \0", "KEY_F \0", "KEY_G \0", "KEY_H \0", "KEY_J \0", "KEY_K \0", "KEY_L \0", "KEY_SEMICOLON \0",
-    "KEY_APOSTROPHE \0", "KEY_BACKTICK \0", "CKEY_LSHIFT \0", "KEY_BACKSLASH \0", "KEY_Z \0", "KEY_X \0", "KEY_C \0", "KEY_V \0",
-    "KEY_B \0", "KEY_N \0", "KEY_M \0", "KEY_COMMA \0", "KEY_FULL_STOP \0", "KEY_FORWARDSLASH \0", "CKEY_RSHIFT \0", "KEY_NP_ASTERISK \0",
-    "CKEY_ALT \0", "KEY_SPACEBAR \0", "CKEY_CAPS_LOCK \0", "CKEY_F1 \0", "CKEY_F2 \0", "CKEY_F3 \0", "CKEY_F4 \0", "CKEY_F5 \0",
-    "CKEY_F6 \0", "CKEY_F7 \0", "CKEY_F8 \0", "CKEY_F9 \0", "CKEY_F10 \0", "CKEY_NUM_LOCK \0", "KEY_NONE \0", "KEY_NP_7 \0",
-    "KEY_NP_8 \0", "KEY_NP_9 \0", "KEY_MINUS \0", "KEY_NP_4 \0", "KEY_NP_5 \0", "KEY_NP_6 \0", "KEY_NP_PLUS \0", "KEY_NP_1 \0",
-    "KEY_NP_2 \0", "KEY_NP_3 \0", "KEY_NP_0 \0", "CKEY_DELETE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "CKEY_F11 \0",
-    "CKEY_F12 \0"
-};
-
-char* ext_keys_str[NUM_EXT_CODES] = {
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0",
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0",
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0",
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_ENTER \0", "CKEY_RCTRL \0", "KEY_NONE \0", "KEY_NONE \0",
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0",
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0",
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NP_FORWARDSLASH \0", "KEY_NONE \0", "KEY_NONE \0",
-    "CKEY_ALT \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0",
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "CKEY_HOME \0",
-    "CKEY_UP \0", "CKEY_PAGE_UP \0", "KEY_NONE \0", "CKEY_LEFT \0", "KEY_NONE \0", "CKEY_RIGHT \0", "KEY_NONE \0", "CKEY_END \0",
-    "CKEY_DOWN \0", "CKEY_PAGE_DOWN \0", "CKEY_INSERT \0", "CKEY_DELETE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0",
-    "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "KEY_NONE \0", "CKEY_APPS \0"
-};
-
 char* key_idx_to_str[64] = {"KEY_BACKTICK \0", "KEY_1 \0", "KEY_2 \0", "KEY_3 \0", "KEY_4 \0", "KEY_5 \0", "KEY_6 \0", "KEY_7 \0", "KEY_8 \0", "KEY_9 \0", "KEY_0 \0", "KEY_MINUS \0", "KEY_EQUALS \0", "KEY_BACKSPACE \0", "KEY_TAB \0", "KEY_Q \0", "KEY_W \0", "KEY_E \0", "KEY_R \0", "KEY_T \0", "KEY_Y \0", "KEY_U \0", "KEY_I \0", "KEY_O \0", "KEY_P \0", "KEY_OPEN_SQUARE_BRACKET \0", "KEY_CLOSE_SQUARE_BRACKET \0", "KEY_BACKSLASH \0", "KEY_A \0", "KEY_S \0", "KEY_D \0", "KEY_F \0", "KEY_G \0", "KEY_H \0", "KEY_J \0", "KEY_K \0", "KEY_L \0", "KEY_SEMICOLON \0", "KEY_APOSTROPHE \0", "KEY_ENTER \0", "KEY_Z \0", "KEY_X \0", "KEY_C \0", "KEY_V \0", "KEY_B \0", "KEY_N \0", "KEY_M \0", "KEY_COMMA \0", "KEY_FULL_STOP \0", "KEY_FORWARDSLASH \0", "KEY_SPACEBAR \0", "KEY_NP_FORWARDSLASH \0", "KEY_NP_ASTERISK \0", "KEY_NP_PLUS \0", "KEY_NP_0 \0", "KEY_NP_1 \0", "KEY_NP_2 \0", "KEY_NP_3 \0", "KEY_NP_4 \0", "KEY_NP_5 \0", "KEY_NP_6 \0", "KEY_NP_7 \0", "KEY_NP_8 \0", "KEY_NP_9 \0"};
 char* ckey_idx_to_str[32] = {"CKEY_ESC \0", "CKEY_F1 \0", "CKEY_F2 \0", "CKEY_F3 \0", "CKEY_F4 \0", "CKEY_F5 \0", "CKEY_F6 \0", "CKEY_F7 \0", "CKEY_F8 \0", "CKEY_F9 \0", "CKEY_F10 \0", "CKEY_F11 \0", "CKEY_F12 \0", "CKEY_SCROLL_LOCK \0", "CKEY_INSERT \0", "CKEY_HOME \0", "CKEY_PAGE_UP \0", "CKEY_NUM_LOCK \0", "CKEY_DELETE \0", "CKEY_END \0", "CKEY_PAGE_DOWN \0", "CKEY_CAPS_LOCK \0", "CKEY_LSHIFT \0", "CKEY_RSHIFT \0", "CKEY_LCTRL \0", "CKEY_ALT \0", "CKEY_APPS \0", "CKEY_RCTRL \0", "CKEY_UP \0", "CKEY_DOWN \0", "CKEY_LEFT \0", "CKEY_RIGHT \0"};
 
@@ -175,6 +145,12 @@ char key_get_char(uint8_t key) {
 
 void update_keyboard_state(uint8_t key, uint8_t released) {
     uint8_t is_control_key = key >> 7 & 1;
+
+    if (key == CKEY_CAPS_LOCK) {
+        if (released) return;
+        keyboard_state.control_state ^= 1U << (key & 0x7f);
+        return;
+    }
     
     if (is_control_key) {
         if (released) {

@@ -56,6 +56,10 @@ void kp_scroll() {
     kp_curr_y_pos--;
 }
 
+uint64_t kp_get_curr_idx() {
+    return kp_curr_y_pos*KP_COLS + kp_curr_x_pos;
+}
+
 void kp_newline() {
     kp_curr_x_pos = 0;
     kp_curr_y_pos++;
@@ -124,7 +128,7 @@ void kp_print_hex(uint64_t n) {
     memset((void*)buf, 0, 18);
     buf[0] = '0';
     buf[1] = 'x';
-    buf[18] = 0;
+    buf[18] = '\0';
 
     for (int i = 0; i < 16; i++) {
         buf[i+2] = chr[n >> (4*(15-i)) & 0xf];

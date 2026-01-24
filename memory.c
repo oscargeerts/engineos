@@ -13,14 +13,10 @@ void* memset(void* s, uint8_t c, size_t n){
     return s;
 }
 
-void* memcpy(void* dst, const void* src, size_t n) {
+void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
     if (dst == NULL || src == NULL) return NULL;
     if (src == dst) return dst;
     if (n == 0) return dst;
-
-    // Memory areas must not overlap
-    if ((uint64_t)src < (uint64_t)dst && (uint64_t)src + n > (uint64_t)dst) return NULL;
-    if ((uint64_t)src > (uint64_t)dst && (uint64_t)src < (uint64_t)dst + n) return NULL;
 
     for (size_t i = 0; i < n; i++) {
         ((uint8_t*)dst)[i] = ((uint8_t*)src)[i];
@@ -58,6 +54,33 @@ int memcmp(const void* s1, const void* s2, size_t n) {
     }
 
     return 0;
+}
+
+int strlen(const char* str) {
+    if (str == NULL) return -1;
+
+    uint64_t i;
+    for (i = 0; str[i]; i++);
+    return i;
+}
+
+char* strcpy(char* restrict dst, const char* restrict src) {
+    return memcpy(dst, src, strlen(src));
+}
+
+int strcmp(const char* s1, const char* s2) {
+    int n1 = strlen(s1), n2 = strlen(s2);
+    return memcmp(s1, s2, 1 + (n1 < n2 ? n1 : n2));
+}
+
+int strncmp(const char* s1, const char* s2, size_t n) {
+    int n1 = strlen(s1), n2 = strlen(s2);
+    if (n < n1 || n < n2) return memcmp(s1, s2, n);
+    return memcmp(s1, s2, 1 + (n1 < n2 ? n1 : n2));
+}
+
+char* strcat(char* restrict s1, char* restrict s2) {
+    return strcpy(s1 + strlen(s1), s2);
 }
 
 void* get_paddress(void* laddress) {
