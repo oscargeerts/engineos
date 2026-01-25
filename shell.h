@@ -13,7 +13,7 @@
 #define MAX_VTERM_ROWS 1024
 
 void sh_key_update(uint8_t key, uint8_t key_released);
-void sh_control_update(uint8_t key);
+void sh_handle_control_keys(uint8_t key);
 void sh_backspace();
 
 void sh_printf(const char* fmt, ...);

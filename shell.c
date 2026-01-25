@@ -13,11 +13,13 @@ extern font_t font;
 
 static char vterm_buf[MAX_VTERM_ROWS * KP_COLS];
 
+static uint64_t vterm_start_line = 0;
+static uint64_t curr_line = 0;
+
 volatile uint8_t cmd_ready = 0;
 static uint64_t cmd_buf_idx = 0;
 
 static uint64_t cursor_idx = 0;
-static int cursor_draw_offset = 0;
 
 static uint8_t cursor_on = 0;
 
@@ -25,7 +27,7 @@ static uint8_t cursor_on = 0;
 void sh_key_update(uint8_t key, uint8_t key_released) {
     if (key_released) return;
     if (cursor_on) sh_draw_cursor();
-    if (key & IS_CONTROL_KEY) return sh_control_update(key);
+    if (key & IS_CONTROL_KEY) return sh_handle_control_keys(key);
     if (key == KEY_BACKSPACE) return sh_backspace();
     if (key == KEY_ENTER && !cmd_ready) {cmd_ready = 1; return;}
 
@@ -34,37 +36,32 @@ void sh_key_update(uint8_t key, uint8_t key_released) {
 
     cursor_idx++;
     sh_draw_frame();
-    sh_draw_cursor();
 }
 
-void sh_control_update(uint8_t key) {
+void sh_handle_control_keys(uint8_t key) {
     switch (key) {
+        case CKEY_DELETE:
+            if (vterm_buf[cursor_idx] == '\0') return;
+            strmove(vterm_buf + cursor_idx, vterm_buf + cursor_idx + 1);
+            break;
         case CKEY_LEFT: 
-            if (cursor_idx > cmd_buf_idx) {cursor_idx--; cursor_draw_offset--;}
+            if (cursor_idx > cmd_buf_idx) cursor_idx--;
             break;
         case CKEY_RIGHT: 
-            if (vterm_buf[cursor_idx] != '\0') {cursor_idx++; cursor_draw_offset++;}
+            if (vterm_buf[cursor_idx] != '\0') cursor_idx++;
             break;
     }
     
+    sh_draw_frame();
     sh_draw_cursor();
 }
 
 void sh_backspace() {
     if (cursor_idx == cmd_buf_idx) return;
 
-    int len = strlen(vterm_buf);
-    char last_char = vterm_buf[len - 1];
-    vterm_buf[len - 1] = ' ';
-    sh_draw_frame();
-    
-    if (vterm_buf[cursor_idx] != '\0') {
-        strmove(vterm_buf + cursor_idx - 1, vterm_buf + cursor_idx);
-        vterm_buf[len - 2] = last_char;
-        sh_draw_frame();
-    }
+    strmove(vterm_buf + cursor_idx - 1, vterm_buf + cursor_idx);
 
-    vterm_buf[len - 1] = '\0';
+    sh_draw_frame();
     cursor_idx--;
 }
 
@@ -79,7 +76,7 @@ void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y) {
     *x = 0;
     *y = 0;
 
-    for (int i = 0; vterm_buf[i]; i++) {
+    for (int i = 0; vterm_buf[i] && i < cursor_idx; i++) {
         switch (vterm_buf[i]) {
             case '\n': *x = 0; (*y)++; break;
             case '\t': *x = *x + 4 - (*x % 4); break;
@@ -91,8 +88,8 @@ void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y) {
             (*y)++;
         }
     }
-    
-    *x += cursor_draw_offset;
+
+    if (*y >= KP_ROWS) vterm_start_line = *y - KP_ROWS;
 }
 
 void sh_draw_cursor() {
@@ -111,8 +108,21 @@ void sh_draw_cursor() {
 }
 
 void sh_draw_frame() {
-    kp_puts(vterm_buf);
-    kp_set_pos(0, 0);
+    uint64_t curr_line = 0;
+    int c = 0;
+    for (c = 0; vterm_buf[c] && curr_line != vterm_start_line; c++) {
+        if (vterm_buf[c] != '\n') continue;
+        curr_line++;
+    }
+
+    for (int y = 0; y < KP_ROWS && vterm_buf[c] != '\0'; y++, c++) {
+        int x;
+        for (x = 0; x < KP_COLS && vterm_buf[c] != '\0' && vterm_buf[c] != '\n'; x++, c++) {
+            kp_putc_at_pos(vterm_buf[c], x, y);
+        }
+        for (; x < KP_COLS; x++) 
+            kp_putc_at_pos(' ', x, y);
+    }
 }
 
 void sh_recieve_input() {
@@ -121,8 +131,8 @@ void sh_recieve_input() {
     cmd_ready = 0;
     while (!cmd_ready) {
         if (system_clock_ms < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
-        sh_draw_cursor();
         last_blink_ms = system_clock_ms;
+        sh_draw_cursor();
     }
 }
 
@@ -130,6 +140,7 @@ void sh_process_command() {
     char cmd_buf[MAX_CMD_LEN];
 
     if (vterm_buf[cmd_buf_idx] == '\0') return;
+    cursor_idx = strlen(vterm_buf);
 
     memcpy(cmd_buf, vterm_buf + cmd_buf_idx, MAX_CMD_LEN);
 
@@ -138,20 +149,20 @@ void sh_process_command() {
     sh_printf(".  Try again.");
     
     sh_draw_frame();
-    cursor_draw_offset = 0;
 }
 
 void sh_main() {
     kp_clear();
 
-    sh_printf("Welcome.\n");
+    sh_printf("Welcome.\n\n> ");
 
     for (;;) {
-        sh_printf("\n> ");
         cmd_buf_idx = cursor_idx;
 
         sh_draw_frame();
         sh_recieve_input();
         sh_process_command();
+
+        sh_printf("\n> ");
     }
 }
