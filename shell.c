@@ -13,8 +13,7 @@ extern font_t font;
 
 static char vterm_buf[MAX_VTERM_ROWS * KP_COLS];
 
-static uint64_t vterm_start_line = 0;
-static uint64_t curr_line = 0;
+static int scroll_lines = 0;
 
 volatile uint8_t cmd_ready = 0;
 static uint64_t cmd_buf_idx = 0;
@@ -50,6 +49,12 @@ void sh_handle_control_keys(uint8_t key) {
         case CKEY_RIGHT: 
             if (vterm_buf[cursor_idx] != '\0') cursor_idx++;
             break;
+        case CKEY_PAGE_DOWN:
+            //scroll_lines += 5;
+            break;
+        case CKEY_PAGE_UP:
+            //scroll_lines -= 5;
+            break;
     }
     
     sh_draw_frame();
@@ -69,7 +74,7 @@ void sh_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
     
-    cursor_idx += sprintf(vterm_buf + cursor_idx, fmt, args);
+    cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
 }
 
 void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y) {
@@ -88,8 +93,6 @@ void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y) {
             (*y)++;
         }
     }
-
-    if (*y >= KP_ROWS) vterm_start_line = *y - KP_ROWS;
 }
 
 void sh_draw_cursor() {
@@ -108,9 +111,14 @@ void sh_draw_cursor() {
 }
 
 void sh_draw_frame() {
-    uint64_t curr_line = 0;
-    int c = 0;
-    for (c = 0; vterm_buf[c] && curr_line != vterm_start_line; c++) {
+    int num_newlines = 0;
+    for (int i = 0; vterm_buf[i]; i++) {
+        if (vterm_buf[i] == '\n') num_newlines++;
+    }
+
+    int c = 0, curr_line = 0;
+    int start_line = num_newlines + scroll_lines - KP_ROWS + 1;
+    for (c = 0; vterm_buf[c] && curr_line < start_line; c++) {
         if (vterm_buf[c] != '\n') continue;
         curr_line++;
     }
@@ -120,8 +128,9 @@ void sh_draw_frame() {
         for (x = 0; x < KP_COLS && vterm_buf[c] != '\0' && vterm_buf[c] != '\n'; x++, c++) {
             kp_putc_at_pos(vterm_buf[c], x, y);
         }
-        for (; x < KP_COLS; x++) 
+        for (; x < KP_COLS; x++) {
             kp_putc_at_pos(' ', x, y);
+        }
     }
 }
 
@@ -138,15 +147,20 @@ void sh_recieve_input() {
 
 void sh_process_command() {
     char cmd_buf[MAX_CMD_LEN];
+    char* cmd_args[MAX_ARGS];
 
     if (vterm_buf[cmd_buf_idx] == '\0') return;
     cursor_idx = strlen(vterm_buf);
 
     memcpy(cmd_buf, vterm_buf + cmd_buf_idx, MAX_CMD_LEN);
 
-    sh_printf("\nUnknown command: ");
-    sh_printf(cmd_buf);
-    sh_printf(".  Try again.");
+    int num_args = 0;
+    for (int c = 0; num_args < MAX_ARGS && cmd_buf[c]; c++) {
+        if (cmd_buf[c] != ' ') continue;
+        cmd_args[num_args] = cmd_buf + c + 1;
+    }
+
+    sh_printf("\n%s: Command not found.  Try again.", cmd_buf);
     
     sh_draw_frame();
 }

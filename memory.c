@@ -5,6 +5,8 @@
 
 #include "memory.h"
 
+static uint64_t pdt[PT_NUM_PDTS][PT_ENTRIES];
+
 void* memset(void* s, uint8_t c, size_t n){
     for (size_t i = 0; i < n; i++) {
         ((uint8_t*)s)[i] = c;
@@ -109,12 +111,11 @@ void idpage_map_4gb() {
     uint64_t* pml4 = (uint64_t*)PML4T_ADDR;
     uint64_t* pdpt = (uint64_t*)BOOT_PDPT_ADDR;
 
-    for (uint64_t i = 1; i < 4; i++) {
-        pdpt[i] = 0x300000 + 0x1000*i | 0x23;
+    for (uint64_t i = 1; i < PT_NUM_PDTS; i++) {
+        pdpt[i] = (uint64_t)&pdt[i] | 0x23;
 
-        uint64_t* pdt = (uint64_t*)(pdpt[i] & 0xffffffffffffff00);
-        for (int j = 0; j < 1<<9; j++) {
-            pdt[j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x83);
+        for (uint64_t j = 0; j < PT_ENTRIES; j++) {
+            pdt[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x83);
         }
     }
 }

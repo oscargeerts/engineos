@@ -12,7 +12,7 @@
 ;%define PT_ADDR 0x4000
 
 [org 0x7c00] 
-    mov cx, 16                       ; 8*128 == 1024 sectors == 524288 bytes
+    mov cx, 16                      ; 16*128 == 1024 sectors == 1048576 bytes
 disk_read_loop:
     mov si, dapack                  ; Read sectors from disk; place directly after boot sector
     mov ax, 0x4200
@@ -120,10 +120,11 @@ start_long_mode:
 
     xor ecx, ecx                    ; Enable x87/SSE/AVX
     xgetbv
-    or eax, 7
+    or al, 7
     xsetbv
 
-    mov rax, 0x0454044f044f0442     ; Display boot message to screen
+    ;mov rax, 0x0454044f044f0442     ; Display boot message to screen
+    xor eax, eax
     mov edi, 0xb8000
     mov ecx, 0x1f4
     rep stosq

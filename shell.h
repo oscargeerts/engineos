@@ -12,6 +12,8 @@
 #define MAX_CMD_LEN 256
 #define MAX_VTERM_ROWS 1024
 
+#define MAX_ARGS 16
+
 void sh_key_update(uint8_t key, uint8_t key_released);
 void sh_handle_control_keys(uint8_t key);
 void sh_backspace();

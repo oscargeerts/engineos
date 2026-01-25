@@ -127,24 +127,17 @@ void kp_print_hex(uint64_t n) {
     kp_puts(buf);
 }
 
-int kp_printf(char* fmt, ...) {
-    if (fmt == NULL) return 0;
-
+int kp_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    int i = 0;
-    for (; fmt[i]; i++) {
-        if (fmt[i] == '%' && fmt[i+1] == 'x') {
-            kp_print_hex(va_arg(args, uint64_t));
-            i++;
-            continue;
-        }
-        
-        kp_putc(fmt[i]);
-    }
+    char buf[MAX_PRINTF_LEN];
+    memset(buf, 0, MAX_PRINTF_LEN);
 
-    return i;
+    int len = vsprintf(buf, fmt, args);
+    kp_puts(buf);
+
+    return len;
 }
 
 int sputc(char* buf, char chr) {
@@ -152,7 +145,7 @@ int sputc(char* buf, char chr) {
     return 1;
 }
 
-int sputs(char* buf, char* str) {
+int sputs(char* buf, const char* str) {
     strcpy(buf, str);
     return strlen(str);
 }
@@ -175,21 +168,30 @@ int sprint_hex(char* buf, uint64_t n) {
 }
 
 int sprintf(char* buf, const char* fmt, ...) {
-    if (fmt == NULL) return 0;
-
     va_list args;
     va_start(args, fmt);
+    
+    return vsprintf(buf, fmt, args);
+}
+
+int vsprintf(char* buf, const char* fmt, va_list args) {
+    if (fmt == NULL) return 0;
 
     int len = 0;
     for (int i = 0; fmt[i]; i++) {
-        if (fmt[i] == '%' && fmt[i+1] == 'x') {
-            len += sprint_hex(buf + len, va_arg(args, uint64_t));
-            i++;
+        if (fmt[i] != '%') {
+            len += sputc(buf + len, fmt[i]);
             continue;
         }
-        
-        len += sputc(buf + len, fmt[i]);
+
+        switch (fmt[i + 1]) {
+            case 'x': len += sprint_hex(buf + len, va_arg(args, uint64_t)); break;
+            case 's': len += sputs(buf + len, va_arg(args, const char*)); break;
+        }
+        i++;
     }
+
+    va_end(args);
 
     return len;
 }
