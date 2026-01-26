@@ -4,6 +4,8 @@
 #include "bga.h"
 #include "io.h"
 
+uint32_t* framebuffer = NULL;
+
 uint16_t read_BGA_register(uint8_t idx) {
     outw(BOCHS_INDEX_PORT, idx);
     return inw(BOCHS_DATA_PORT);

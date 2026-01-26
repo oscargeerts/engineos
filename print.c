@@ -8,8 +8,6 @@
 
 #include "print.h"
 
-uint32_t* framebuffer = NULL;
-
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
 
@@ -153,18 +151,40 @@ int sputs(char* buf, const char* str) {
 int sprint_hex(char* buf, uint64_t n) {
     static char* chr = "0123456789abcdef";
 
-    char strbuf[19];
-    memset((void*)strbuf, 0, 18);
+    char strbuf[U64_MAX_HEX_DIGITS + 1];
+    memset((void*)strbuf, 0, U64_MAX_HEX_DIGITS + 1);
     strbuf[0] = '0';
     strbuf[1] = 'x';
-    strbuf[18] = '\0';
 
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < U64_MAX_HEX_DIGITS - 2; i++) {
         strbuf[i+2] = chr[n >> (4*(15-i)) & 0xf];
     }
   
     sputs(buf, strbuf);
     return strlen(strbuf);
+}
+
+int sprint_decimal(char* buf, int64_t n) {
+    char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
+    memset(strbuf, 0, U64_MAX_DECIMAL_DIGITS + 1);
+    
+    uint8_t is_negative = (n < 0);
+    int64_t magnitude = is_negative ? -n : n;
+
+    uint8_t idx = U64_MAX_DECIMAL_DIGITS - 1;
+    do {
+        strbuf[idx] = '0' + magnitude % 10;
+        magnitude /= 10;
+        idx--;
+    } while (magnitude);
+    
+    if (is_negative) {
+        strbuf[idx] = '-';
+        idx--;
+    }
+
+    sputs(buf, strbuf + idx + 1);
+    return strlen(strbuf + idx + 1);
 }
 
 int sprintf(char* buf, const char* fmt, ...) {
@@ -185,6 +205,7 @@ int vsprintf(char* buf, const char* fmt, va_list args) {
         }
 
         switch (fmt[i + 1]) {
+            case 'd': len += sprint_decimal(buf + len, va_arg(args, int64_t)); break;
             case 'x': len += sprint_hex(buf + len, va_arg(args, uint64_t)); break;
             case 's': len += sputs(buf + len, va_arg(args, const char*)); break;
         }

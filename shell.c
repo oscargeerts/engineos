@@ -8,12 +8,15 @@
 #include "print.h"
 #include "keyboard.h"
 #include "shell.h"
+#include "shutils.h"
 
 extern font_t font;
 
 static char vterm_buf[MAX_VTERM_ROWS * KP_COLS];
 
 static int scroll_lines = 0;
+
+volatile uint8_t shell_terminated = 0;
 
 volatile uint8_t cmd_ready = 0;
 static uint64_t cmd_buf_idx = 0;
@@ -148,23 +151,40 @@ void sh_recieve_input() {
     }
 }
 
+void sh_terminate() {
+    shell_terminated = 1;
+}
+
+int sh_execute_command(char* cmd, int argc, char** argv) {
+    if (strcmp(cmd, "exit") == 0) return sh_exit();
+    if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
+
+    return -1;
+}
+
 void sh_process_command() {
     char cmd_buf[MAX_CMD_LEN];
-    char* cmd_args[MAX_ARGS];
+    
+    char* argv[MAX_ARGS + 1];
+    memset(argv, 0, (MAX_ARGS + 1) * sizeof(char*));
 
     if (vterm_buf[cmd_buf_idx] == '\0') return;
     cursor_idx = strlen(vterm_buf);
 
     memcpy(cmd_buf, vterm_buf + cmd_buf_idx, MAX_CMD_LEN);
 
-    int num_args = 0;
-    for (int c = 0; num_args < MAX_ARGS && cmd_buf[c]; c++) {
+    int argc = 1;
+    argv[0] = cmd_buf;
+    for (int c = 0; argc < MAX_ARGS && cmd_buf[c]; c++) {
         if (cmd_buf[c] != ' ') continue;
-        cmd_args[num_args] = cmd_buf + c + 1;
+        cmd_buf[c] = '\0';
+        argv[argc] = cmd_buf + c + 1;
+        argc++;
     }
 
+    if (sh_execute_command(cmd_buf, argc, argv) != -1) return;
+
     sh_printf("\n%s: Command not found.  Try again.", cmd_buf);
-    
     sh_draw_frame();
 }
 
@@ -175,7 +195,7 @@ void sh_main() {
 
     sh_printf("Welcome.\n");
 
-    for (;;) {
+    while (!shell_terminated) {
         sh_printf("\n> ");
 
         cmd_buf_idx = cursor_idx;
@@ -184,6 +204,7 @@ void sh_main() {
         sh_recieve_input();
         sh_process_command();
     }
-
+    
     keyboard_halt_input();
+    kp_clear();
 }

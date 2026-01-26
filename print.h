@@ -9,9 +9,10 @@
 
 #define PRINTABLE_CHARS 95
 
-#define MAX_PRINTF_LEN 0x1000
+#define U64_MAX_HEX_DIGITS 18
+#define U64_MAX_DECIMAL_DIGITS 20
 
-extern uint32_t* framebuffer;
+#define MAX_PRINTF_LEN 0x1000
 
 typedef struct __attribute((packed)) {
     uint32_t glyph_width;
@@ -40,6 +41,7 @@ int kp_printf(const char* fmt, ...);
 int sputc(char* buf, char chr);
 int sputs(char* buf, const char* str);
 int sprint_hex(char* buf, uint64_t n);
+int sprint_decimal(char* buf, int64_t n);
 int sprintf(char* buf, const char* fmt, ...);
 
 int vsprintf(char* buf, const char* fmt, va_list args);

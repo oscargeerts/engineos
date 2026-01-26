@@ -25,4 +25,5 @@ void sh_draw_frame();
 
 void sh_recieve_input();
 void sh_process_command();
+void sh_terminate();
 void sh_main();
