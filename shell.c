@@ -22,9 +22,10 @@ static uint64_t cursor_idx = 0;
 
 static uint8_t cursor_on = 0;
 
-// Called by Keyboard ISR
-void sh_key_update(uint8_t key, uint8_t key_released) {
-    if (key_released) return;
+void sh_key_update(uint8_t key) {
+    if (key == KEY_NONE) return;
+    if (key & KEY_RELEASED) return;
+
     if (cursor_on) sh_draw_cursor();
     if (key & IS_CONTROL_KEY) return sh_handle_control_keys(key);
     if (key == KEY_BACKSPACE) return sh_backspace();
@@ -35,6 +36,7 @@ void sh_key_update(uint8_t key, uint8_t key_released) {
 
     cursor_idx++;
     sh_draw_frame();
+    sh_draw_cursor();
 }
 
 void sh_handle_control_keys(uint8_t key) {
@@ -139,6 +141,7 @@ void sh_recieve_input() {
     
     cmd_ready = 0;
     while (!cmd_ready) {
+        sh_key_update(keyboard_dequeue());
         if (system_clock_ms < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
         last_blink_ms = system_clock_ms;
         sh_draw_cursor();
@@ -168,15 +171,19 @@ void sh_process_command() {
 void sh_main() {
     kp_clear();
 
-    sh_printf("Welcome.\n\n> ");
+    keyboard_request_input();
+
+    sh_printf("Welcome.\n");
 
     for (;;) {
+        sh_printf("\n> ");
+
         cmd_buf_idx = cursor_idx;
 
         sh_draw_frame();
         sh_recieve_input();
         sh_process_command();
-
-        sh_printf("\n> ");
     }
+
+    keyboard_halt_input();
 }
