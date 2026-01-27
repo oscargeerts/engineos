@@ -23,6 +23,9 @@ void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y);
 void sh_draw_cursor();
 void sh_draw_frame();
 
+uint8_t sh_exit();
+uint8_t sh_clear();
+
 void sh_recieve_input();
 void sh_process_command();
 void sh_terminate();

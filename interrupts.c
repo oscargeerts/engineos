@@ -15,17 +15,17 @@ __attribute((aligned(0x10))) static idt_entry_t idt[256];
 extern void* isr_stub_table[48];
 
 __attribute((noreturn)) void exception_no_err_handler(uint64_t vector) {
-    kp_printf("\nFatal: unhandled exception\nVector: %x\n", vector);
+    kp_printf("\nFatal: unhandled exception\nVector: %d\n", vector);
     die();
 }
 
 __attribute((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
-    kp_printf("\nFatal: unhandled exception\nVector:     %x\nError code: ", vector, err);
+    kp_printf("\nFatal: unhandled exception\nVector:     %d\nError code: %x", vector, err);
     die();
 }
 
 void irq_placeholder_handler(uint64_t vector) {
-    kp_printf("Warning: unhandled IRQ\nVector: %x\n", vector);
+    kp_printf("Warning: unhandled IRQ\nVector: %d\n", vector);
 }
 
 void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
@@ -98,7 +98,7 @@ void page_fault_handler(uint64_t err) {
     volatile uint64_t vaddress = 0;
     __asm__ volatile("mov %0, cr2;":"=r"(vaddress));
 
-    kp_printf("\nPage fault.\nVirtual address: %x\nError code:      %s", vaddress, err);
+    kp_printf("\nPage fault.\nVirtual address: %x\nError code:      %x", vaddress, err);
 
     die();
 }

@@ -8,6 +8,7 @@
 #include "time.h"
 #include "keyboard.h"
 #include "shell.h"
+#include "shutils.h"
 
 __attribute((noreturn)) void die() {
     __asm__ volatile("cli; hlt");

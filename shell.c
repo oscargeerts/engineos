@@ -7,8 +7,9 @@
 #include "time.h"
 #include "print.h"
 #include "keyboard.h"
-#include "shell.h"
 #include "shutils.h"
+
+#include "shell.h"
 
 extern font_t font;
 
@@ -80,24 +81,37 @@ void sh_printf(const char* fmt, ...) {
     va_start(args, fmt);
     
     cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
+    sh_draw_frame();
 }
 
-void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y) {
-    *x = 0;
-    *y = 0;
+uint64_t sh_find_frame_idx() {
+    int num_newlines = 0;
+    uint64_t idx;
+    for (idx = cursor_idx; idx > 0 && num_newlines < KP_ROWS - 1; idx--) {
+        if (vterm_buf[idx] == '\n') num_newlines++;
+    }
 
-    for (int i = 0; vterm_buf[i] && i < cursor_idx; i++) {
-        switch (vterm_buf[i]) {
-            case '\n': *x = 0; (*y)++; break;
-            case '\t': *x = *x + 4 - (*x % 4); break;
-            default: (*x)++;
+    return idx;
+}
+
+void sh_get_cursor_draw_pos(uint64_t* pos_x, uint64_t* pos_y) {
+    uint64_t x = 0, y = 0;
+
+    for (uint64_t idx = sh_find_frame_idx(); idx < cursor_idx && vterm_buf[idx]; idx++) {
+        switch (vterm_buf[idx]) {
+            case '\n': x = 0; y++; break;
+            case '\t': x +=  4 - (x % 4); break;
+            default: x++;
         }
 
-        if (*x == KP_COLS) {
-            *x = 0;
-            (*y)++;
+        if (x == KP_COLS) {
+            x = 0;
+            y++;
         }
     }
+
+    *pos_x = x;
+    *pos_y = y;
 }
 
 void sh_draw_cursor() {
@@ -116,22 +130,12 @@ void sh_draw_cursor() {
 }
 
 void sh_draw_frame() {
-    int num_newlines = 0;
-    for (int i = 0; vterm_buf[i]; i++) {
-        if (vterm_buf[i] == '\n') num_newlines++;
-    }
+    uint64_t idx = sh_find_frame_idx();
 
-    int c = 0, curr_line = 0;
-    int start_line = num_newlines + scroll_lines - KP_ROWS + 1;
-    for (c = 0; vterm_buf[c] && curr_line < start_line; c++) {
-        if (vterm_buf[c] != '\n') continue;
-        curr_line++;
-    }
-
-    for (int y = 0; y < KP_ROWS && vterm_buf[c] != '\0'; y++, c++) {
+    for (int y = 0; y < KP_ROWS && vterm_buf[idx] != '\0'; y++, idx++) {
         int x;
-        for (x = 0; x < KP_COLS && vterm_buf[c] != '\0' && vterm_buf[c] != '\n'; x++, c++) {
-            kp_putc_at_pos(vterm_buf[c], x, y);
+        for (x = 0; x < KP_COLS && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
+            kp_putc_at_pos(vterm_buf[idx], x, y);
         }
         for (; x < KP_COLS; x++) {
             kp_putc_at_pos(' ', x, y);
@@ -151,25 +155,36 @@ void sh_recieve_input() {
     }
 }
 
-void sh_terminate() {
+uint8_t sh_exit() {
     shell_terminated = 1;
+    return 0;
+}
+
+uint8_t sh_clear() {
+    kp_clear();
+    memset(vterm_buf, 0, cursor_idx);
+    cursor_idx = 0;
+    return 0;
 }
 
 int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "exit") == 0) return sh_exit();
+    if (strcmp(cmd, "c") == 0) return sh_clear();
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
+    if (strcmp(cmd, "x") == 0) return sh_x(argc, argv);
 
     return -1;
 }
 
 void sh_process_command() {
-    char cmd_buf[MAX_CMD_LEN];
+    char cmd_buf[MAX_CMD_LEN + 1];
+    memset(cmd_buf, 0, MAX_CMD_LEN + 1);
     
     char* argv[MAX_ARGS + 1];
     memset(argv, 0, (MAX_ARGS + 1) * sizeof(char*));
 
     if (vterm_buf[cmd_buf_idx] == '\0') return;
-    cursor_idx = strlen(vterm_buf);
+    cursor_idx += strlen(vterm_buf + cursor_idx);
 
     memcpy(cmd_buf, vterm_buf + cmd_buf_idx, MAX_CMD_LEN);
 

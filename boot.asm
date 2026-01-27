@@ -114,7 +114,8 @@ start_long_mode:
     mov fs, ax
     mov gs, ax
     
-    mov ebp, 0x90000
+    ;mov ebp, 0x90000
+    mov ebp, 0x3ffffff0
     mov esp, ebp
     mov ss, ax
 
