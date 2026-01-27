@@ -31,5 +31,5 @@ objcopy -O binary kernel.elf kernel.bin
 cat boot.bin kernel.bin > engineos.bin
 #objcopy -O binary kernel.elf kernel.bin
 
-qemu-system-x86_64 -enable-kvm -cpu host -display sdl -device VGA,vgamem_mb=64 -m 16g -drive format=raw,file=engineos.bin,media=disk -full-screen \
--D qemu.log -d int,in_asm #-s -S #-nographic
+qemu-system-x86_64 -enable-kvm -cpu host -display sdl -device VGA,vgamem_mb=256 -m 16g -drive format=raw,file=engineos.bin,media=disk -full-screen \
+-D qemu.log -d int,in_asm -s #-S #-nographic

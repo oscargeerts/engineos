@@ -13,18 +13,19 @@
 
 extern font_t font;
 
-static char vterm_buf[MAX_VTERM_ROWS * KP_COLS];
+static char vterm_buf[VTERM_BUF_SIZE + VTERM_PADDING];
+static uint64_t cursor_idx = 0;
+static uint64_t cmd_buf_idx = 0;
+
+static char cmd_history[MAX_CMD_LEN * MAX_CMD_HISTORY];
+static uint64_t cmd_history_size = 0;
+static uint64_t history_idx = 0;
 
 static int scroll_lines = 0;
 
 volatile uint8_t shell_terminated = 0;
-
 volatile uint8_t cmd_ready = 0;
-static uint64_t cmd_buf_idx = 0;
-
-static uint64_t cursor_idx = 0;
-
-static uint8_t cursor_on = 0;
+volatile uint8_t cursor_on = 0;
 
 void sh_key_update(uint8_t key) {
     if (key == KEY_NONE) return;
@@ -32,6 +33,9 @@ void sh_key_update(uint8_t key) {
 
     if (cursor_on) sh_draw_cursor();
     if (key & IS_CONTROL_KEY) return sh_handle_control_keys(key);
+    
+    scroll_lines = 0;
+
     if (key == KEY_BACKSPACE) return sh_backspace();
     if (key == KEY_ENTER && !cmd_ready) {cmd_ready = 1; return;}
 
@@ -55,11 +59,18 @@ void sh_handle_control_keys(uint8_t key) {
         case CKEY_RIGHT: 
             if (vterm_buf[cursor_idx] != '\0') cursor_idx++;
             break;
+        case CKEY_UP:
+            sh_history_prev();
+            break;
+        case CKEY_DOWN:
+            sh_history_next();
+            break;
         case CKEY_PAGE_DOWN:
-            //scroll_lines += 5;
+            scroll_lines -= 5;
+            if (scroll_lines < 0) scroll_lines = 0;
             break;
         case CKEY_PAGE_UP:
-            //scroll_lines -= 5;
+            scroll_lines += 5;
             break;
     }
     
@@ -76,21 +87,78 @@ void sh_backspace() {
     cursor_idx--;
 }
 
+void sh_add_cmd_to_history() {
+    if (cmd_history_size >= MAX_CMD_HISTORY) {
+        memmove(cmd_history,
+                cmd_history + MAX_CMD_LEN,
+                (MAX_CMD_HISTORY - 1) * MAX_CMD_LEN);
+        cmd_history_size--;
+    }
+
+    memcpy(cmd_history + MAX_CMD_LEN * cmd_history_size,
+           vterm_buf + cmd_buf_idx,
+           MAX_CMD_LEN);
+
+    cmd_history_size++;
+    history_idx = cmd_history_size;
+}
+
+void sh_history_access(uint64_t idx) {
+    static char curr_cmd_buf[MAX_CMD_LEN];
+
+    if (history_idx == cmd_history_size) {
+        memcpy(curr_cmd_buf, vterm_buf + cmd_buf_idx, MAX_CMD_LEN);
+    }
+
+    cursor_idx = cmd_buf_idx;
+    memcpy(vterm_buf + cmd_buf_idx, cmd_history + idx * MAX_CMD_LEN, MAX_CMD_LEN);
+
+    if (idx == cmd_history_size) {
+        memcpy(vterm_buf + cmd_buf_idx, curr_cmd_buf, MAX_CMD_LEN);
+    }
+
+    cursor_idx += strlen(vterm_buf + cmd_buf_idx);
+    history_idx = idx;
+}
+
+void sh_history_prev() {
+    if (history_idx == 0) return;
+
+    sh_history_access(history_idx - 1);
+}
+
+void sh_history_next() {
+    if (history_idx == cmd_history_size) return;
+
+    sh_history_access(history_idx + 1);
+}
+
 void sh_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
     
     cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
+    
+    if (cursor_idx >= VTERM_BUF_SIZE) {
+        uint64_t exceed_amount = cursor_idx - VTERM_BUF_SIZE;
+
+        memmove(vterm_buf, vterm_buf + exceed_amount, VTERM_BUF_SIZE);
+        memset(vterm_buf + VTERM_BUF_SIZE, 0, exceed_amount);
+        cmd_buf_idx -= exceed_amount;
+        cursor_idx -= exceed_amount;
+    }
+
     sh_draw_frame();
 }
 
 uint64_t sh_find_frame_idx() {
     int num_newlines = 0;
     uint64_t idx;
-    for (idx = cursor_idx; idx > 0 && num_newlines < KP_ROWS - 1; idx--) {
+    for (idx = cursor_idx; idx > 0 && num_newlines < KP_ROWS + scroll_lines; idx--) {
         if (vterm_buf[idx] == '\n') num_newlines++;
     }
 
+    if (num_newlines == KP_ROWS + scroll_lines) idx += 2;
     return idx;
 }
 
@@ -115,6 +183,8 @@ void sh_get_cursor_draw_pos(uint64_t* pos_x, uint64_t* pos_y) {
 }
 
 void sh_draw_cursor() {
+    if (scroll_lines != 0) return;
+
     uint64_t cursor_draw_x = 0, cursor_draw_y = 0;
     sh_get_cursor_draw_pos(&cursor_draw_x, &cursor_draw_y);
 
@@ -187,6 +257,8 @@ void sh_process_command() {
     cursor_idx += strlen(vterm_buf + cursor_idx);
 
     memcpy(cmd_buf, vterm_buf + cmd_buf_idx, MAX_CMD_LEN);
+
+    if (strcmp(cmd_buf, cmd_history + (cmd_history_size-1) * MAX_CMD_LEN) != 0) sh_add_cmd_to_history();
 
     int argc = 1;
     argv[0] = cmd_buf;

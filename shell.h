@@ -10,13 +10,22 @@
 #define CURSOR_BLINK_DURATION_MS 400
 
 #define MAX_CMD_LEN 256
+#define MAX_CMD_HISTORY 256
+
 #define MAX_VTERM_ROWS 1024
+#define VTERM_BUF_SIZE (MAX_VTERM_ROWS*KP_COLS)
+#define VTERM_PADDING 0x1000
 
 #define MAX_ARGS 16
 
 void sh_key_update(uint8_t key);
 void sh_handle_control_keys(uint8_t key);
 void sh_backspace();
+
+void sh_add_cmd_to_history();
+void sh_history_access(uint64_t idx);
+void sh_history_prev();
+void sh_history_next();
 
 void sh_printf(const char* fmt, ...);
 void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y);

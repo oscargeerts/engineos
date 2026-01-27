@@ -82,7 +82,10 @@ void kp_backspace() {
 }
 
 void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
+    static uint8_t frame_contents[KP_COLS * KP_ROWS];
+
     if (!is_printable_char(chr)) return;
+    if (frame_contents[y * KP_COLS + x] == chr) return;
 
     uint32_t fb_offset = kp_get_position_fb_offset(x, y);
     uint32_t font_offset = (chr-32) * font.glyph_width;
@@ -93,6 +96,8 @@ void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
                &(font.font_data[font_image_width * i + font_offset]),
                font.glyph_width * sizeof(uint32_t));
     }
+
+    frame_contents[y * KP_COLS + x] = chr;
 }
 
 void kp_putc(char chr) {
