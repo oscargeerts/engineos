@@ -8,6 +8,8 @@
 
 #include "print.h"
 
+static uint8_t frame_contents[KP_COLS * KP_ROWS];
+
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
 
@@ -36,6 +38,7 @@ uint64_t kp_get_position_fb_offset(uint32_t x, uint32_t y) {
 
 void kp_clear() {
     memset((void*)framebuffer, 0, XRES*YRES*sizeof(uint32_t));
+    memset(frame_contents, 0, KP_COLS*KP_ROWS);
 }
 
 void kp_set_pos(uint32_t x, uint32_t y) {
@@ -50,6 +53,9 @@ void kp_scroll() {
     memset((void*)(framebuffer + kp_get_position_fb_offset(0, KP_ROWS-1)),
             0,
             kp_get_position_fb_offset(0, 1) * sizeof(uint32_t));
+
+    memmove(frame_contents, frame_contents + KP_COLS, (KP_ROWS - 1) * KP_COLS);
+    memset(frame_contents + (KP_ROWS - 1) * KP_COLS, 0, KP_COLS);
 
     kp_curr_y_pos--;
 }
@@ -82,8 +88,6 @@ void kp_backspace() {
 }
 
 void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
-    static uint8_t frame_contents[KP_COLS * KP_ROWS];
-
     if (!is_printable_char(chr)) return;
     if (frame_contents[y * KP_COLS + x] == chr) return;
 

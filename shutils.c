@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "memory.h"
+#include "time.h"
 #include "print.h"
 #include "shell.h"
 
@@ -75,6 +76,15 @@ uint8_t sh_x_parsed(uint64_t* addr, uint64_t num) {
         sh_printf("\n%x: %x %x", addr, *addr, *(addr + 1));
         addr += 2;
     }
+
+    return 0;
+}
+
+uint8_t sh_sleep(int argc, char** argv) {
+    if (argc != 2) return -1;
+
+    uint64_t ms = atoi(argv[1]);
+    sleep_ms(ms);
 
     return 0;
 }

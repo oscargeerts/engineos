@@ -242,6 +242,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "c") == 0) return sh_clear();
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
     if (strcmp(cmd, "x") == 0) return sh_x(argc, argv);
+    if (strcmp(cmd, "sleep") == 0) return sh_sleep(argc, argv);
 
     return -1;
 }
