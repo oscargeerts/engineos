@@ -18,8 +18,8 @@ extern font_t font;
 void draw_font_image() {
     uint32_t font_image_width = PRINTABLE_CHARS * font.glyph_width;
 
-    for (int i = 0; i < font.glyph_height; i++) {
-        for (int j = 0; j < font_image_width; j++) {
+    for (uint32_t i = 0; i < font.glyph_height; i++) {
+        for (uint32_t j = 0; j < font_image_width; j++) {
             framebuffer[XRES * i + j] = font.font_data[font_image_width * i + j];
         }
     }
@@ -95,7 +95,7 @@ void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
     uint32_t font_offset = (chr-32) * font.glyph_width;
     uint32_t font_image_width = PRINTABLE_CHARS * font.glyph_width;
 
-    for (int i = 0; i < font.glyph_height; i++) {
+    for (uint32_t i = 0; i < font.glyph_height; i++) {
         memcpy(&(framebuffer[XRES * i + fb_offset]), 
                &(font.font_data[font_image_width * i + font_offset]),
                font.glyph_width * sizeof(uint32_t));

@@ -72,8 +72,8 @@ uint8_t sh_x(int argc, char** argv) {
 }
 
 uint8_t sh_x_parsed(uint64_t* addr, uint64_t num) {
-    for (int i = 0; i < num; i++) {
-        sh_printf("\n%x: %x %x", addr, *addr, *(addr + 1));
+    for (uint64_t i = 0; i < num; i++) {
+        sh_printf_no_draw("\n%x: %x %x", addr, *addr, *(addr + 1));
         addr += 2;
     }
 

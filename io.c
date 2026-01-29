@@ -15,19 +15,19 @@ void outd(uint16_t port, uint32_t data) {
 }
 
 uint8_t inb(uint16_t port) {
-    uint8_t ret;
+    uint8_t ret = 0;
     __asm__ volatile("in al, dx"::"a"(ret), "d"(port));
     return ret;
 }
 
 uint16_t inw(uint16_t port) {
-    uint16_t ret;
+    uint16_t ret = 0;
     __asm__ volatile("in ax, dx"::"a"(ret), "d"(port));
     return ret;
 }
 
 uint32_t ind(uint16_t port) {
-    uint32_t ret;
+    uint32_t ret = 0;
     __asm__ volatile("in eax, dx"::"a"(ret), "d"(port));
     return ret;
 }

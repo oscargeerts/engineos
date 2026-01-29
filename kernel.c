@@ -10,12 +10,12 @@
 #include "shell.h"
 #include "shutils.h"
 
-__attribute((noreturn)) void die() {
+__attribute__ ((noreturn)) void die() {
     __asm__ volatile("cli; hlt");
     __builtin_unreachable();
 }
 
-__attribute((noreturn)) void hang() {
+__attribute__ ((noreturn)) void hang() {
     hang: __asm__ volatile("hlt");
     goto hang;
 }

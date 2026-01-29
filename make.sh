@@ -2,7 +2,7 @@ nasm -f bin -o boot.bin boot.asm
 nasm -f elf64 -o kernel_entry.o kernel_entry.asm
 nasm -f elf64 -o idt.o idt.asm
 nasm -f elf64 -o font.o font.asm
-x86_64-elf-gcc -ffreestanding -fno-common -mcmodel=large -nostdlib -masm=intel -mno-red-zone -ggdb3 -march=native -O3 -c  \
+x86_64-elf-gcc -Wall -Wextra -Wpedantic -Werror -ffreestanding -fno-common -mcmodel=large -nostdlib -masm=intel -mno-red-zone -ggdb3 -march=native -O3 -c  \
     kernel.c kernel.h \
     memory.c memory.h \
     print.c print.h \

@@ -136,7 +136,7 @@ uint8_t key_pressed(uint8_t key) {
 }
 
 char key_get_char(uint8_t key) {
-    static char key_char[2*NUM_CHAR_KEYS] = "\0`1234567890-=\b\tqwertyuiop[]\\asdfghjkl;'\nzxcvbnm,./ /*+0123456789~!@#$%^&*()_+\b\tQWERTYUIOP{}|ASDFGHJKL:\"\nZXCVBNM<>? /*0123456789";
+    static __attribute__ ((nonstring)) char key_char[2*NUM_CHAR_KEYS] = "\0`1234567890-=\b\tqwertyuiop[]\\asdfghjkl;'\nzxcvbnm,./ /*+0123456789~!@#$%^&*()_+\b\tQWERTYUIOP{}|ASDFGHJKL:\"\nZXCVBNM<>? /*0123456789";
     
     if (key & IS_CONTROL_KEY) return '\0';
 

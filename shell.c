@@ -23,21 +23,21 @@ static uint64_t history_idx = 0;
 
 static int scroll_lines = 0;
 
-volatile uint8_t shell_terminated = 0;
-volatile uint8_t cmd_ready = 0;
-volatile uint8_t cursor_on = 0;
+volatile uint8_t sh_terminated = 0;
+volatile uint8_t sh_cmd_ready = 0;
+volatile uint8_t sh_cursor_on = 0;
 
 void sh_key_update(uint8_t key) {
     if (key == KEY_NONE) return;
     if (key & KEY_RELEASED) return;
 
-    if (cursor_on) sh_draw_cursor();
-    if (key & IS_CONTROL_KEY) return sh_handle_control_keys(key);
+    if (sh_cursor_on) sh_draw_cursor();
+    if (key & IS_CONTROL_KEY) {sh_handle_control_keys(key); return;}
     
     scroll_lines = 0;
 
-    if (key == KEY_BACKSPACE) return sh_backspace();
-    if (key == KEY_ENTER && !cmd_ready) {cmd_ready = 1; return;}
+    if (key == KEY_BACKSPACE) {sh_backspace(); return;}
+    if (key == KEY_ENTER && !sh_cmd_ready) {sh_cmd_ready = 1; return;}
 
     if (vterm_buf[cursor_idx] != '\0') strmove(vterm_buf + cursor_idx + 1, vterm_buf + cursor_idx);
     vterm_buf[cursor_idx] = key_get_char(key);
@@ -133,22 +133,34 @@ void sh_history_next() {
     sh_history_access(history_idx + 1);
 }
 
+void sh_scroll_vterm_buffer() {
+    uint64_t exceed_amount = cursor_idx - VTERM_BUF_SIZE;
+
+    memmove(vterm_buf, vterm_buf + exceed_amount, VTERM_BUF_SIZE);
+    memset(vterm_buf + VTERM_BUF_SIZE, 0, exceed_amount);
+
+    cmd_buf_idx -= exceed_amount;
+    cursor_idx -= exceed_amount;
+}
+
 void sh_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
     
     cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
     
-    if (cursor_idx >= VTERM_BUF_SIZE) {
-        uint64_t exceed_amount = cursor_idx - VTERM_BUF_SIZE;
-
-        memmove(vterm_buf, vterm_buf + exceed_amount, VTERM_BUF_SIZE);
-        memset(vterm_buf + VTERM_BUF_SIZE, 0, exceed_amount);
-        cmd_buf_idx -= exceed_amount;
-        cursor_idx -= exceed_amount;
-    }
+    if (cursor_idx >= VTERM_BUF_SIZE) sh_scroll_vterm_buffer();
 
     sh_draw_frame();
+}
+
+void sh_printf_no_draw(const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    
+    cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
+    
+    if (cursor_idx >= VTERM_BUF_SIZE) sh_scroll_vterm_buffer();
 }
 
 uint64_t sh_find_frame_idx() {
@@ -190,13 +202,13 @@ void sh_draw_cursor() {
 
     uint64_t fb_offset = kp_get_position_fb_offset(cursor_draw_x, cursor_draw_y);
 
-    for (int i = font.glyph_height - CURSOR_HEIGHT; i < font.glyph_height; i++) {
-        for (int j = 0; j < font.glyph_width; j++) {
+    for (uint32_t i = font.glyph_height - CURSOR_HEIGHT; i < font.glyph_height; i++) {
+        for (uint32_t j = 0; j < font.glyph_width; j++) {
             framebuffer[XRES * i + fb_offset + j] = ~framebuffer[XRES * i + fb_offset + j];
         }
     }
 
-    cursor_on ^= 1;
+    sh_cursor_on ^= 1;
 }
 
 void sh_draw_frame() {
@@ -216,17 +228,19 @@ void sh_draw_frame() {
 void sh_recieve_input() {
     static uint64_t last_blink_ms = 0;
     
-    cmd_ready = 0;
-    while (!cmd_ready) {
+    sh_cmd_ready = 0;
+    while (!sh_cmd_ready) {
         sh_key_update(keyboard_dequeue());
+
         if (system_clock_ms < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
+        
         last_blink_ms = system_clock_ms;
         sh_draw_cursor();
     }
 }
 
 uint8_t sh_exit() {
-    shell_terminated = 1;
+    sh_terminated = 1;
     return 0;
 }
 
@@ -283,7 +297,7 @@ void sh_main() {
 
     sh_printf("Welcome.\n");
 
-    while (!shell_terminated) {
+    while (!sh_terminated) {
         sh_printf("\n> ");
 
         cmd_buf_idx = cursor_idx;

@@ -1,5 +1,5 @@
 #pragma once
 
-__attribute((noreturn)) void die();
-__attribute((noreturn)) void hang();
+__attribute__ ((noreturn)) void die();
+__attribute__ ((noreturn)) void hang();
 int main();

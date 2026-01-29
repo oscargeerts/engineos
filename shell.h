@@ -12,7 +12,7 @@
 #define MAX_CMD_LEN 256
 #define MAX_CMD_HISTORY 256
 
-#define MAX_VTERM_ROWS 1024
+#define MAX_VTERM_ROWS 800
 #define VTERM_BUF_SIZE (MAX_VTERM_ROWS*KP_COLS)
 #define VTERM_PADDING 0x1000
 
@@ -27,7 +27,11 @@ void sh_history_access(uint64_t idx);
 void sh_history_prev();
 void sh_history_next();
 
+void sh_scroll_vterm_buffer();
+
 void sh_printf(const char* fmt, ...);
+void sh_printf_no_draw(const char* fmt, ...);
+
 void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y);
 void sh_draw_cursor();
 void sh_draw_frame();
