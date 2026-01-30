@@ -31,5 +31,21 @@ objcopy -O binary kernel.elf kernel.bin
 cat boot.bin kernel.bin > engineos.bin
 #objcopy -O binary kernel.elf kernel.bin
 
-qemu-system-x86_64 -enable-kvm -cpu host -display sdl -device VGA,vgamem_mb=1024 -m 16g -drive format=raw,file=engineos.bin,media=disk -full-screen \
--D qemu.log -d int,in_asm -s #-S #-nographic
+qemu-system-x86_64 \
+    -enable-kvm \
+    -cpu host \
+    -drive format=raw,file=engineos.bin \
+    -display sdl \
+    -device VGA,vgamem_mb=1024 \
+    -m 3g \
+    -full-screen \
+    -D qemu.log \
+    -d int,in_asm \
+    -s #-S #-nographic
+
+#-bios ../seabios/out/bios.bin \
+#-chardev stdio,id=seabios \
+#-device isa-debugcon,iobase=0x402,chardev=seabios \
+
+#-device nvme,serial=deadbeef,drive=nvm,bootindex=0 \
+#-boot strict=on,menu=on \

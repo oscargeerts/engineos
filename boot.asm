@@ -12,6 +12,49 @@
 ;%define PT_ADDR 0x4000
 
 [org 0x7c00] 
+    jmp boot_code
+    nop
+
+ExFAT_headers:
+filesystem_name:
+    db "EXFAT   "
+zero_section:
+    times 53 db 0
+partition_offset:
+    dq 0
+volume_length:
+    dq 0x00000000010000
+FAT_offset:
+    dd 0x00000001
+FAT_length:
+    dd 0
+cluster_heap_offset:
+    dd 0x00000002
+cluster_count:
+    dd 0x00008000
+root_dir_cluster:
+    dd 0
+serial_number:
+    dd 0
+revision:
+    dw 0x0100
+flags:
+    dw 0b0000000000000000
+byte_to_sector_shift:
+    db 0x09
+sector_to_cluster_shift:
+    db 0x07
+num_FATs:
+    db 0x01
+drive_id:
+    db 0x80
+percent_full:
+    db 0
+reserved:
+    times 7 db 0
+
+
+boot_code:
     mov cx, 16                      ; 16*128 == 1024 sectors == 1048576 bytes
 disk_read_loop:
     mov si, dapack                  ; Read sectors from disk; place directly after boot sector
