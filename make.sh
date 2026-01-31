@@ -5,10 +5,12 @@ nasm -f elf64 -o font.o font.asm
 x86_64-elf-gcc -Wall -Wextra -Wpedantic -Werror -ffreestanding -fno-common -mcmodel=large -nostdlib -masm=intel -mno-red-zone -ggdb3 -march=native -O3 -c  \
     kernel.c kernel.h \
     memory.c memory.h \
-    print.c print.h \
-    bga.c bga.h \
     io.c io.h \
+    pci.c pci.h \
+    bga.c bga.h \
+    print.c print.h \
     interrupts.c interrupts.h \
+    nvme.c nvme.h \
     time.c time.h \
     keyboard.c keyboard.h \
     shell.c shell.h \
@@ -18,10 +20,12 @@ x86_64-elf-ld -o kernel.elf -T link.ld -nostdlib \
     idt.o \
     kernel.o \
     memory.o \
-    print.o \
     bga.o \
+    print.o \
     io.o \
+    pci.o \
     interrupts.o \
+    nvme.o \
     time.o \
     keyboard.o \
     shell.o \

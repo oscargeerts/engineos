@@ -32,8 +32,8 @@
 
 extern uint32_t* framebuffer;
 
-uint16_t read_BGA_register(uint8_t idx);
-void set_BGA_register(uint8_t idx, uint16_t value);
+uint16_t BGA_read_register(uint8_t idx);
+void BGA_set_register(uint8_t idx, uint16_t value);
 void BGA_set_res(uint64_t width, uint64_t height, uint8_t bpp);
 void* BGA_get_framebuffer();
 void BGA_set_framebuffer(uint32_t* new_fb);

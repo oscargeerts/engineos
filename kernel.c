@@ -5,6 +5,7 @@
 #include "interrupts.h"
 #include "print.h"
 #include "bga.h"
+#include "nvme.h"
 #include "time.h"
 #include "keyboard.h"
 #include "shell.h"
@@ -26,13 +27,14 @@ int main() {
     idpage_map_4gb();
 
     BGA_set_res(XRES, YRES, VBE_DISPI_BPP_32);
-    set_BGA_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
+    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
     BGA_set_framebuffer(BGA_get_framebuffer());
 
+    nvme_initialise();
     PS2_initialise();
     PIT_initialise();
 
-    sh_main();
+    //sh_main();
 
     hang();
     die();
