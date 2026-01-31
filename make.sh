@@ -32,20 +32,22 @@ cat boot.bin kernel.bin > engineos.bin
 #objcopy -O binary kernel.elf kernel.bin
 
 qemu-system-x86_64 \
+    -machine q35 \
+    -bios ../seabios/out/bios.bin \
+    -boot strict=on \
+    -chardev stdio,id=seabios \
+    -device isa-debugcon,iobase=0x402,chardev=seabios \
     -enable-kvm \
     -cpu host \
-    -drive format=raw,file=engineos.bin \
+    -m 16g \
+    -drive format=raw,file=engineos.bin,id=nvm,if=none \
+    -device nvme,serial=0,drive=nvm,bootindex=0 \
     -display sdl \
     -device VGA,vgamem_mb=1024 \
-    -m 3g \
     -full-screen \
     -D qemu.log \
     -d int,in_asm \
     -s #-S #-nographic
 
-#-bios ../seabios/out/bios.bin \
-#-chardev stdio,id=seabios \
-#-device isa-debugcon,iobase=0x402,chardev=seabios \
 
-#-device nvme,serial=deadbeef,drive=nvm,bootindex=0 \
-#-boot strict=on,menu=on \
+
