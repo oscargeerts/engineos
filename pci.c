@@ -33,3 +33,24 @@ uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t clas
     return -1;
 }
 
+uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id) {
+    uint32_t cap_ptr = PCI_read_at_offset(bus, dev, func, PCI_CAP_OFFSET);
+
+    while (cap_ptr) {
+        uint32_t cap = PCI_read_at_offset(bus, dev, func, cap_ptr);
+        if ((cap & 0xff) == id) return cap_ptr;
+    }
+
+    return -1;
+}
+
+void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
+    uint32_t msi_x_cap_ptr = PCI_find_cap_with_id(bus, dev, 0, PCI_MSI_X_CAP_ID);
+    uint32_t msi_x_table_offset = PCI_read_at_offset(bus, dev, 0, msi_x_cap_ptr + 0x4) & ~(0x7);
+    
+    uint64_t bar0 = PCI_read_at_offset(bus, dev, func, PCI_BAR0_OFFSET);
+    uint64_t bar1 = PCI_read_at_offset(bus, dev, func, PCI_BAR1_OFFSET);
+
+    return (void*)(((bar0 << 32) | bar1) + msi_x_table_offset);
+}
+

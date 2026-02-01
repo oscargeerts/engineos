@@ -27,13 +27,13 @@ uint64_t atoh(char* str) {
     uint64_t ret = 0;
     uint8_t shift = 0;
     for (int i = len - 1; i >= 2; i--) {
-        int digit = -1;
+        uint64_t digit = -1;
         
         if ('0' <= str[i] && str[i] <= '9') digit = str[i] - '0';
         if ('a' <= str[i] && str[i] <= 'f') digit = str[i] - 'a' + 0xa;
         if ('A' <= str[i] && str[i] <= 'F') digit = str[i] - 'A' + 0xA;
         
-        if (digit == -1) return -1;
+        if (digit == -1ULL) return -1;
 
         ret |= digit << (uint64_t)(shift);
         shift += 4;

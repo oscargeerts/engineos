@@ -34,7 +34,7 @@ int main() {
     PS2_initialise();
     PIT_initialise();
 
-    //sh_main();
+    sh_main();
 
     hang();
     die();
