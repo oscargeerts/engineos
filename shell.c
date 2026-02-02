@@ -70,7 +70,7 @@ void sh_handle_control_keys(uint8_t key) {
             if (scroll_lines < 0) scroll_lines = 0;
             break;
         case CKEY_PAGE_UP:
-            scroll_lines += 5;
+            if (sh_find_frame_idx() != 0) scroll_lines += 5;
             break;
     }
     

@@ -32,6 +32,7 @@ void sh_scroll_vterm_buffer();
 void sh_printf(const char* fmt, ...);
 void sh_printf_no_draw(const char* fmt, ...);
 
+uint64_t sh_find_frame_idx();
 void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y);
 void sh_draw_cursor();
 void sh_draw_frame();
