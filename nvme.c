@@ -11,16 +11,16 @@
 
 static void* nvme_base_addr = NULL;
 
-static __attribute__((aligned(0x1000))) uint8_t admin_subm_queue_buf[NVME_PAGE_SIZE];
+static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t admin_subm_queue_buf[NVME_PAGE_SIZE];
 static nvme_queue_t admin_subm_queue = {admin_subm_queue_buf, 0, 0, NVME_QUEUE_SIZE - 1, 0};
 
-static __attribute__((aligned(0x1000))) uint8_t admin_comp_queue_buf[NVME_PAGE_SIZE];
+static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t admin_comp_queue_buf[NVME_PAGE_SIZE];
 static nvme_queue_t admin_comp_queue = {admin_comp_queue_buf, 0, 0, NVME_QUEUE_SIZE - 1, 0};
 
-static __attribute__((aligned(0x1000))) uint8_t io_subm_queue_buf[NVME_PAGE_SIZE];
+static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t io_subm_queue_buf[NVME_PAGE_SIZE];
 static nvme_queue_t io_subm_queue = {io_subm_queue_buf, 1, 0, NVME_QUEUE_SIZE - 1, 0};
 
-static __attribute__((aligned(0x1000))) uint8_t io_comp_queue_buf[NVME_PAGE_SIZE];
+static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t io_comp_queue_buf[NVME_PAGE_SIZE];
 static nvme_queue_t io_comp_queue = {io_comp_queue_buf, 1, 0, NVME_QUEUE_SIZE - 1, 0};
 
 void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
@@ -73,10 +73,10 @@ void nvme_send_command(nvme_queue_t* submq, nvme_queue_t* compq, uint16_t opcode
         .misc_flags = 0,
         .cmd_id = submq->curr_cmd_id,
         .nsid = nsid, 
-        .reserved = {0, 0}, 
+        .reserved = {}, 
         .metadata = NULL, 
-        .data_ptr = {NULL, NULL}, 
-        .cmd_specific = {0, 0, 0, 0, 0, 0}
+        .data_ptr = {}, 
+        .cmd_specific = {}
     };
 
     memcpy(&cmd.data_ptr, data, sizeof(cmd.data_ptr));
@@ -95,52 +95,41 @@ void nvme_send_command(nvme_queue_t* submq, nvme_queue_t* compq, uint16_t opcode
 }
 
 void nvme_create_io_queue_pair(nvme_queue_t* subm, nvme_queue_t* comp) {
-    nvme_subm_queue_entry_t cmd_compq = {
-        .opcode = NVME_CREATE_COMP_QUEUE_OPCODE,
-        .misc_flags = 0,
-        .cmd_id = 0x0001,
-        .nsid = 0, 
-        .reserved = {0, 0}, 
-        .metadata = NULL, 
-        .data_ptr = {comp->addr, NULL}, 
-        .cmd_specific = {0x003f0001, 0x00000001, 0, 0, 0, 0}
+    static uint32_t queue_id = 1;
+
+    uint32_t irq_vector = 0, flags = NVME_QUEUE_CONTIGUOUS;
+    void* compq_cmd_data[2] = {comp->addr, NULL};
+    uint32_t compq_cmd_specific[6] = {
+        (NVME_QUEUE_SIZE - 1) << 16 | queue_id, 
+        irq_vector << 16 | flags,
+        0, 0, 0, 0
     };
 
-    nvme_subm_queue_entry_t cmd_submq = {
-        .opcode = NVME_CREATE_SUBM_QUEUE_OPCODE,
-        .misc_flags = 0,
-        .cmd_id = 0x0002,
-        .nsid = 0, 
-        .reserved = {0, 0}, 
-        .metadata = NULL, 
-        .data_ptr = {subm->addr, NULL}, 
-        .cmd_specific = {0x003f0001, 0x00010001, 0, 0, 0, 0}
+    void* submq_cmd_data[2] = {subm->addr, NULL};
+    uint32_t submq_cmd_specific[6] = {
+        (NVME_QUEUE_SIZE - 1) << 16 | queue_id, 
+        queue_id << 16 | flags,
+        0, 0, 0, 0
     };
-    
-    memcpy(admin_subm_queue.addr, &cmd_compq, sizeof(cmd_compq));
-    nvme_set_reg32(NVME_ASQ_DB_OFFSET, 0x1);
-    while(!(*(volatile uint64_t*)((uint64_t)admin_comp_queue.addr + 0x8) >> 48));
 
-    memcpy((void*)((uint64_t)((uint64_t)admin_subm_queue.addr + sizeof(nvme_subm_queue_entry_t))), &cmd_submq, sizeof(cmd_submq));
-    nvme_set_reg32(NVME_ASQ_DB_OFFSET, 0x2);
-    while(!(*(volatile uint64_t*)((uint64_t)admin_comp_queue.addr + 0x8) >> 48));
+    nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_COMP_QUEUE_OPCODE, 0, compq_cmd_data, compq_cmd_specific);
+    nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_SUBM_QUEUE_OPCODE, 0, submq_cmd_data, submq_cmd_specific);
+
+    queue_id++;
 }
 
 void nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
-    nvme_subm_queue_entry_t cmd_read = {
-        .opcode = NVME_READ_OPCODE,
-        .misc_flags = 0,
-        .cmd_id = 0x0003,
-        .nsid = 1, 
-        .reserved = {0, 0}, 
-        .metadata = NULL, 
-        .data_ptr = {buf, (void*)(((uint64_t)buf + NVME_PAGE_SIZE) & ~(0xfffULL))}, 
-        .cmd_specific = {lba, 0, blocks - 1, 0, 0, 0}
-    };
+    void* data[2] = {buf, (void*)(((uint64_t)buf + NVME_PAGE_SIZE) & ~(0xfffULL))};
+    uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
 
-    memcpy(io_subm_queue.addr, &cmd_read, sizeof(cmd_read));
-    nvme_set_reg32(NVME_ASQ_DB_OFFSET + 8, 0x1);
-    while(!(*(volatile uint64_t*)((uint64_t)io_comp_queue.addr + 0x8) >> 48));
+    nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific);
+}
+
+void nvme_write(void* buf, uint64_t lba, uint16_t blocks) {
+    void* data[2] = {buf, (void*)(((uint64_t)buf + NVME_PAGE_SIZE) & ~(0xfffULL))};
+    uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
+
+    nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific);
 }
 
 void nvme_initialise() {
@@ -160,14 +149,5 @@ void nvme_initialise() {
     nvme_start_controller();
 
     nvme_create_io_queue_pair(&io_subm_queue, &io_comp_queue);
-
-    uint8_t __attribute__((aligned(NVME_PAGE_SIZE))) buf[PAGE_SIZE];
-    memset(buf, 0, NVME_PAGE_SIZE);
-    nvme_read(buf, 0, 33);
-    //uint64_t lba = 0, blocks = 33;
-    //void* data[2] = {buf, (void*)(((uint64_t)buf + NVME_PAGE_SIZE) & ~(0xfffULL))};
-    //uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
-    //nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific);
-    sh_printf("%x\n%x\n%x\n", io_comp_queue.addr, io_subm_queue.addr, buf);
 }
 

@@ -18,7 +18,7 @@
 #define NVME_ASQ_DB_OFFSET 0x1000
 #define NVME_ACQ_DB_OFFSET 0x1004
 
-#define NVME_QUEUE_SIZE 64
+#define NVME_QUEUE_SIZE 256
 #define NVME_PAGE_SIZE 0x1000
 
 #define NVME_CREATE_SUBM_QUEUE_OPCODE 0x1
@@ -26,6 +26,8 @@
 #define NVME_IDENTIFY_OPCODE 0x6
 #define NVME_READ_OPCODE 0x2
 #define NVME_WRITE_OPCODE 0x1
+
+#define NVME_QUEUE_CONTIGUOUS 0x1
 
 
 typedef struct __attribute__ ((packed)) nvme_queue {
@@ -72,6 +74,7 @@ void nvme_send_command(nvme_queue_t* submq, nvme_queue_t* compq, uint16_t opcode
 
 void nvme_create_io_queue_pair(nvme_queue_t* subm, nvme_queue_t* comp);
 
-void nvme_read(void* buf, uint64_t lba, uint16_t sector_count);
+void nvme_read(void* buf, uint64_t lba, uint16_t blocks);
+void nvme_write(void* buf, uint64_t lba, uint16_t blocks);
 
 void nvme_initialise();

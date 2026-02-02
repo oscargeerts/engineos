@@ -257,6 +257,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
     if (strcmp(cmd, "x") == 0) return sh_x(argc, argv);
     if (strcmp(cmd, "sleep") == 0) return sh_sleep(argc, argv);
+    if (strcmp(cmd, "read") == 0) return sh_read(argc, argv);
 
     return -1;
 }
@@ -264,7 +265,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
 void sh_process_command() {
     char cmd_buf[MAX_CMD_LEN + 1];
     memset(cmd_buf, 0, MAX_CMD_LEN + 1);
-    
+
     char* argv[MAX_ARGS + 1];
     memset(argv, 0, (MAX_ARGS + 1) * sizeof(char*));
 
@@ -279,6 +280,7 @@ void sh_process_command() {
     argv[0] = cmd_buf;
     for (int c = 0; argc < MAX_ARGS && cmd_buf[c]; c++) {
         if (cmd_buf[c] != ' ') continue;
+
         cmd_buf[c] = '\0';
         argv[argc] = cmd_buf + c + 1;
         argc++;

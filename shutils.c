@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "memory.h"
+#include "nvme.h"
 #include "time.h"
 #include "print.h"
 #include "shell.h"
@@ -67,14 +68,19 @@ uint8_t sh_x(int argc, char** argv) {
 
     uint64_t addr = atoh(argv[1]);
     uint64_t num = atoi(argv[2]);
+    uint64_t cols = (argc == 4) ? atoi(argv[3]) : 2;
 
-    return sh_x_parsed((uint64_t*)addr, num);
+    return sh_x_parsed((uint64_t*)addr, num, cols, SH_X_PRINT_ADDRESSES);
 }
 
-uint8_t sh_x_parsed(uint64_t* addr, uint64_t num) {
+uint8_t sh_x_parsed(uint64_t* addr, uint64_t num, uint64_t cols, uint8_t print_addresses) {
     for (uint64_t i = 0; i < num; i++) {
-        sh_printf_no_draw("\n%x: %x %x", addr, *addr, *(addr + 1));
-        addr += 2;
+        if (i % cols == 0) {
+            sh_printf_no_draw("\n");
+            if (print_addresses) sh_printf_no_draw("%x: ", addr);
+        }
+        sh_printf_no_draw("%x ", *addr);
+        addr++;
     }
 
     return 0;
@@ -85,6 +91,22 @@ uint8_t sh_sleep(int argc, char** argv) {
 
     uint64_t ms = atoi(argv[1]);
     sleep_ms(ms);
+
+    return 0;
+}
+
+uint8_t sh_read(int argc, char** argv) {
+    if (argc < 3) return -1;
+
+    uint64_t lba = atoi(argv[1]);
+    uint64_t blocks = atoi(argv[2]);
+
+    uint8_t __attribute__((aligned(PAGE_SIZE))) buf[PAGE_SIZE];
+    memset(buf, 0, PAGE_SIZE);
+
+    nvme_read(buf, lba, blocks);
+
+    sh_x_parsed((uint64_t*)buf, 64*blocks, 4, SH_X_NO_PRINT_ADDRESSES);
 
     return 0;
 }
