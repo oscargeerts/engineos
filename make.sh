@@ -8,6 +8,7 @@ x86_64-elf-gcc -Wall -Wextra -Wpedantic -Werror -ffreestanding -fno-common -mcmo
     io.c io.h \
     pci.c pci.h \
     bga.c bga.h \
+    exfat.c exfat.h \
     print.c print.h \
     interrupts.c interrupts.h \
     nvme.c nvme.h \
@@ -21,6 +22,7 @@ x86_64-elf-ld -o kernel.elf -T link.ld -nostdlib \
     kernel.o \
     memory.o \
     bga.o \
+    exfat.o \
     print.o \
     io.o \
     pci.o \
@@ -32,7 +34,7 @@ x86_64-elf-ld -o kernel.elf -T link.ld -nostdlib \
     shutils.o \
     font.o
 objcopy -O binary kernel.elf kernel.bin
-cat boot.bin kernel.bin > engineos.bin
+cat boot.bin boot.bin kernel.bin > engineos.bin
 #objcopy -O binary kernel.elf kernel.bin
 
 qemu-system-x86_64 \

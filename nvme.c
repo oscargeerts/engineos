@@ -150,4 +150,3 @@ void nvme_initialise() {
 
     nvme_create_io_queue_pair(&io_subm_queue, &io_comp_queue);
 }
-

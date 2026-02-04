@@ -23,19 +23,19 @@ zero_section:
 partition_offset:
     dq 0
 volume_length:
-    dq 0x00000000010000
+    dq 0x000000000103f0
 FAT_offset:
-    dd 0x00000001
+    dd 0x00000018
 FAT_length:
-    dd 0
+    dd 0x00000041
 cluster_heap_offset:
-    dd 0x00000002
+    dd 0x00000059
 cluster_count:
-    dd 0x00008000
+    dd 0x0000207e
 root_dir_cluster:
-    dd 0
+    dd 0x00000002
 serial_number:
-    dd 0
+    dd 0x12345678
 revision:
     dw 0x0100
 flags:
@@ -43,7 +43,7 @@ flags:
 byte_to_sector_shift:
     db 0x09
 sector_to_cluster_shift:
-    db 0x07
+    db 0x03
 num_FATs:
     db 0x01
 drive_id:
@@ -173,7 +173,36 @@ start_long_mode:
     mov ecx, 0x1f4
     rep stosq
 
-    jmp 0x7e00
+    jmp 0xac00
 
     times 510 - ($-$$) db 0         ; Fill the rest of the boot sector with zeros
     dw 0xaa55                       ; Boot signature
+
+    ; Extended boot sectors
+
+ext_boot_sectors:
+    times 508 db 0
+    dd 0xaa550000
+    times 508 db 0
+    dd 0xaa550000
+    times 508 db 0
+    dd 0xaa550000
+    times 508 db 0
+    dd 0xaa550000
+    times 508 db 0
+    dd 0xaa550000
+    times 508 db 0
+    dd 0xaa550000
+    times 508 db 0
+    dd 0xaa550000
+    times 508 db 0
+    dd 0xaa550000
+
+OEM_params:
+    times 512 db 0
+
+reserved_sector:
+    times 512 db 0
+
+boot_checksum:
+    times 512 db 0
