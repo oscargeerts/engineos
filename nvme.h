@@ -58,6 +58,8 @@ typedef struct __attribute__ ((packed)) nvme_comp_queue_entry {
     uint16_t phase_status;
 } nvme_comp_queue_entry_t;
 
+void nvme_set_busdev(uint16_t busdev);
+
 void* nvme_get_base_addr(uint8_t bus, uint8_t dev);
 
 uint32_t nvme_read_reg32(uint32_t offset);
@@ -65,8 +67,8 @@ uint64_t nvme_read_reg64(uint32_t offset);
 void nvme_set_reg32(uint32_t offset, uint32_t val);
 void nvme_set_reg64(uint32_t offset, uint64_t val);
 
-void nvme_shutdown_controller();
-void nvme_start_controller();
+void nvme_disable_controller();
+void nvme_enable_controller();
 
 uint8_t nvme_get_compq_phase_bit(nvme_queue_t* compq);
 

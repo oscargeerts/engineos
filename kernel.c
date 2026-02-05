@@ -14,24 +14,32 @@
 #include "kernel.h"
 
 __attribute__ ((noreturn)) void die() {
+    kernel_log("Kernel: Dead.");
     __asm__ volatile("cli; hlt");
     __builtin_unreachable();
 }
 
 __attribute__ ((noreturn)) void hang() {
+    kernel_log("Kernel: Hanging.");
     hang: __asm__ volatile("hlt");
     goto hang;
 }
 
 int main() {
-    idt_init();
-    
+    kernel_log("Kernel: Initialising.");
+
+    IDT_initialise();
+    PIT_initialise();
+
+    PCI_probe_devices();
+
     idpage_map_4gb();
 
-    PIT_initialise();
-    PS2_initialise();
     nvme_initialise();
+    PS2_initialise();
     BGA_initialise();
+
+    kernel_log("Kernel: Initialised.");
 
     sh_main();
 

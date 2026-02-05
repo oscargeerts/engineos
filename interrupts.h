@@ -40,11 +40,13 @@ typedef struct {
 	uint64_t	base;
 } __attribute__((packed)) idtr_t;
 
-__attribute((noreturn)) void exception_no_err_handler(uint64_t vector);
-__attribute((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);
+__attribute__((noreturn)) void exception_no_err_handler(uint64_t vector);
+__attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);
 void irq_placeholder_handler(uint64_t vector);
+
 void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr);
-void idt_init();
+
+void IDT_initialise();
 
 void PIC_disable();
 void PIC_remap();
@@ -53,4 +55,4 @@ void PIC_unmask(uint8_t IRQ_line);
 void send_PIC_EOI(uint8_t IRQ_line);
 
 void page_fault_handler(uint64_t err);
-__attribute((noreturn)) void double_fault_handler(uint64_t err);
+__attribute__((noreturn)) void double_fault_handler(uint64_t err);

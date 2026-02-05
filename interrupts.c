@@ -10,22 +10,27 @@
 
 static idtr_t idtr;
 
-__attribute((aligned(0x10))) static idt_entry_t idt[256];
+__attribute__((aligned(0x10))) static idt_entry_t idt[256];
 
 extern void* isr_stub_table[48];
 
-__attribute((noreturn)) void exception_no_err_handler(uint64_t vector) {
-    kp_printf("\nFatal: unhandled exception\nVector: %d\n", vector);
+__attribute__((noreturn)) void exception_no_err_handler(uint64_t vector) {
+    kp_printf("\nFATAL: unhandled exception %d\n", vector);
+    kernel_log("FATAL: unhandled exception %d", vector);
+
     die();
 }
 
-__attribute((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
-    kp_printf("\nFatal: unhandled exception\nVector:     %d\nError code: %x", vector, err);
+__attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
+    kp_printf("\nFATAL: unhandled exception %d\nError code: %x\n", vector, err);
+    kernel_log("FATAL: unhandled exception %d.  Error code: %x", vector, err);
+
     die();
 }
 
 void irq_placeholder_handler(uint64_t vector) {
-    kp_printf("Warning: unhandled IRQ\nVector: %d\n", vector);
+    kp_printf("WARNING: unhandled IRQ %d\n", vector);
+    kernel_log("WARNING: unhandled IRQ %d", vector);
 }
 
 void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
@@ -44,23 +49,30 @@ void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
     return;
 }
 
-void idt_init() {
+void IDT_initialise() {
+    kernel_log("IDT: Initialising.");
+
     idtr.base = (uint64_t)&idt;
     idtr.limit = sizeof(idt)-1;
 
     for (int v = 0; v < 48; v++) {
         idt_set_handler(v, isr_stub_table[v], 0x8e);
     }
+    kernel_log("IDT: ISR stub table loaded.");
 
     PIC_remap();
     PIC_disable();
 
     __asm__ volatile("lidt %0; sti"::"m"(idtr));
+
+    kernel_log("IDT: Initialised.");
 }
 
 void PIC_disable() {
     outb(PIC1_DATA, 0xff);
     outb(PIC2_DATA, 0xff);
+
+    kernel_log("PIC: Disabled.");
 }
 
 void PIC_remap() {
@@ -75,18 +87,24 @@ void PIC_remap() {
 
     outb(PIC1_DATA, ICW4_8086);
     outb(PIC2_DATA, ICW4_8086);
+
+    kernel_log("PIC: IRQs remapped (P1: %d; P2: %d; Cascade: %d)", PIC1_OFFSET, PIC2_OFFSET, CASCADE_IRQ);
 }
 
 void PIC_mask(uint8_t IRQ_line) {
     uint8_t port = IRQ_line < 8 ? PIC1_DATA : PIC2_DATA;
     uint8_t mask = inb(port) | (1 << (IRQ_line & 0x7));
     outb(port, mask);
+
+    kernel_log("PIC: Line %d masked.", IRQ_line);
 }
 
 void PIC_unmask(uint8_t IRQ_line) {
     uint8_t port = IRQ_line < 8 ? PIC1_DATA : PIC2_DATA;
     uint8_t mask = inb(port) ^ (1 << (IRQ_line & 0x7));
     outb(port, mask);
+
+    kernel_log("PIC: Line %d unmasked.", IRQ_line);
 }
 
 void send_PIC_EOI(uint8_t IRQ_line) {
@@ -98,14 +116,15 @@ void page_fault_handler(uint64_t err) {
     volatile uint64_t vaddress = 0;
     __asm__ volatile("mov %0, cr2;":"=r"(vaddress));
 
-    kp_printf("\nPage fault.\nVirtual address: %x\nError code:      %x", vaddress, err);
+    kp_printf("\nERROR: Page fault at %x\nError code:   %x", vaddress, err);
+    kernel_log("ERROR: Page fault at %x.  Error code: %x", vaddress, err);
 
     die();
 }
 
-__attribute((noreturn)) void double_fault_handler(uint64_t err) {
-    kp_printf("\nFatal: Double fault.\nError code: %x", err);
+__attribute__((noreturn)) void double_fault_handler(uint64_t err) {
+    kp_printf("\nFATAL: Double fault.\nError code: %x", err);
+    kernel_log("FATAL: Double fault.  Error code: %x", err);
+
     die();
 }
-
-

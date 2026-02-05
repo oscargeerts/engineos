@@ -265,6 +265,8 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
 }
 
 void sh_process_command() {
+    kernel_log("SHELL: Recieved command \"%s\".", vterm_buf + cmd_buf_idx);
+
     char cmd_buf[MAX_CMD_LEN + 1];
     memset(cmd_buf, 0, MAX_CMD_LEN + 1);
 
@@ -291,10 +293,12 @@ void sh_process_command() {
     if (sh_execute_command(cmd_buf, argc, argv) != -1) return;
 
     sh_printf("\n%s: Command not found.  Try again.", cmd_buf);
+    kernel_log("SHELL: %s: Command not found.", cmd_buf);
     sh_draw_frame();
 }
 
 void sh_main() {
+    kernel_log("SHELL: Starting.");
     kp_clear();
 
     keyboard_request_input();
@@ -313,4 +317,6 @@ void sh_main() {
     
     keyboard_halt_input();
     kp_clear();
+
+    kernel_log("SHELL: Exiting.");
 }

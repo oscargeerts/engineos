@@ -168,10 +168,10 @@ start_long_mode:
     xsetbv
 
     ;mov rax, 0x0454044f044f0442     ; Display boot message to screen
-    xor eax, eax
-    mov edi, 0xb8000
-    mov ecx, 0x1f4
-    rep stosq
+    ;xor eax, eax
+    ;mov edi, 0xb8000
+    ;mov ecx, 0x1f4
+    ;rep stosq
 
     jmp 0xac00
 

@@ -41,8 +41,7 @@ qemu-system-x86_64 \
     -machine q35 \
     -bios ../seabios/out/bios.bin \
     -boot strict=on \
-    -chardev stdio,id=seabios \
-    -device isa-debugcon,iobase=0x402,chardev=seabios \
+    -debugcon stdio \
     -enable-kvm \
     -cpu host \
     -m 16g \
@@ -53,7 +52,6 @@ qemu-system-x86_64 \
     -full-screen \
     -D qemu.log \
     -d int,in_asm \
-    -s #-S #-nographic
-
-
-
+    -s > qemu.out #-S #-nographic
+#    -chardev stdio,id=seabios \
+#    -device isa-debugcon,iobase=0x402,chardev=seabios \

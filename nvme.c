@@ -10,6 +10,7 @@
 #include "nvme.h"
 
 static void* nvme_base_addr = NULL;
+uint16_t nvme_busdev = 0xffff;
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t admin_subm_queue_buf[NVME_PAGE_SIZE];
 static nvme_queue_t admin_subm_queue = {admin_subm_queue_buf, 0, 0, NVME_QUEUE_SIZE - 1, 0};
@@ -23,11 +24,19 @@ static nvme_queue_t io_subm_queue = {io_subm_queue_buf, 1, 0, NVME_QUEUE_SIZE - 
 static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t io_comp_queue_buf[NVME_PAGE_SIZE];
 static nvme_queue_t io_comp_queue = {io_comp_queue_buf, 1, 0, NVME_QUEUE_SIZE - 1, 0};
 
+void nvme_set_busdev(uint16_t busdev) {
+    nvme_busdev = busdev;
+}
+
 void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
     
-    return (void*)((bar1 << 32) | (bar0 & 0xfffffff0));
+    void* addr = (void*)((bar1 << 32) | (bar0 & 0xfffffff0));
+
+    kernel_log("NVMe: Found base address at %x.", addr);
+
+    return addr;
 }
 
 uint32_t nvme_read_reg32(uint32_t offset) {
@@ -46,18 +55,21 @@ void nvme_set_reg64(uint32_t offset, uint64_t val) {
     *(volatile uint64_t*)((uint64_t)nvme_base_addr+offset) = val;
 }
 
-void nvme_shutdown_controller() {
+void nvme_disable_controller() {
     uint32_t nvme_cc = nvme_read_reg32(NVME_CC_OFFSET);
     nvme_set_reg32(NVME_CC_OFFSET, nvme_cc & ~(0x1));
 
     while ((volatile uint32_t)nvme_read_reg32(NVME_CSTS_OFFSET) & 0x1);
+    kernel_log("NVMe: Controller disabled.");
 }
 
-void nvme_start_controller() {
+void nvme_enable_controller() {
     uint32_t nvme_cc = nvme_read_reg32(NVME_CC_OFFSET);
     nvme_set_reg32(NVME_CC_OFFSET, nvme_cc | 0x1);
 
     while (!((volatile uint32_t)nvme_read_reg32(NVME_CSTS_OFFSET) & 0x1));
+
+    kernel_log("NVMe: Controller enabled.");
 }
 
 uint8_t nvme_get_compq_phase_bit(nvme_queue_t* compq) {
@@ -116,6 +128,8 @@ void nvme_create_io_queue_pair(nvme_queue_t* subm, nvme_queue_t* comp) {
     nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_SUBM_QUEUE_OPCODE, 0, submq_cmd_data, submq_cmd_specific);
 
     queue_id++;
+
+    kernel_log("NVMe: IO queue pair created.  SUBM %d: %x, COMP %d, %x.", queue_id, subm, queue_id, comp);
 }
 
 void nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
@@ -123,6 +137,8 @@ void nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
     uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
 
     nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific);
+
+    kernel_log("NVMe: read %d blocks at LBA %d to %x", blocks, lba, buf);
 }
 
 void nvme_write(void* buf, uint64_t lba, uint16_t blocks) {
@@ -130,15 +146,19 @@ void nvme_write(void* buf, uint64_t lba, uint16_t blocks) {
     uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
 
     nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific);
+
+    kernel_log("NVMe: wrote %d blocks at LBA %d from %x", blocks, lba, buf);
 }
 
 void nvme_initialise() {
-    uint32_t nvme_busdev = PCI_find_busdev_with_id(NVME_PCI_ID);
+    kernel_log("NVMe: Initialising.");
+
+    if (nvme_busdev == 0xffff) kernel_log("NVMe: ERROR: NVMe device not found.");
     uint32_t bus = nvme_busdev >> 5, dev = nvme_busdev & 0x1f;
 
     nvme_base_addr = nvme_get_base_addr(bus, dev);
 
-    nvme_shutdown_controller();
+    nvme_disable_controller();
     
     nvme_set_reg64(NVME_ASQ_OFFSET, (uint64_t)(admin_subm_queue.addr));
     nvme_set_reg64(NVME_ACQ_OFFSET, (uint64_t)(admin_comp_queue.addr));
@@ -146,7 +166,9 @@ void nvme_initialise() {
     
     nvme_set_reg32(NVME_CC_OFFSET, 0x00460000);
 
-    nvme_start_controller();
+    nvme_enable_controller();
 
     nvme_create_io_queue_pair(&io_subm_queue, &io_comp_queue);
+
+    kernel_log("NVMe: Initialisation complete.");
 }

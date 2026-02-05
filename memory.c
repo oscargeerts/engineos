@@ -89,6 +89,8 @@ char* strcat(char* restrict s1, char* restrict s2) {
 }
 
 void idpage_map_4gb() {
+    kernel_log("MM: Initialising identity mapped page table.");
+
     uint64_t* pdpt = (uint64_t*)BOOT_PDPT_ADDR;
 
     for (uint64_t i = 1; i < PT_NUM_PDTS; i++) {
@@ -98,4 +100,6 @@ void idpage_map_4gb() {
             pdt[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x83);
         }
     }
+
+    kernel_log("MM: Initialisation of identity mapped page table complete.");
 }

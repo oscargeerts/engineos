@@ -48,23 +48,25 @@ static uint8_t keyboard_queue[KEYBOARD_MAX_QUEUE_LEN];
 volatile uint8_t accept_keyboard_input = 0;
 
 void PS2_initialise() {
+    kernel_log("PS2: Initialising.");
+
     PS2_send_command_no_resp(PS2_DISABLE_FIRST_PORT);
     PS2_send_command_no_resp(PS2_DISABLE_SECOND_PORT);
 
     PS2_set_controller_configuration(0b01000111);
     
     if (PS2_send_command(PS2_TEST_CONTROLLER) != PS2_CONTROLLER_TEST_SUCCESS) {
-        kp_printf("Error: PS2 controller test failed.");
+        kernel_log("PS2: ERROR: PS2 controller test failed.  Aborting keyboard initialisation.");
         return;
     }
 
     if (PS2_send_command(PS2_TEST_FIRST_PORT) != 0) {
-        kp_printf("Error: PS2 port 1 test failed.");
+        kernel_log("PS2: ERROR: PS2 port 1 test failed.  Aborting keyboard initialisation.");
         return;
     }
     
     if (PS2_send_command(PS2_TEST_SECOND_PORT) != 0) {
-        kp_printf("Error: PS2 port 2 failed.");
+        kernel_log("PS2: ERROR: PS2 port 2 failed.  Aborting keyboard initialisation.");
         return;
     }
 
@@ -80,7 +82,8 @@ void PS2_initialise() {
     PS2_send_device_command(1, KEYBOARD_RATE_30HZ | KEYBOARD_DELAY_250MS, 1);
 
     PIC_unmask(KEYBOARD_IRQ_LINE);
-    PIC_unmask(MOUSE_IRQ_LINE);
+    kernel_log("PS2: Keyboard initialised.");
+    //PIC_unmask(MOUSE_IRQ_LINE);
 }
 
 uint8_t PS2_send_command(uint8_t command) {
@@ -96,6 +99,8 @@ void PS2_send_command_no_resp(uint8_t command) {
 void PS2_set_controller_configuration(uint8_t new_config) {
     PS2_send_command_no_resp(PS2_WRITE_CONFIGURATION);
     PS2_send_command_no_resp(new_config);
+
+    kernel_log("PS2: Configuration set to %x.", new_config);
 }
 
 void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) {
@@ -105,7 +110,6 @@ void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) 
     for (uint8_t i = 0; i < resp_length; i++) {
         while (!(inb(PS2_COMMAND)&1));
         (void)inb(PS2_DATA);
-        //kp_printf("%x\n", inb(PS2_DATA));
     }
 }
 
@@ -173,10 +177,12 @@ void update_keyboard_state(uint8_t key) {
 
 void keyboard_request_input() {
     accept_keyboard_input = 1;
+    kernel_log("PS2: Keyboard input requested.");
 }
 
 void keyboard_halt_input() {
     accept_keyboard_input = 0;
+    kernel_log("PS2: Keyboard input halted.");
 }
 
 void keyboard_enqueue(uint8_t key) {
@@ -218,7 +224,7 @@ void keyboard_isr_handler() {
 
     if (key == KEY_NONE) goto end;
     if (is_released) key |= KEY_RELEASED;
-    
+
     update_keyboard_state(key);
     keyboard_enqueue(key);
 

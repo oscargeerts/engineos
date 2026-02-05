@@ -14,6 +14,8 @@
 
 #define MAX_PRINTF_LEN 0x1000
 
+#define QEMU_STDOUT_PORT 0xe9
+
 typedef struct __attribute((packed)) {
     uint32_t glyph_width;
     uint32_t glyph_height;
@@ -45,3 +47,5 @@ int sprint_decimal(char* buf, int64_t n);
 int sprintf(char* buf, const char* fmt, ...);
 
 int vsprintf(char* buf, const char* fmt, va_list args);
+
+void kernel_log(char* fmt, ...);
