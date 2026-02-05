@@ -212,6 +212,8 @@ void sh_draw_cursor() {
 }
 
 void sh_draw_frame() {
+    if (!BGA_is_enabled()) return;
+
     uint64_t idx = sh_find_frame_idx();
 
     for (int y = 0; y < KP_ROWS && vterm_buf[idx] != '\0'; y++, idx++) {

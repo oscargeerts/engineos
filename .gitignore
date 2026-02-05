@@ -5,3 +5,4 @@
 *.log
 font.asm
 .gdbinit
+.clangd

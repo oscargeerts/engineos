@@ -36,3 +36,5 @@ typedef struct __attribute__((packed)) exfat_headers {
     uint8_t boot_code[390];
     uint16_t boot_signature;
 } exfat_headers_t;
+
+uint32_t ef_boot_checksum(uint8_t* boot_sectors);

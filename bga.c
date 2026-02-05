@@ -8,6 +8,7 @@
 #include "bga.h"
 
 uint32_t* framebuffer = NULL;
+uint8_t bga_enabled = 0;
 
 uint16_t BGA_read_register(uint8_t idx) {
     outw(BOCHS_INDEX_PORT, idx);
@@ -33,6 +34,13 @@ void* BGA_get_framebuffer() {
     return (void*)((uint64_t)PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & 0xfffffffffffffff0);
 }
 
-void BGA_set_framebuffer(uint32_t* new_fb) {
-    framebuffer = new_fb;
+uint8_t BGA_is_enabled() {
+    return bga_enabled;
+}
+
+void BGA_initialise() {
+    BGA_set_res(XRES, YRES, VBE_DISPI_BPP_32);
+    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
+    framebuffer = BGA_get_framebuffer();
+    bga_enabled = 1;
 }

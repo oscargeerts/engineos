@@ -11,6 +11,8 @@
 #include "shell.h"
 #include "shutils.h"
 
+#include "kernel.h"
+
 __attribute__ ((noreturn)) void die() {
     __asm__ volatile("cli; hlt");
     __builtin_unreachable();
@@ -26,13 +28,10 @@ int main() {
     
     idpage_map_4gb();
 
-    BGA_set_res(XRES, YRES, VBE_DISPI_BPP_32);
-    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
-    BGA_set_framebuffer(BGA_get_framebuffer());
-
-    nvme_initialise();
-    PS2_initialise();
     PIT_initialise();
+    PS2_initialise();
+    nvme_initialise();
+    BGA_initialise();
 
     sh_main();
 
