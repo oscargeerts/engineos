@@ -34,8 +34,9 @@ x86_64-elf-ld -o kernel.elf -T link.ld -nostdlib \
     shutils.o \
     font.o
 objcopy -O binary kernel.elf kernel.bin
-cat boot.bin boot.bin kernel.bin > engineos.bin
-#objcopy -O binary kernel.elf kernel.bin
+cat boot.bin kernel.bin > bootpartition.bin
+truncate bootpartition.bin -s %1048576
+cat bootpartition.bin ef.img > engineos.bin
 
 qemu-system-x86_64 \
     -machine q35 \

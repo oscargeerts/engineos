@@ -12,50 +12,50 @@
 ;%define PT_ADDR 0x4000
 
 [org 0x7c00] 
-    jmp boot_code
-    nop
-
-ExFAT_headers:
-filesystem_name:
-    db "EXFAT   "
-zero_section:
-    times 53 db 0
-partition_offset:
-    dq 0
-volume_length:
-    dq 0x000000000103f0
-FAT_offset:
-    dd 0x00000018
-FAT_length:
-    dd 0x00000041
-cluster_heap_offset:
-    dd 0x00000059
-cluster_count:
-    dd 0x0000207e
-root_dir_cluster:
-    dd 0x00000002
-serial_number:
-    dd 0x12345678
-revision:
-    dw 0x0100
-flags:
-    dw 0b0000000000000000
-byte_to_sector_shift:
-    db 0x09
-sector_to_cluster_shift:
-    db 0x03
-num_FATs:
-    db 0x01
-drive_id:
-    db 0x80
-percent_full:
-    db 0
-reserved:
-    times 7 db 0
+;    jmp boot_code
+;    nop
+;
+;ExFAT_headers:
+;filesystem_name:
+;    db "EXFAT   "
+;zero_section:
+;    times 53 db 0
+;partition_offset:
+;    dq 0
+;volume_length:
+;    dq 0x000000000103f0
+;FAT_offset:
+;    dd 0x00000018
+;FAT_length:
+;    dd 0x00000041
+;cluster_heap_offset:
+;    dd 0x00000059
+;cluster_count:
+;    dd 0x0000207e
+;root_dir_cluster:
+;    dd 0x00000002
+;serial_number:
+;    dd 0x12345678
+;revision:
+;    dw 0x0100
+;flags:
+;    dw 0b0000000000000000
+;byte_to_sector_shift:
+;    db 0x09
+;sector_to_cluster_shift:
+;    db 0x03
+;num_FATs:
+;    db 0x01
+;drive_id:
+;    db 0x80
+;percent_full:
+;    db 0
+;reserved:
+;    times 7 db 0
 
 
 boot_code:
-    mov cx, 16                      ; 16*128 == 1024 sectors == 1048576 bytes
+    mov cx, 8                       ; 8*128 == 1024 sectors == 524488 bytes
 disk_read_loop:
     mov si, dapack                  ; Read sectors from disk; place directly after boot sector
     mov ax, 0x4200
@@ -173,36 +173,36 @@ start_long_mode:
     ;mov ecx, 0x1f4
     ;rep stosq
 
-    jmp 0xac00
+    jmp 0x7e00
 
     times 510 - ($-$$) db 0         ; Fill the rest of the boot sector with zeros
     dw 0xaa55                       ; Boot signature
 
     ; Extended boot sectors
 
-ext_boot_sectors:
-    times 508 db 0
-    dd 0xaa550000
-    times 508 db 0
-    dd 0xaa550000
-    times 508 db 0
-    dd 0xaa550000
-    times 508 db 0
-    dd 0xaa550000
-    times 508 db 0
-    dd 0xaa550000
-    times 508 db 0
-    dd 0xaa550000
-    times 508 db 0
-    dd 0xaa550000
-    times 508 db 0
-    dd 0xaa550000
-
-OEM_params:
-    times 512 db 0
-
-reserved_sector:
-    times 512 db 0
-
-boot_checksum:
-    times 512 db 0
+;ext_boot_sectors:
+;    times 508 db 0
+;    dd 0xaa550000
+;    times 508 db 0
+;    dd 0xaa550000
+;    times 508 db 0
+;    dd 0xaa550000
+;    times 508 db 0
+;    dd 0xaa550000
+;    times 508 db 0
+;    dd 0xaa550000
+;    times 508 db 0
+;    dd 0xaa550000
+;    times 508 db 0
+;    dd 0xaa550000
+;    times 508 db 0
+;    dd 0xaa550000
+;
+;OEM_params:
+;    times 512 db 0
+;
+;reserved_sector:
+;    times 512 db 0
+;
+;boot_checksum:
+;    times 512 db 0
