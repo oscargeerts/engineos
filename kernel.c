@@ -8,6 +8,7 @@
 #include "nvme.h"
 #include "time.h"
 #include "keyboard.h"
+#include "exfat.h"
 #include "shell.h"
 #include "shutils.h"
 
@@ -40,6 +41,8 @@ int main() {
     BGA_initialise();
 
     kernel_log("Kernel: Initialised.");
+
+    ef_print_headers();
 
     sh_main();
 

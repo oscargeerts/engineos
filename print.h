@@ -19,7 +19,7 @@
 typedef struct __attribute((packed)) {
     uint32_t glyph_width;
     uint32_t glyph_height;
-    uint32_t font_data[]; // sizeof(font_data) == glyph_width * glyph_height * PRINTABLE_CHARS * sizeof(uint32_t)aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    uint32_t font_data[]; // sizeof(font_data) == glyph_width * glyph_height * PRINTABLE_CHARS * sizeof(uint32_t)
 } font_t;
 
 void draw_font_image();

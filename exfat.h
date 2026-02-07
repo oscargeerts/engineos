@@ -7,11 +7,10 @@
 #include "shell.h"
 #include "shutils.h"
 
+#define ROOTFS_PARTITION_LBA 0x800
+
 #define EXFAT_NUM_BOOT_SECTORS 12
 #define EXFAT_SECTOR_SIZE 512
-
-#define BOOT_SECTOR_ADDR ((void*)0x7c00)
-#define BACKUP_BOOT_SECTOR_ARR ((void*)(0x7c00 + EXFAT_NUM_BOOT_SECTORS * EXFAT_SECTOR_SIZE))
 
 typedef struct __attribute__((packed)) exfat_headers {
     uint8_t jmp_boot[3];
@@ -38,3 +37,5 @@ typedef struct __attribute__((packed)) exfat_headers {
 } exfat_headers_t;
 
 uint32_t ef_boot_checksum(uint8_t* boot_sectors);
+
+void ef_print_headers();
