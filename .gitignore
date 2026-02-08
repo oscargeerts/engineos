@@ -8,3 +8,4 @@ font.asm
 .clangd
 qemu.log
 qemu.out
+fsroot

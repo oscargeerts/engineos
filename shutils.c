@@ -19,7 +19,7 @@ uint8_t sh_echo(int argc, char** argv) {
     return 0;
 }
 
-uint64_t atoh(char* str) {
+int64_t atoi_hex(char* str) {
     int len = strlen(str);
 
     if (len <= 2 || len > U64_MAX_HEX_DIGITS) return -1;
@@ -43,7 +43,7 @@ uint64_t atoh(char* str) {
     return ret;
 }
 
-int64_t atoi(char* str) {
+int64_t atoi_dec(char* str) {
     int len = strlen(str);
 
     int64_t ret = 0;
@@ -63,10 +63,15 @@ int64_t atoi(char* str) {
     return ret;
 }
 
+int64_t atoi(char* str) {
+    if (str == NULL || str[0] == '\0') return 0;
+    return (str[0] == '0' && str[1] == 'x') ? atoi_hex(str) : atoi_dec(str);
+}
+
 uint8_t sh_x(int argc, char** argv) {
     if (argc < 3) return -1;
 
-    uint64_t addr = atoh(argv[1]);
+    uint64_t addr = atoi(argv[1]);
     uint64_t num = atoi(argv[2]);
     uint64_t cols = (argc == 4) ? atoi(argv[3]) : 2;
 

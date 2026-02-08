@@ -3,6 +3,13 @@
 #include <stdint.h>
 #include <stdarg.h>
 
+#include "memory.h"
+#include "nvme.h"
+#include "exfat.h"
+#include "bga.h"
+
+#define KP_FONT_DATA_SIZE 0x55c00
+
 #define KP_PADDING 8
 #define KP_COLS 161
 #define KP_ROWS 32
@@ -21,6 +28,8 @@ typedef struct __attribute((packed)) {
     uint32_t glyph_height;
     uint32_t font_data[]; // sizeof(font_data) == glyph_width * glyph_height * PRINTABLE_CHARS * sizeof(uint32_t)
 } font_t;
+
+void kp_load_font(char* font_path);
 
 void draw_font_image();
 

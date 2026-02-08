@@ -37,12 +37,19 @@ int main() {
     idpage_map_4gb();
 
     nvme_initialise();
+    ef_set_partition(ROOTFS_PARTITION_LBA);
     PS2_initialise();
     BGA_initialise();
+    //kp_load_font("/font/font.bin");
 
     kernel_log("Kernel: Initialised.");
 
-    ef_print_headers();
+    //ef_print_headers();
+    //ef_list_directory_contents(5);
+
+    uint8_t file_buf[0x1000] = {};
+    ef_read_file(file_buf, "/source/kernel.c");
+    sh_printf("%x\n", file_buf);
 
     sh_main();
 

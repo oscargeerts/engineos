@@ -3,8 +3,9 @@
 #include <stdarg.h>
 
 #include "memory.h"
+#include "nvme.h"
+#include "exfat.h"
 #include "bga.h"
-#include "keyboard.h"
 #include "time.h"
 
 #include "print.h"
@@ -14,7 +15,15 @@ static uint8_t frame_contents[KP_COLS * KP_ROWS];
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
 
+static uint8_t font_buf[KP_FONT_DATA_SIZE];
+//static font_t* font = (void*)font_buf;
+
 extern font_t font;
+
+void kp_load_font(char* font_path) {
+    kernel_log("PRINT: Loading font from %s.", font_path);
+    ef_read_file(font_buf, font_path);
+}
 
 void draw_font_image() {
     uint32_t font_image_width = PRINTABLE_CHARS * font.glyph_width;
