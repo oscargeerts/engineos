@@ -16,21 +16,19 @@ static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
 
 static uint8_t font_buf[KP_FONT_DATA_SIZE];
-//static font_t* font = (void*)font_buf;
-
-extern font_t font;
+font_t* font = (void*)font_buf;
 
 void kp_load_font(char* font_path) {
-    kernel_log("PRINT: Loading font from %s.", font_path);
+    kernel_log("PRINT: Loading font from %s to %x.", font_path, font_buf);
     ef_read_file(font_buf, font_path);
 }
 
 void draw_font_image() {
-    uint32_t font_image_width = PRINTABLE_CHARS * font.glyph_width;
+    uint32_t font_image_width = PRINTABLE_CHARS * font->glyph_width;
 
-    for (uint32_t i = 0; i < font.glyph_height; i++) {
+    for (uint32_t i = 0; i < font->glyph_height; i++) {
         for (uint32_t j = 0; j < font_image_width; j++) {
-            framebuffer[XRES * i + j] = font.font_data[font_image_width * i + j];
+            framebuffer[XRES * i + j] = font->font_data[font_image_width * i + j];
         }
     }
 }
@@ -40,8 +38,8 @@ int is_printable_char(char chr) {
 }
 
 uint64_t kp_get_position_fb_offset(uint32_t x, uint32_t y) {
-    uint32_t px = KP_PADDING + x * font.glyph_width;
-    uint32_t py = KP_PADDING + y * font.glyph_height;
+    uint32_t px = KP_PADDING + x * font->glyph_width;
+    uint32_t py = KP_PADDING + y * font->glyph_height;
 
     return XRES*py + px;
 }
@@ -102,13 +100,13 @@ void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
     if (frame_contents[y * KP_COLS + x] == chr) return;
 
     uint32_t fb_offset = kp_get_position_fb_offset(x, y);
-    uint32_t font_offset = (chr-32) * font.glyph_width;
-    uint32_t font_image_width = PRINTABLE_CHARS * font.glyph_width;
+    uint32_t font_offset = (chr-32) * font->glyph_width;
+    uint32_t font_image_width = PRINTABLE_CHARS * font->glyph_width;
 
-    for (uint32_t i = 0; i < font.glyph_height; i++) {
+    for (uint32_t i = 0; i < font->glyph_height; i++) {
         memcpy(&(framebuffer[XRES * i + fb_offset]), 
-               &(font.font_data[font_image_width * i + font_offset]),
-               font.glyph_width * sizeof(uint32_t));
+               &(font->font_data[font_image_width * i + font_offset]),
+               font->glyph_width * sizeof(uint32_t));
     }
 
     frame_contents[y * KP_COLS + x] = chr;

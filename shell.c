@@ -11,7 +11,7 @@
 
 #include "shell.h"
 
-extern font_t font;
+extern font_t* font;
 
 static char vterm_buf[VTERM_BUF_SIZE + VTERM_PADDING];
 static uint64_t cursor_idx = 0;
@@ -202,8 +202,8 @@ void sh_draw_cursor() {
 
     uint64_t fb_offset = kp_get_position_fb_offset(cursor_draw_x, cursor_draw_y);
 
-    for (uint32_t i = font.glyph_height - CURSOR_HEIGHT; i < font.glyph_height; i++) {
-        for (uint32_t j = 0; j < font.glyph_width; j++) {
+    for (uint32_t i = font->glyph_height - CURSOR_HEIGHT; i < font->glyph_height; i++) {
+        for (uint32_t j = 0; j < font->glyph_width; j++) {
             framebuffer[XRES * i + fb_offset + j] = ~framebuffer[XRES * i + fb_offset + j];
         }
     }

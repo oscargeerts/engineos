@@ -149,13 +149,13 @@ void ef_read_file(uint8_t* buf, char* path) {
     uint64_t file_size = file.info.file_size;
     
     uint64_t i;
-    for (i = 0; i < file_size / EXFAT_SECTOR_SIZE; i++) {
-        nvme_read(buf + i*EXFAT_SECTOR_SIZE, lba + i, 1);
+    for (i = 0; i < file_size / EXFAT_SECTOR_SIZE; i += 16) {
+        nvme_read(buf + i*EXFAT_SECTOR_SIZE, lba + i, 16);
     }
     
-    uint8_t end_buf[EXFAT_SECTOR_SIZE];
-    nvme_read(end_buf, file_size / EXFAT_SECTOR_SIZE, 1);
-    memcpy(buf + i*EXFAT_SECTOR_SIZE, end_buf, file_size & 0x1ff);
+    uint16_t end_buf[8*EXFAT_SECTOR_SIZE];
+    nvme_read(end_buf, file_size / EXFAT_SECTOR_SIZE, 16);
+    memcpy(buf + i*EXFAT_SECTOR_SIZE, end_buf, file_size & 0x1fff);
 
     kernel_log("ExFAT: Read file %s to %x", path, buf);
 }

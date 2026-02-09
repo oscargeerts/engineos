@@ -9,7 +9,7 @@
 
 #include "nvme.h"
 
-static void* nvme_base_addr = NULL;
+static volatile void* nvme_base_addr = NULL;
 uint16_t nvme_busdev = 0xffff;
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t admin_subm_queue_buf[NVME_PAGE_SIZE];
@@ -95,15 +95,19 @@ void nvme_send_command(nvme_queue_t* submq, nvme_queue_t* compq, uint16_t opcode
     memcpy(&cmd.cmd_specific, cmd_specific, sizeof(cmd.cmd_specific));
 
     memcpy((nvme_subm_queue_entry_t*)submq->addr + submq->tail, &cmd, sizeof(cmd));
-    nvme_set_reg32(NVME_ASQ_DB_OFFSET + 8*submq->queue_id, submq->tail + 1);
-    
-    while(!nvme_get_compq_phase_bit(compq));
 
     submq->curr_cmd_id++;
     submq->tail++;
+    nvme_set_reg32(NVME_ASQ_DB_OFFSET + 8*submq->queue_id, submq->tail);
+    if (submq->tail == submq->size) submq->tail = 0;
+    
+    while(!nvme_get_compq_phase_bit(compq));
+    kernel_log("NVMe: Command status = %x", *((uint64_t*)compq->addr + 2*compq->tail + 1));
 
     compq->curr_cmd_id++;
     compq->tail++;
+    nvme_set_reg32(NVME_ASQ_DB_OFFSET + 3 + 8, compq->tail);
+    if (compq->tail == compq->size) compq->tail = 0;
 }
 
 void nvme_create_io_queue_pair(nvme_queue_t* subm, nvme_queue_t* comp) {
