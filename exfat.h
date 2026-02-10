@@ -11,6 +11,10 @@
 
 #define EXFAT_NUM_BOOT_SECTORS 12
 #define EXFAT_SECTOR_SIZE 512
+#define EXFAT_CLUSTER_SIZE 4096
+#define EXFAT_FILE_ENTRIES_PER_CLUSTER 128
+#define EXFAT_MAX_FILENAME_LENGTH 256
+#define EXFAT_MAX_FILE_DEPTH 128
 
 #define EXFAT_FILE_ENTRY_TYPE 0x85
 #define EXFAT_FILE_INFO_ENTRY_TYPE 0xc0
@@ -85,9 +89,11 @@ void ef_print_headers();
 
 void ef_set_partition(uint64_t partition_lba);
 uint64_t ef_lba_from_cluster(uint64_t cluster);
+void ef_split_path(char** split, char* path);
 void ef_get_file_name(char* buf, ef_file_entry_t* file_entry);
-void ef_list_directory_contents(uint64_t directory_cluster);
+void ef_list_directory_contents(ef_file_entry_t* directory);
 
+uint32_t ef_find_file_in_directory(ef_file_entry_t* directory, char* target_filename);
 void ef_get_file(ef_file_t* filebuf, char* path);
 uint64_t ef_get_file_lba(char* path);
 

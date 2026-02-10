@@ -8,7 +8,7 @@
 #include "exfat.h"
 #include "bga.h"
 
-#define KP_FONT_DATA_SIZE 0x55c00
+#define KP_FONT_DATA_SIZE 0x55b98
 
 #define KP_PADDING 8
 #define KP_COLS 161
