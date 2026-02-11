@@ -4,8 +4,6 @@
 
 #include "memory.h"
 #include "print.h"
-#include "shell.h"
-#include "shutils.h"
 
 #define ROOTFS_PARTITION_LBA 0x800
 
@@ -83,6 +81,8 @@ typedef struct __attribute__((packed)) {
     ef_file_name_entry_t name[14];
 } ef_file_t;
 
+extern ef_file_t ef_root_dir_file;
+
 uint32_t ef_boot_checksum(uint8_t* boot_sectors);
 
 void ef_print_headers();
@@ -91,7 +91,8 @@ void ef_set_partition(uint64_t partition_lba);
 uint64_t ef_lba_from_cluster(uint64_t cluster);
 void ef_split_path(char** split, char* path);
 void ef_get_file_name(char* buf, ef_file_entry_t* file_entry);
-void ef_list_directory_contents(ef_file_entry_t* directory);
+uint16_t ef_is_directory(ef_file_t* file);
+void ef_list_directory_contents(ef_file_t* directory);
 
 uint32_t ef_find_file_in_directory(ef_file_entry_t* directory, char* target_filename);
 void ef_get_file(ef_file_t* filebuf, char* path);

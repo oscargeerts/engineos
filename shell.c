@@ -6,6 +6,7 @@
 #include "bga.h"
 #include "time.h"
 #include "print.h"
+#include "exfat.h"
 #include "keyboard.h"
 #include "shutils.h"
 
@@ -20,6 +21,8 @@ static uint64_t cmd_buf_idx = 0;
 static char cmd_history[MAX_CMD_LEN * MAX_CMD_HISTORY];
 static uint64_t cmd_history_size = 0;
 static uint64_t history_idx = 0;
+
+static sh_wd_t wd = {};
 
 static int scroll_lines = 0;
 
@@ -85,6 +88,17 @@ void sh_backspace() {
 
     sh_draw_frame();
     cursor_idx--;
+}
+
+void sh_set_wd(sh_wd_t new_wd) {
+    wd.file = new_wd.file;
+    strmove(wd.path, new_wd.path);
+
+    kernel_log("SHELL: Set working directory to \"%s\".", wd.path);
+}
+
+sh_wd_t sh_get_wd() {
+    return wd;
 }
 
 void sh_add_cmd_to_history() {
@@ -256,10 +270,12 @@ uint8_t sh_clear() {
 int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "exit") == 0) return sh_exit();
     if (strcmp(cmd, "c") == 0) return sh_clear();
+    if (strcmp(cmd, "cd") == 0) return sh_cd(argc, argv);
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
     if (strcmp(cmd, "x") == 0) return sh_x(argc, argv);
     if (strcmp(cmd, "sleep") == 0) return sh_sleep(argc, argv);
     if (strcmp(cmd, "read") == 0) return sh_read(argc, argv);
+    if (strcmp(cmd, "ls") == 0) return sh_ls(argc, argv);
 
     return -1;
 }
@@ -290,9 +306,11 @@ void sh_process_command() {
         argc++;
     }
 
+    sh_printf("\n");
+
     if (sh_execute_command(cmd_buf, argc, argv) != -1) return;
 
-    sh_printf("\n%s: Command not found.  Try again.", cmd_buf);
+    sh_printf("%s: Command not found.  Try again.\n", cmd_buf);
     kernel_log("SHELL: %s: Command not found.", cmd_buf);
     sh_draw_frame();
 }
@@ -303,10 +321,13 @@ void sh_main() {
 
     keyboard_request_input();
 
-    sh_printf("Welcome.\n");
+    sh_wd_t root_wd = {ef_root_dir_file, "/"};
+    sh_set_wd(root_wd);
+
+    sh_printf("Welcome.\n\n");
 
     while (!sh_terminated) {
-        sh_printf("\n> ");
+        sh_printf("oscar:%s# ", wd.path);
 
         cmd_buf_idx = cursor_idx;
 

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "memory.h"
+#include "exfat.h"
 #include "print.h"
 
 #define CURSOR_HEIGHT 11
@@ -12,15 +13,26 @@
 #define MAX_CMD_LEN 256
 #define MAX_CMD_HISTORY 256
 
+#define MAX_WD_LEN 1024
+
 #define MAX_VTERM_ROWS 800
 #define VTERM_BUF_SIZE (MAX_VTERM_ROWS*KP_COLS)
 #define VTERM_PADDING 0x1000
 
 #define MAX_ARGS 16
 
+typedef struct __attribute__((packed)){
+    ef_file_t file;
+    char path[MAX_WD_LEN];
+} sh_wd_t;
+
 void sh_key_update(uint8_t key);
 void sh_handle_control_keys(uint8_t key);
 void sh_backspace();
+
+
+void sh_set_wd(sh_wd_t new_wd);
+sh_wd_t sh_get_wd();
 
 void sh_add_cmd_to_history();
 void sh_history_access(uint64_t idx);

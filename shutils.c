@@ -3,18 +3,45 @@
 
 #include "memory.h"
 #include "nvme.h"
+#include "exfat.h"
 #include "time.h"
 #include "print.h"
 #include "shell.h"
 
 #include "shutils.h"
 
+uint8_t sh_cd(int argc, char** argv) {
+    if (argc < 2) {
+        sh_wd_t root_wd = {ef_root_dir_file, "/"};
+        sh_set_wd(root_wd);
+        return 0;
+    }
+
+    char* path = argv[1];
+
+    ef_file_t new_wd_file;
+    ef_get_file(&new_wd_file, path);
+    if (!ef_is_directory(&new_wd_file)) {
+        sh_printf("cd: %s: Not a directory\n", path);
+        return -1;
+    }
+
+    sh_wd_t new_wd;
+    strmove(new_wd.path, path);
+    memmove(&(new_wd.file), &new_wd_file, sizeof(new_wd_file));
+
+    sh_set_wd(new_wd);
+
+    return 0;
+}
+
 uint8_t sh_echo(int argc, char** argv) {
-    sh_printf("\n");
     for (int i = 1; i < argc; i++) {
         if (argv[i][0] == '\0') continue;
         sh_printf("%s ", argv[i]);
     }
+
+    sh_printf("\n");
 
     return 0;
 }
@@ -79,13 +106,15 @@ uint8_t sh_x(int argc, char** argv) {
 }
 
 uint8_t sh_x_parsed(uint64_t* addr, uint64_t num, uint64_t cols, uint8_t print_addresses) {
-    for (uint64_t i = 0; i < num; i++) {
-        if (i % cols == 0) {
-            sh_printf_no_draw("\n");
-            if (print_addresses) sh_printf_no_draw("%x: ", addr);
+    for (uint64_t i = 0; i < num; i += cols) {
+        if (print_addresses) sh_printf_no_draw("%x: ", addr);
+
+        for (uint64_t j = i; j < i + cols && j < num; j++) {
+            sh_printf_no_draw("%x ", *addr);
+            addr++;
         }
-        sh_printf_no_draw("%x ", *addr);
-        addr++;
+
+        sh_printf_no_draw("\n");
     }
 
     return 0;
@@ -112,9 +141,24 @@ uint8_t sh_read(int argc, char** argv) {
     for (uint32_t i = 0; i < blocks; i++) {
         nvme_read(buf + i*512, lba + i, 1);
     }
-    //nvme_read(buf, lba, blocks);
 
     sh_x_parsed((uint64_t*)buf, 64*blocks, 4, SH_X_NO_PRINT_ADDRESSES);
+
+    return 0;
+}
+
+uint8_t sh_ls(int argc, char** argv) {
+    sh_wd_t curr_wd = sh_get_wd();
+    char* path = (argc < 2) ? curr_wd.path : argv[1];
+
+    if (strcmp(path, "/") == 0) {
+        ef_list_directory_contents(&ef_root_dir_file);
+        return 0;
+    }
+
+    ef_file_t directory;
+    ef_get_file(&directory, path);
+    ef_list_directory_contents(&directory);
 
     return 0;
 }

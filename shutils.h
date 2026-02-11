@@ -10,6 +10,8 @@
 #define SH_X_NO_PRINT_ADDRESSES 0
 #define SH_X_PRINT_ADDRESSES 1
 
+uint8_t sh_cd(int argc, char** argv);
+
 uint8_t sh_echo(int argc, char** argv);
 
 int64_t atoi_hex(char* str);
@@ -22,3 +24,5 @@ uint8_t sh_x_parsed(uint64_t* addr, uint64_t num, uint64_t cols, uint8_t print_a
 uint8_t sh_sleep(int argc, char** argv);
 
 uint8_t sh_read(int argc, char** argv);
+
+uint8_t sh_ls(int argc, char** argv);

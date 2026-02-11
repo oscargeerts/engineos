@@ -11,6 +11,8 @@
 uint8_t ef_headers_buf[EXFAT_SECTOR_SIZE];
 ef_headers_t* ef_headers = (void*)ef_headers_buf;
 
+ef_file_t ef_root_dir_file;
+
 uint32_t ef_boot_checksum(uint8_t* boot_sectors) {
     uint32_t n = EXFAT_SECTOR_SIZE * (EXFAT_NUM_BOOT_SECTORS - 1);
 
@@ -47,6 +49,10 @@ void ef_print_headers() {
 
 void ef_set_partition(uint64_t partition_lba) {
     nvme_read(ef_headers, partition_lba, 1);
+
+    ef_root_dir_file.info.start_cluster = ef_headers->root_dir_cluster;
+    ef_root_dir_file.entry.flags = EXFAT_IS_DIRECTORY;
+
     kernel_log("ExFAT: set active partition to LBA %x", partition_lba);
 }
 
@@ -82,13 +88,28 @@ void ef_get_file_name(char* buf, ef_file_entry_t* file_entry) {
     }
 }
 
-void ef_list_directory_contents(ef_file_entry_t* directory) {
+uint16_t ef_is_directory(ef_file_t* file) {
+    return (file->entry.flags & EXFAT_IS_DIRECTORY);
+}
+
+void ef_list_directory_contents(ef_file_t* directory) {
+    if (!ef_is_directory(directory)) return;
+
+    kernel_log("ExFAT: Listing directory contents of cluster %d", directory->info.start_cluster);
+
+    ef_file_entry_t directory_contents[EXFAT_FILE_ENTRIES_PER_CLUSTER];
+
+    uint64_t lba = ef_lba_from_cluster(directory->info.start_cluster);
+    nvme_read(directory_contents, lba, 1<<ef_headers->sector_to_cluster_shift);
+
     for (int i = 0; i < EXFAT_FILE_ENTRIES_PER_CLUSTER; i++) {
-        if (directory[i].entry_type != EXFAT_FILE_ENTRY_TYPE) continue;
+        if (directory_contents[i].entry_type != EXFAT_FILE_ENTRY_TYPE) continue;
 
         char buf[EXFAT_MAX_FILENAME_LENGTH] = {};
-        ef_get_file_name(buf, directory + i);
-        sh_printf("%s\n", buf);
+        ef_get_file_name(buf, directory_contents + i);
+        sh_printf("%s", buf);
+        if (ef_is_directory((void*)(directory_contents + i))) sh_printf("/");
+        sh_printf("\n");
     }
 }
 
