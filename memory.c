@@ -16,7 +16,6 @@ void* memset(void* s, uint8_t c, size_t n){
 }
 
 void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
-    if (dst == NULL || src == NULL) return NULL;
     if (src == dst) return dst;
     if (n == 0) return dst;
 
@@ -28,7 +27,6 @@ void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
 }
 
 void* memmove(void* dst, const void* src, size_t n) {
-    if (dst == NULL || src == NULL) return NULL;
     if ((uint64_t)src == (uint64_t)dst) return dst;
     if (n == 0) return dst;
 
@@ -46,7 +44,6 @@ void* memmove(void* dst, const void* src, size_t n) {
 }
 
 int memcmp(const void* s1, const void* s2, size_t n) {
-    if (s1 == NULL || s2 == NULL) return 0;
     if (n == 0) return 0;
 
     for (size_t i = 0; i < n; i++) {
@@ -58,8 +55,6 @@ int memcmp(const void* s1, const void* s2, size_t n) {
 }
 
 int strlen(const char* str) {
-    if (str == NULL) return -1;
-
     uint64_t i;
     for (i = 0; str[i]; i++);
     return i;

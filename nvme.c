@@ -101,8 +101,9 @@ void nvme_send_command(nvme_queue_t* submq, nvme_queue_t* compq, uint16_t opcode
     nvme_set_reg32(NVME_ASQ_DB_OFFSET + 8*submq->queue_id, submq->tail);
     if (submq->tail == submq->size) submq->tail = 0;
     
+    kernel_log("NVMe: Sending command (Opcode %d)", cmd.opcode);
     while(!nvme_get_compq_phase_bit(compq));
-    kernel_log("NVMe: Command status = %x", *((uint64_t*)compq->addr + 2*compq->tail + 1));
+    kernel_log("NVMe: Command processed with status = %x", *((uint64_t*)compq->addr + 2*compq->tail + 1));
 
     compq->curr_cmd_id++;
     compq->tail++;
@@ -133,7 +134,7 @@ void nvme_create_io_queue_pair(nvme_queue_t* subm, nvme_queue_t* comp) {
 
     queue_id++;
 
-    kernel_log("NVMe: IO queue pair created.  SUBM %d: %x, COMP %d, %x.", queue_id, subm, queue_id, comp);
+    kernel_log("NVMe: IO queue pair created.  SUBM %d at %x, COMP %d at %x.", queue_id, subm, queue_id, comp);
 }
 
 void nvme_read(void* buf, uint64_t lba, uint16_t blocks) {

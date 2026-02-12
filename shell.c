@@ -94,7 +94,7 @@ void sh_set_wd(sh_wd_t new_wd) {
     wd.file = new_wd.file;
     strmove(wd.path, new_wd.path);
 
-    kernel_log("SHELL: Set working directory to \"%s\".", wd.path);
+    kernel_log("Shell: Set working directory to \"%s\".", wd.path);
 }
 
 sh_wd_t sh_get_wd() {
@@ -276,12 +276,16 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "sleep") == 0) return sh_sleep(argc, argv);
     if (strcmp(cmd, "read") == 0) return sh_read(argc, argv);
     if (strcmp(cmd, "ls") == 0) return sh_ls(argc, argv);
+    if (strcmp(cmd, "memset") == 0) return sh_memset(argc, argv);
+    if (strcmp(cmd, "memcpy") == 0) return sh_memcpy(argc, argv);
+    if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
+    if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
 
     return -1;
 }
 
 void sh_process_command() {
-    kernel_log("SHELL: Recieved command \"%s\".", vterm_buf + cmd_buf_idx);
+    kernel_log("Shell: Recieved command \"%s\".", vterm_buf + cmd_buf_idx);
 
     char cmd_buf[MAX_CMD_LEN + 1];
     memset(cmd_buf, 0, MAX_CMD_LEN + 1);
@@ -289,7 +293,7 @@ void sh_process_command() {
     char* argv[MAX_ARGS + 1];
     memset(argv, 0, (MAX_ARGS + 1) * sizeof(char*));
 
-    if (vterm_buf[cmd_buf_idx] == '\0') return;
+    if (vterm_buf[cmd_buf_idx] == '\0') {sh_printf("\n"); return;}
     cursor_idx += strlen(vterm_buf + cursor_idx);
 
     memcpy(cmd_buf, vterm_buf + cmd_buf_idx, MAX_CMD_LEN);
@@ -311,12 +315,12 @@ void sh_process_command() {
     if (sh_execute_command(cmd_buf, argc, argv) != -1) return;
 
     sh_printf("%s: Command not found.  Try again.\n", cmd_buf);
-    kernel_log("SHELL: %s: Command not found.", cmd_buf);
+    kernel_log("Shell: %s: Command not found.", cmd_buf);
     sh_draw_frame();
 }
 
 void sh_main() {
-    kernel_log("SHELL: Starting.");
+    kernel_log("Shell: Starting.");
     kp_clear();
 
     keyboard_request_input();
@@ -327,7 +331,7 @@ void sh_main() {
     sh_printf("Welcome.\n\n");
 
     while (!sh_terminated) {
-        sh_printf("oscar:%s# ", wd.path);
+        sh_printf("system:%s# ", wd.path);
 
         cmd_buf_idx = cursor_idx;
 
@@ -339,5 +343,5 @@ void sh_main() {
     keyboard_halt_input();
     kp_clear();
 
-    kernel_log("SHELL: Exiting.");
+    kernel_log("Shell: Exiting.");
 }

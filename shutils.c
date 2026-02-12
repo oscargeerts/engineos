@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "memory.h"
+#include "pci.h"
 #include "nvme.h"
 #include "exfat.h"
 #include "time.h"
@@ -159,6 +160,86 @@ uint8_t sh_ls(int argc, char** argv) {
     ef_file_t directory;
     ef_get_file(&directory, path);
     ef_list_directory_contents(&directory);
+
+    return 0;
+}
+
+uint8_t sh_memset(int argc, char** argv) {
+    if (argc < 4) return -1;
+
+    void* addr = (void*)atoi(argv[1]);
+    uint8_t c = (uint8_t)atoi(argv[2]);
+    uint64_t n = atoi(argv[3]);
+
+    memset(addr, c, n);
+
+    return 0;
+}
+
+uint8_t sh_memcpy(int argc, char** argv) {
+    if (argc < 4) return -1;
+
+    void* dst = (void*)atoi(argv[1]);
+    void* src = (void*)atoi(argv[2]);
+    uint64_t n = atoi(argv[3]);
+
+    memcpy(dst, src, n);
+
+    return 0;
+}
+
+uint8_t sh_cmp(int argc, char** argv) {
+    if (argc < 4) return -1;
+
+    uint64_t* s1 = (uint64_t*)atoi(argv[1]);
+    uint64_t* s2 = (uint64_t*)atoi(argv[2]);
+    uint64_t n = atoi(argv[3]);
+
+    for (uint64_t i = 0; i < n; i += 8) {
+        if (s1[i/8] == s2[i/8]) continue;
+
+        sh_printf_no_draw("%x: %x %x\n", i, s1[i/8], s2[i/8]);
+    }
+
+    return 0;
+}
+
+uint8_t sh_pciprobe(int argc, char** argv) {
+    if (argc == 1) return sh_pci_list_devices();
+    if (argc == 2 || argc >= 4) return -1;
+
+    uint8_t bus = (uint8_t)atoi(argv[1]);
+    uint8_t dev = (uint8_t)atoi(argv[2]);
+
+    return sh_pci_list_device_registers(bus, dev);
+}
+
+uint8_t sh_pci_list_devices() {
+    for (uint16_t busdev = 0; busdev < (1<<8)*(1<<5); busdev++) {
+        uint8_t bus = busdev >> 5, dev = busdev & 0x1f;
+        uint32_t info = PCI_get_vendor_device_info(bus, dev);
+        switch (info) {
+            case NVME_PCI_ID:
+                sh_printf("%x: NVMe block device.\n", busdev);
+                break;
+            case BGA_PCI_ID:
+                sh_printf("%x: Bochs Graphics Adapter\n", busdev);
+                break;
+            case 0:
+                sh_printf("%x: Unknown PCI device %x\n", busdev, info);
+                break;
+        }
+    }
+
+    return 0;
+}
+
+uint8_t sh_pci_list_device_registers(uint8_t bus, uint8_t dev) {
+    static char* reg_names[0x10] = {"Device|Vendor", "Status|Command", "Class|Subclass|PIB|Revision", "BIST|Header Type|Latency Timer|Cache Line Size", "BAR0", "BAR1", "BAR2", "BAR3", "BAR4", "BAR5", "Cardbus CIS Pointer", "Subsystem|Vendor Subsystem", "Expansion ROM Base Address", "Capabilities", "Reserved", "Max Latency|Min Grant|Interupt Pin|Interupt Line"};
+
+    for (int i = 0; i < 0x10; i++) {
+        sh_printf("%s: %x\n", reg_names[i], PCI_read_at_offset(bus, dev, 0, i));
+    }
 
     return 0;
 }

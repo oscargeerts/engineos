@@ -9,52 +9,8 @@
 %define PML4T_ADDR 0x1000
 %define PDPT_ADDR 0x2000
 %define PDT_ADDR 0x3000
-;%define PT_ADDR 0x4000
 
 [org 0x7c00] 
-;    jmp boot_code
-;    nop
-;
-;ExFAT_headers:
-;filesystem_name:
-;    db "EXFAT   "
-;zero_section:
-;    times 53 db 0
-;partition_offset:
-;    dq 0
-;volume_length:
-;    dq 0x000000000103f0
-;FAT_offset:
-;    dd 0x00000018
-;FAT_length:
-;    dd 0x00000041
-;cluster_heap_offset:
-;    dd 0x00000059
-;cluster_count:
-;    dd 0x0000207e
-;root_dir_cluster:
-;    dd 0x00000002
-;serial_number:
-;    dd 0x12345678
-;revision:
-;    dw 0x0100
-;flags:
-;    dw 0b0000000000000000
-;byte_to_sector_shift:
-;    db 0x09
-;sector_to_cluster_shift:
-;    db 0x03
-;num_FATs:
-;    db 0x01
-;drive_id:
-;    db 0x80
-;percent_full:
-;    db 0
-;reserved:
-;    times 7 db 0
-
-
-boot_code:
     mov cx, 8                       ; 8*128 == 1024 sectors == 524488 bytes
 disk_read_loop:
     mov si, dapack                  ; Read sectors from disk; place directly after boot sector
@@ -76,9 +32,8 @@ disk_read_loop:
 
     mov dword [PML4T_ADDR], 0x2003  ; Link first entries of each table
     mov dword [PDPT_ADDR], 0x3003
-    ;mov dword [PDT_ADDR], 0x4003
 
-    mov edi, PDT_ADDR                ; Populate page table
+    mov edi, PDT_ADDR               ; Populate page table
     mov ebx, 0x83
     mov ecx, PT_ENTRIES
 setloop:
@@ -157,7 +112,6 @@ start_long_mode:
     mov fs, ax
     mov gs, ax
     
-    ;mov ebp, 0x90000
     mov ebp, 0x3ffffff0
     mov esp, ebp
     mov ss, ax
@@ -167,42 +121,13 @@ start_long_mode:
     or al, 7
     xsetbv
 
-    ;mov rax, 0x0454044f044f0442     ; Display boot message to screen
-    ;xor eax, eax
-    ;mov edi, 0xb8000
-    ;mov ecx, 0x1f4
-    ;rep stosq
+    mov rax, 0x0454044f044f0442     ; Display boot message to screen
+    xor eax, eax
+    mov edi, 0xb8000
+    mov ecx, 0x1f4
+    rep stosq
 
     jmp 0x7e00
 
     times 510 - ($-$$) db 0         ; Fill the rest of the boot sector with zeros
     dw 0xaa55                       ; Boot signature
-
-    ; Extended boot sectors
-
-;ext_boot_sectors:
-;    times 508 db 0
-;    dd 0xaa550000
-;    times 508 db 0
-;    dd 0xaa550000
-;    times 508 db 0
-;    dd 0xaa550000
-;    times 508 db 0
-;    dd 0xaa550000
-;    times 508 db 0
-;    dd 0xaa550000
-;    times 508 db 0
-;    dd 0xaa550000
-;    times 508 db 0
-;    dd 0xaa550000
-;    times 508 db 0
-;    dd 0xaa550000
-;
-;OEM_params:
-;    times 512 db 0
-;
-;reserved_sector:
-;    times 512 db 0
-;
-;boot_checksum:
-;    times 512 db 0
