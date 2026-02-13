@@ -2,8 +2,9 @@
 
 #include "print.h"
 #include "io.h"
-#include "bga.h"
 #include "nvme.h"
+#include "usb.h"
+#include "bga.h"
 
 #include "pci.h"
 
@@ -82,20 +83,44 @@ void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
     return msi_table;
 }
 
-void PCI_probe_devices() {
-    kernel_log("PCI: Probing devices.");
+uint8_t PCI_is_single_bus() {
+    return (PCI_read_at_offset(0, 0, 1, 0) == PCI_DEVICE_NONE);
+}
 
-    for (uint16_t busdev = 0; busdev < /*(1<<8)**/(1<<5); busdev++) {
-        uint8_t bus = busdev >> 5, dev = busdev & 0x1f;
+void PCI_probe_devices_on_bus(uint8_t bus) {
+    kernel_log("PCI: Probing devices on bus %d.", bus);
+
+    for (uint16_t dev = 0; dev < PCI_MAX_DEVICES_PER_BUS; dev++) {
         switch (PCI_get_vendor_device_info(bus, dev)) {
-            case NVME_PCI_ID:
+            case PCI_DEVICE_NONE:
+                goto done;
+            case PCI_DEVICE_NVME:
                 kernel_log("PCI: Found NVMe block device with bus = %d, device = %d", bus, dev);
-                nvme_set_busdev(busdev);
+                nvme_initialise(bus, dev);
                 break;
-            case BGA_PCI_ID:
+            case PCI_DEVICE_XHCI:
+                kernel_log("PCI: Found XHCI USB Controller with bus = %d, device = %d", bus, dev);
+                xhci_initialise(bus, dev);
+                break;
+            case PCI_DEVICE_BGA:
                 kernel_log("PCI: Found BGA graphics device with bus = %d, device = %d", bus, dev);
-                BGA_set_busdev(busdev);
+                BGA_initialise(bus, dev);
                 break;
         }
     }
+
+done:
+    kernel_log("PCI: Found all available devices on bus %d.", bus);
+}
+
+void PCI_probe_devices() {
+    kernel_log("PCI: Probing devices.");
+
+    uint16_t num_buses = PCI_is_single_bus() ? 1 : PCI_MAX_BUSES;
+
+    for (uint16_t bus = 0; bus < num_buses; bus++) {
+        PCI_probe_devices_on_bus(bus);
+    }
+
+    kernel_log("PCI: Found all available devices.");
 }

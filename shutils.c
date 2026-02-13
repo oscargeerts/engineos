@@ -206,12 +206,17 @@ uint8_t sh_cmp(int argc, char** argv) {
 
 uint8_t sh_pciprobe(int argc, char** argv) {
     if (argc == 1) return sh_pci_list_devices();
-    if (argc == 2 || argc >= 4) return -1;
+    if (argc == 2 || argc >= 6) return -1;
 
     uint8_t bus = (uint8_t)atoi(argv[1]);
     uint8_t dev = (uint8_t)atoi(argv[2]);
+    uint8_t func = (argc >= 4) ? (uint8_t)atoi(argv[3]) : 0;
+    if (argc >= 5) {
+        sh_printf("%x\n", PCI_read_at_offset(bus, dev, func, (uint8_t)atoi(argv[4])));
+        return 0;
+    }
 
-    return sh_pci_list_device_registers(bus, dev);
+    return sh_pci_list_device_registers(bus, dev, func);
 }
 
 uint8_t sh_pci_list_devices() {
@@ -219,13 +224,18 @@ uint8_t sh_pci_list_devices() {
         uint8_t bus = busdev >> 5, dev = busdev & 0x1f;
         uint32_t info = PCI_get_vendor_device_info(bus, dev);
         switch (info) {
-            case NVME_PCI_ID:
+            case PCI_DEVICE_NVME:
                 sh_printf("%x: NVMe block device.\n", busdev);
                 break;
-            case BGA_PCI_ID:
+            case PCI_DEVICE_XHCI:
+                sh_printf("%x: XHCI USB 3.0 Controller\n", busdev);
+                break;
+            case PCI_DEVICE_BGA:
                 sh_printf("%x: Bochs Graphics Adapter\n", busdev);
                 break;
-            case 0:
+            case PCI_DEVICE_NONE:
+                break;
+            default:
                 sh_printf("%x: Unknown PCI device %x\n", busdev, info);
                 break;
         }
@@ -234,11 +244,11 @@ uint8_t sh_pci_list_devices() {
     return 0;
 }
 
-uint8_t sh_pci_list_device_registers(uint8_t bus, uint8_t dev) {
-    static char* reg_names[0x10] = {"Device|Vendor", "Status|Command", "Class|Subclass|PIB|Revision", "BIST|Header Type|Latency Timer|Cache Line Size", "BAR0", "BAR1", "BAR2", "BAR3", "BAR4", "BAR5", "Cardbus CIS Pointer", "Subsystem|Vendor Subsystem", "Expansion ROM Base Address", "Capabilities", "Reserved", "Max Latency|Min Grant|Interupt Pin|Interupt Line"};
+uint8_t sh_pci_list_device_registers(uint8_t bus, uint8_t dev, uint8_t func) {
+    static char* reg_names[0x10] = {"Device|Vendor", "Status|Command", "Class|Subclass|PIB|Revision", "BIST|Header Type|Latency Timer|Cache Line Size", "BAR0", "BAR1", "BAR2", "BAR3", "BAR4", "BAR5", "Cardbus CIS Pointer", "Subsystem|Vendor Subsystem", "Expansion ROM Base Address", "Reserved|Capabilities", "Reserved", "Max Latency|Min Grant|Interupt Pin|Interupt Line"};
 
     for (int i = 0; i < 0x10; i++) {
-        sh_printf("%s: %x\n", reg_names[i], PCI_read_at_offset(bus, dev, 0, i));
+        sh_printf("%s: %x\n", reg_names[i], PCI_read_at_offset(bus, dev, func, i*4));
     }
 
     return 0;

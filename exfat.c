@@ -48,12 +48,14 @@ void ef_print_headers() {
 }
 
 void ef_set_partition(uint64_t partition_lba) {
+    kernel_log("ExFAT: Setting active partition to LBA %x", partition_lba);
+
     nvme_read(ef_headers, partition_lba, 1);
 
     ef_root_dir_file.info.start_cluster = ef_headers->root_dir_cluster;
     ef_root_dir_file.entry.flags = EXFAT_IS_DIRECTORY;
 
-    kernel_log("ExFAT: set active partition to LBA %x", partition_lba);
+    kernel_log("ExFAT: Set active partition to LBA %x", partition_lba);
 }
 
 uint64_t ef_lba_from_cluster(uint64_t cluster) {

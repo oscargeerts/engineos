@@ -4,8 +4,6 @@
 #include "memory.h"
 #include "pci.h"
 
-#define NVME_PCI_ID 0x00101b36
-
 #define NVME_CAP_OFFSET 0x00
 #define NVME_VS_OFFSET 0x08
 #define NVME_INTMS_OFFSET 0x0c
@@ -58,8 +56,6 @@ typedef struct __attribute__ ((packed)) nvme_comp_queue_entry {
     uint16_t phase_status;
 } nvme_comp_queue_entry_t;
 
-void nvme_set_busdev(uint16_t busdev);
-
 void* nvme_get_base_addr(uint8_t bus, uint8_t dev);
 
 uint32_t nvme_read_reg32(uint32_t offset);
@@ -79,4 +75,4 @@ void nvme_create_io_queue_pair(nvme_queue_t* subm, nvme_queue_t* comp);
 void nvme_read(void* buf, uint64_t lba, uint16_t blocks);
 void nvme_write(void* buf, uint64_t lba, uint16_t blocks);
 
-void nvme_initialise();
+void nvme_initialise(uint8_t bus, uint8_t dev);

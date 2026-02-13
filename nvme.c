@@ -10,7 +10,6 @@
 #include "nvme.h"
 
 static volatile void* nvme_base_addr = NULL;
-uint16_t nvme_busdev = 0xffff;
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t admin_subm_queue_buf[NVME_PAGE_SIZE];
 static nvme_queue_t admin_subm_queue = {admin_subm_queue_buf, 0, 0, NVME_QUEUE_SIZE - 1, 0};
@@ -23,10 +22,6 @@ static nvme_queue_t io_subm_queue = {io_subm_queue_buf, 1, 0, NVME_QUEUE_SIZE - 
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t io_comp_queue_buf[NVME_PAGE_SIZE];
 static nvme_queue_t io_comp_queue = {io_comp_queue_buf, 1, 0, NVME_QUEUE_SIZE - 1, 0};
-
-void nvme_set_busdev(uint16_t busdev) {
-    nvme_busdev = busdev;
-}
 
 void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
@@ -143,7 +138,7 @@ void nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
 
     nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific);
 
-    kernel_log("NVMe: read %d blocks at LBA %d to %x", blocks, lba, buf);
+    kernel_log("NVMe: Read %d blocks at LBA %d to %x", blocks, lba, buf);
 }
 
 void nvme_write(void* buf, uint64_t lba, uint16_t blocks) {
@@ -152,14 +147,11 @@ void nvme_write(void* buf, uint64_t lba, uint16_t blocks) {
 
     nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific);
 
-    kernel_log("NVMe: wrote %d blocks at LBA %d from %x", blocks, lba, buf);
+    kernel_log("NVMe: Wrote %d blocks at LBA %d from %x", blocks, lba, buf);
 }
 
-void nvme_initialise() {
+void nvme_initialise(uint8_t bus, uint8_t dev) {
     kernel_log("NVMe: Initialising.");
-
-    if (nvme_busdev == 0xffff) kernel_log("NVMe: ERROR: NVMe device not found.");
-    uint32_t bus = nvme_busdev >> 5, dev = nvme_busdev & 0x1f;
 
     nvme_base_addr = nvme_get_base_addr(bus, dev);
 

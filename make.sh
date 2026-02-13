@@ -1,12 +1,12 @@
 nasm -f bin -o boot.bin boot.asm
 nasm -f elf64 -o kernel_entry.o kernel_entry.asm
 nasm -f elf64 -o idt.o idt.asm
-#nasm -f elf64 -o font.o font.asm
 x86_64-elf-gcc -Wall -Wextra -Wpedantic -Werror -ffreestanding -fno-common -mcmodel=large -nostdlib -masm=intel -mno-red-zone -ggdb3 -march=native -O3 -c  \
     kernel.c kernel.h \
     memory.c memory.h \
     io.c io.h \
     pci.c pci.h \
+    usb.c usb.h \
     bga.c bga.h \
     exfat.c exfat.h \
     print.c print.h \
@@ -21,11 +21,12 @@ x86_64-elf-ld -o kernel.elf -T link.ld -nostdlib \
     idt.o \
     kernel.o \
     memory.o \
+    io.o \
+    pci.o \
+    usb.o \
     bga.o \
     exfat.o \
     print.o \
-    io.o \
-    pci.o \
     interrupts.o \
     nvme.o \
     time.o \
@@ -49,6 +50,8 @@ qemu-system-x86_64 \
     -device nvme,serial=0,drive=nvm,bootindex=0 \
     -display sdl \
     -device VGA,vgamem_mb=1024 \
+    -device qemu-xhci \
+    -device usb-mouse \
     -full-screen \
     -D qemu.log \
     -d int,in_asm \

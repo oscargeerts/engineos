@@ -1,0 +1,28 @@
+#include <stdint.h>
+
+#include "memory.h"
+#include "pci.h"
+#include "print.h"
+
+#include "usb.h"
+
+static volatile void* xhci_base_addr = NULL;
+
+void* xhci_get_base_addr(uint8_t bus, uint8_t dev) {
+    uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
+    uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
+    
+    void* addr = (void*)((bar1 << 32) | (bar0 & 0xfffffff0));
+
+    kernel_log("XHCI: Found base address at %x.", addr);
+
+    return addr;
+}
+
+void xhci_initialise(uint8_t bus, uint8_t dev) {
+    kernel_log("XHCI: Initialising.");
+
+    xhci_base_addr = xhci_get_base_addr(bus, dev);
+
+    kernel_log("XHCI: Initialisation complete.");
+}

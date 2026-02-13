@@ -16,6 +16,14 @@
 
 #define PCI_MSI_X_CAP_ID 0x11
 
+#define PCI_MAX_BUSES 0x100
+#define PCI_MAX_DEVICES_PER_BUS 0x20
+
+#define PCI_DEVICE_NONE 0xffffffff
+#define PCI_DEVICE_NVME 0x00101b36
+#define PCI_DEVICE_XHCI 0x000d1b36
+#define PCI_DEVICE_BGA 0x11111234
+
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
 
 uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
@@ -26,4 +34,7 @@ uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id
 
 void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func);
 
+uint8_t PCI_is_single_bus();
+
+void PCI_probe_devices_on_bus(uint8_t bus);
 void PCI_probe_devices();

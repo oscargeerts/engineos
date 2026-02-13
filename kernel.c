@@ -32,14 +32,13 @@ int main() {
     IDT_initialise();
     PIT_initialise();
 
-    PCI_probe_devices();
-
     idpage_map_4gb();
 
-    nvme_initialise();
-    ef_set_partition(ROOTFS_PARTITION_LBA);
+    PCI_probe_devices();
+
     PS2_initialise();
-    BGA_initialise();
+
+    ef_set_partition(ROOTFS_PARTITION_LBA);
     kp_load_font("/font/font.bin");
 
     kernel_log("Kernel: Initialised.");

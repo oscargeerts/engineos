@@ -3,7 +3,6 @@
 #include <stdarg.h>
 
 #include "memory.h"
-#include "nvme.h"
 #include "exfat.h"
 #include "bga.h"
 #include "time.h"
@@ -104,9 +103,9 @@ void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
     uint32_t font_image_width = PRINTABLE_CHARS * font->glyph_width;
 
     for (uint32_t i = 0; i < font->glyph_height; i++) {
-        memcpy(&(framebuffer[XRES * i + fb_offset]), 
-               &(font->font_data[font_image_width * i + font_offset]),
-               font->glyph_width * sizeof(uint32_t));
+        for (uint32_t j = 0; j < font->glyph_width; j++) {
+            framebuffer[fb_offset + XRES * i + j] = font->font_data[font_image_width * i + font_offset + j];
+        }
     }
 
     frame_contents[y * KP_COLS + x] = chr;
