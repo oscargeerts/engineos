@@ -136,12 +136,8 @@ uint8_t sh_read(int argc, char** argv) {
     uint64_t lba = atoi(argv[1]);
     uint64_t blocks = atoi(argv[2]);
 
-    uint8_t __attribute__((aligned(PAGE_SIZE))) buf[PAGE_SIZE];
-    memset(buf, 0, PAGE_SIZE);
-
-    for (uint32_t i = 0; i < blocks; i++) {
-        nvme_read(buf + i*512, lba + i, 1);
-    }
+    uint8_t __attribute__((aligned(NVME_PAGE_SIZE))) buf[blocks*EXFAT_SECTOR_SIZE] = {};
+    nvme_read(buf, lba, blocks);
 
     sh_x_parsed((uint64_t*)buf, 64*blocks, 4, SH_X_NO_PRINT_ADDRESSES);
 

@@ -43,6 +43,10 @@ int main() {
 
     kernel_log("Kernel: Initialised.");
 
+    uint8_t __attribute__((aligned(NVME_PAGE_SIZE))) buf[0x1000000];
+    ef_read_file(buf, "/test/strs.txt");
+    sh_printf("%x\n", buf);
+
     sh_main();
 
     hang();

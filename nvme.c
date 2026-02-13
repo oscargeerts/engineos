@@ -133,7 +133,15 @@ void nvme_create_io_queue_pair(nvme_queue_t* subm, nvme_queue_t* comp) {
 }
 
 void nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
-    void* data[2] = {buf, (void*)(((uint64_t)buf + NVME_PAGE_SIZE) & ~(0xfffULL))};
+    static __attribute__((aligned(NVME_PAGE_SIZE))) uint64_t prp_list[NVME_PAGE_SIZE];
+    memset(prp_list, 0, NVME_PAGE_SIZE);
+
+    uint64_t num_prps = 0;
+    for (int i = 1; i*8 < blocks; i++, num_prps++) {
+        prp_list[num_prps] = (uint64_t)buf + i * NVME_PAGE_SIZE;
+    }
+
+    void* data[2] = {buf, prp_list};
     uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
 
     nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific);

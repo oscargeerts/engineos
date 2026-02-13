@@ -182,15 +182,19 @@ void ef_read_file(uint8_t* buf, char* path) {
 
     uint64_t start_lba = ef_lba_from_cluster(file.info.start_cluster);
     uint64_t file_size = file.info.file_size;
+    uint64_t file_blocks = file_size / EXFAT_SECTOR_SIZE + 1;
 
-    uint64_t i;
-    for (i = 0; i < file_size / EXFAT_SECTOR_SIZE - 16; i += 16) {
-        nvme_read(buf + i*EXFAT_SECTOR_SIZE, start_lba + i, 16);
+    for (uint64_t i = 0; i < file_blocks; i += NVME_MAX_TRANSFER_BLOCKS) {
+        nvme_read(
+            buf + i*EXFAT_SECTOR_SIZE,
+            start_lba + i,
+            (file_blocks - i <= NVME_MAX_TRANSFER_BLOCKS) ? (file_blocks - i - 1) : NVME_MAX_TRANSFER_BLOCKS
+        );
     }
 
-    uint8_t __attribute__((aligned(16*EXFAT_SECTOR_SIZE))) end_buf[16*EXFAT_SECTOR_SIZE];
-    nvme_read(end_buf, start_lba + i, 16);
-    memcpy(buf + i*EXFAT_SECTOR_SIZE, end_buf, file_size & 0x1fff);
+    uint8_t end_buf[EXFAT_SECTOR_SIZE];
+    nvme_read(end_buf, start_lba + file_blocks - 1, 1);
+    memmove(buf + (file_blocks - 1)*EXFAT_SECTOR_SIZE, end_buf, file_size % EXFAT_SECTOR_SIZE);
 
     kernel_log("ExFAT: Read file %s to %x", path, buf);
 }

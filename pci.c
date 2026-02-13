@@ -95,15 +95,15 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
             case PCI_DEVICE_NONE:
                 goto done;
             case PCI_DEVICE_NVME:
-                kernel_log("PCI: Found NVMe block device with bus = %d, device = %d", bus, dev);
+                kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
                 nvme_initialise(bus, dev);
                 break;
             case PCI_DEVICE_XHCI:
-                kernel_log("PCI: Found XHCI USB Controller with bus = %d, device = %d", bus, dev);
+                kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
                 xhci_initialise(bus, dev);
                 break;
             case PCI_DEVICE_BGA:
-                kernel_log("PCI: Found BGA graphics device with bus = %d, device = %d", bus, dev);
+                kernel_log("PCI: Found BGA graphics device at bus = %d, device = %d", bus, dev);
                 BGA_initialise(bus, dev);
                 break;
         }
