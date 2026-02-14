@@ -218,7 +218,7 @@ uint8_t sh_pciprobe(int argc, char** argv) {
 uint8_t sh_pci_list_devices() {
     for (uint16_t busdev = 0; busdev < (1<<8)*(1<<5); busdev++) {
         uint8_t bus = busdev >> 5, dev = busdev & 0x1f;
-        uint32_t info = PCI_get_vendor_device_info(bus, dev);
+        uint32_t info = PCI_get_device_type(bus, dev);
         switch (info) {
             case PCI_DEVICE_NVME:
                 sh_printf("%x: NVMe block device.\n", busdev);
@@ -226,13 +226,13 @@ uint8_t sh_pci_list_devices() {
             case PCI_DEVICE_XHCI:
                 sh_printf("%x: XHCI USB 3.0 Controller\n", busdev);
                 break;
-            case PCI_DEVICE_BGA:
-                sh_printf("%x: Bochs Graphics Adapter\n", busdev);
+            case PCI_DEVICE_VGA:
+                sh_printf("%x: VGA Compatible Display Controller\n", busdev);
                 break;
             case PCI_DEVICE_NONE:
                 break;
             default:
-                sh_printf("%x: Unknown PCI device %x\n", busdev, info);
+                sh_printf("%x: Unknown PCI device (Class %d, Subclass %d, Interface %d)\n", busdev, info>>24, info>>16&0xff, info>>8&0xff);
                 break;
         }
     }

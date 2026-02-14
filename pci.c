@@ -18,6 +18,10 @@ uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, 0);
 }
 
+uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev) {
+    return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & 0xffffff00;
+}
+
 uint32_t PCI_find_busdev_with_id(uint32_t id) {
     kernel_log("PCI: Searching for device with ID %x...", id);
 
@@ -91,7 +95,7 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
     kernel_log("PCI: Probing devices on bus %d.", bus);
 
     for (uint16_t dev = 0; dev < PCI_MAX_DEVICES_PER_BUS; dev++) {
-        switch (PCI_get_vendor_device_info(bus, dev)) {
+        switch (PCI_get_device_type(bus, dev)) {
             case PCI_DEVICE_NONE:
                 goto done;
             case PCI_DEVICE_NVME:
@@ -102,7 +106,8 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
                 xhci_initialise(bus, dev);
                 break;
-            case PCI_DEVICE_BGA:
+            case PCI_DEVICE_VGA:
+                if (PCI_get_vendor_device_info(bus, dev) != PCI_BGA_VENDOR_DEVICE) break;
                 kernel_log("PCI: Found BGA graphics device at bus = %d, device = %d", bus, dev);
                 BGA_initialise(bus, dev);
                 break;

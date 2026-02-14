@@ -7,6 +7,9 @@
 #include "usb.h"
 
 static volatile void* xhci_base_addr = NULL;
+volatile xhci_caps_regs_t* xhci_cap_regs = NULL;
+volatile xhci_opp_regs_t* xhci_opp_regs = NULL;
+volatile xhci_runtime_regs_t* xhci_runtime_regs = NULL;
 
 void* xhci_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
@@ -23,6 +26,9 @@ void xhci_initialise(uint8_t bus, uint8_t dev) {
     kernel_log("XHCI: Initialising.");
 
     xhci_base_addr = xhci_get_base_addr(bus, dev);
+    xhci_cap_regs = xhci_base_addr;
+    xhci_opp_regs = (void*)((uint64_t)xhci_base_addr + xhci_cap_regs->length);
+    xhci_runtime_regs = (void*)((uint64_t)xhci_base_addr + xhci_cap_regs->rts_offset);
 
     kernel_log("XHCI: Initialisation complete.");
 }

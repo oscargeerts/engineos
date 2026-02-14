@@ -19,14 +19,17 @@
 #define PCI_MAX_BUSES 0x100
 #define PCI_MAX_DEVICES_PER_BUS 0x20
 
-#define PCI_DEVICE_NONE 0xffffffff
-#define PCI_DEVICE_NVME 0x00101b36
-#define PCI_DEVICE_XHCI 0x000d1b36
-#define PCI_DEVICE_BGA 0x11111234
+#define PCI_DEVICE_NONE 0xffffff00
+#define PCI_DEVICE_NVME 0x01080200
+#define PCI_DEVICE_XHCI 0x0c033000
+#define PCI_DEVICE_VGA 0x03000000
+
+#define PCI_BGA_VENDOR_DEVICE 0x11111234
 
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
 
 uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
+uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev);
 
 uint32_t PCI_find_busdev_with_id(uint32_t id);
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass);
