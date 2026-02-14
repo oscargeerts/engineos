@@ -35,9 +35,7 @@ void xhci_initialise(uint8_t bus, uint8_t dev) {
     xhci_msi_x_table = PCI_get_MSI_table(bus, dev, 0);
 
     xhci_opp_regs->usb_cmd &= ~(0x1);
-
     xhci_opp_regs->usb_cmd |= 0x1;
-    sh_x_parsed((void*)xhci_cap_regs, 16, 4, 1);
 
     kernel_log("XHCI: Initialisation complete.");
 }

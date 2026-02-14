@@ -19,7 +19,7 @@ uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev) {
 }
 
 uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev) {
-    return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & 0xffffff00;
+    return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & ~(0xff);
 }
 
 uint32_t PCI_find_busdev_with_id(uint32_t id) {
@@ -62,7 +62,7 @@ uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id
     while (cap_ptr) {
         uint32_t cap = PCI_read_at_offset(bus, dev, func, cap_ptr);
         if ((cap & 0xff) == id) {
-            kernel_log("PCI: Found at %x", cap_ptr);
+            kernel_log("PCI: Device Capacity with ID %d found at %x", id, cap_ptr);
             return cap_ptr;
         }
         cap_ptr = cap >> 8 & 0xff;
@@ -74,7 +74,7 @@ uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id
 }
 
 void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
-    kernel_log("PCI: Searching for MSI table for device with bus = %d, dev = %d, func = %d", bus, dev, func);
+    kernel_log("PCI: Searching for MSI-X table for device with bus = %d, dev = %d, func = %d", bus, dev, func);
 
     uint32_t msi_x_cap_ptr = PCI_find_cap_with_id(bus, dev, 0, PCI_MSI_X_CAP_ID);
     uint32_t msi_x_table_offset = PCI_read_at_offset(bus, dev, 0, msi_x_cap_ptr + 0x4) & ~(0x7);
@@ -82,9 +82,9 @@ void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, func, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, func, PCI_BAR1_OFFSET);
 
-    void* msi_table = (void*)(((bar0 << 32) | bar1) + msi_x_table_offset);
+    void* msi_table = (void*)((((bar1 << 32) | bar0) + msi_x_table_offset) & ~(0x7));
 
-    kernel_log("PCI: Found at %x.", msi_table);
+    kernel_log("PCI: MSI-X table found at %x.", msi_table);
     return msi_table;
 }
 
@@ -95,8 +95,9 @@ uint8_t PCI_is_single_bus() {
 void PCI_probe_devices_on_bus(uint8_t bus) {
     kernel_log("PCI: Probing devices on bus %d.", bus);
 
+    uint32_t device_type;
     for (uint16_t dev = 0; dev < PCI_MAX_DEVICES_PER_BUS; dev++) {
-        switch (PCI_get_device_type(bus, dev)) {
+        switch ((device_type = PCI_get_device_type(bus, dev))) {
             case PCI_DEVICE_NONE:
                 goto done;
             case PCI_DEVICE_NVME:
@@ -111,6 +112,10 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
                 if (PCI_get_vendor_device_info(bus, dev) != PCI_BGA_VENDOR_DEVICE) break;
                 kernel_log("PCI: Found BGA graphics device at bus = %d, device = %d", bus, dev);
                 BGA_initialise(bus, dev);
+                break;
+            default:
+                kernel_log("PCI: Found Unknown PCI device (Class %d, Subclass %d, Prog IF %d) at bus = %d, device = %d", 
+                        device_type>>24, device_type>>16&0xff, device_type>>8&0xff, bus, dev);
                 break;
         }
     }
