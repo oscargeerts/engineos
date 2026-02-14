@@ -26,6 +26,12 @@
 
 #define PCI_BGA_VENDOR_DEVICE 0x11111234
 
+typedef struct __attribute__((packed)) {
+    void* msg_addr;
+    uint32_t msg_data;
+    uint32_t vector_ctrl;
+} msi_x_table_entry_t;
+
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
 
 uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);

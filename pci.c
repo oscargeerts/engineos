@@ -61,10 +61,11 @@ uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id
 
     while (cap_ptr) {
         uint32_t cap = PCI_read_at_offset(bus, dev, func, cap_ptr);
-        if ((cap & 0xff) != id) continue;
-
-        kernel_log("PCI: Found at %x", cap_ptr);
-        return cap_ptr;
+        if ((cap & 0xff) == id) {
+            kernel_log("PCI: Found at %x", cap_ptr);
+            return cap_ptr;
+        }
+        cap_ptr = cap >> 8 & 0xff;
     }
 
     kernel_log("PCI: ERROR Not found.");
@@ -88,7 +89,7 @@ void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
 }
 
 uint8_t PCI_is_single_bus() {
-    return (PCI_read_at_offset(0, 0, 1, 0) == PCI_DEVICE_NONE);
+    return (PCI_read_at_offset(0, 0, 1, 0) == -1U);
 }
 
 void PCI_probe_devices_on_bus(uint8_t bus) {
