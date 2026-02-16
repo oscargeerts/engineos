@@ -7,6 +7,8 @@ SECTIONS {
     . = 0x7e00;
 
     .text : AT(ADDR(.text) - 0x7e00) {
+        build/arch/x86/kernel_entry.o
+        build/arch/x86/idt.o
         _code = .;
         *(.text)
         *(.rodata*)

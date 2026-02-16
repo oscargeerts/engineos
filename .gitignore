@@ -4,8 +4,6 @@
 *.gch
 *.log
 font.asm
-.gdbinit
-.clangd
 qemu.log
 qemu.out
 fsroot
