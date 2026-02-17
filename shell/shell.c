@@ -93,6 +93,13 @@ void sh_backspace() {
     cursor_idx--;
 }
 
+void sh_clear_current_line() {
+    while (vterm_buf[cursor_idx - 1] != '\n' && cursor_idx > 0) {
+        vterm_buf[--cursor_idx] = '\0';
+    }
+    sh_draw_frame();
+}
+
 void sh_set_wd(sh_wd_t new_wd) {
     wd.file = new_wd.file;
     strmove(wd.path, new_wd.path);
@@ -283,6 +290,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "memcpy") == 0) return sh_memcpy(argc, argv);
     if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
+    if (strcmp(cmd, "wheel") == 0) return sh_wheel(argc, argv);
 
     return -1;
 }

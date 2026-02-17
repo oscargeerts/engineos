@@ -1,43 +1,45 @@
 ENTRY(main)
 MEMORY {
-    ROM (rwx) : ORIGIN = 0x7e00, LENGTH = 2M
-    VGA_MEM (rwx) : ORIGIN = 0xa0000, LENGTH = 64K
+    RAM (rwx): ORIGIN = 0x0, LENGTH = 2M
+    VGA_MEM (r): ORIGIN = 0xa0000, LENGTH = 128K
 }
 SECTIONS {
     . = 0x7e00;
 
-    .text : AT(ADDR(.text) - 0x7e00) {
-        build/arch/x86/kernel_entry.o
-        build/arch/x86/idt.o
+    .text (0x7e00): {
+        build/arch/x86/kernel_entry.o(.text)
         _code = .;
         *(.text)
         *(.rodata*)
-        . = ALIGN(4096);
-    } > ROM
+    } > RAM
 
-   .data : AT(ADDR(.data) - 0x7e00) {
+   .data ALIGN(0x1000): {
         _data = .;
         *(.data)
-        . = ALIGN(4096);
-   } > ROM
+   } > RAM
 
-   .eh_frame : AT(ADDR(.eh_frame) - 0x7e00) {
+   .eh_frame ALIGN(0x1000): {
        _ehframe = .;
        *(.eh_frame)
-        . = ALIGN(4096);
-   } > ROM
+   } > RAM
 
-   .bss : AT(ADDR(.bss) - 0x7e00) {
+   .bss ALIGN(0x1000): {
        _bss = .;
        *(.bss)
 
         *(COMMON)
-       . = ALIGN(4096);
-   } > ROM
+   } > RAM
 
-   .vga_buf 0xa00000 : {
-       *(.vga_buf)
+   .video_memory 0xa0000 (NOLOAD): {
+       . = . + 0x20000;
    } > VGA_MEM
+
+    .lbss ALIGN(0x1000): {
+       _lbss = .;
+       *(.lbss)
+
+        *(COMMON)
+   } > RAM
 
    _end = .;
 }

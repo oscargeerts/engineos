@@ -17,7 +17,7 @@ static uint8_t frame_contents[KP_COLS * KP_ROWS];
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
 
-static uint8_t font_buf[KP_FONT_DATA_SIZE];
+static uint8_t __attribute__((aligned(EXFAT_CLUSTER_SIZE))) font_buf[KP_FONT_DATA_SIZE];
 font_t* font = (void*)font_buf;
 
 void kp_load_font(const char* font_path) {

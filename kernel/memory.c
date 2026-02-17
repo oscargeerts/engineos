@@ -83,7 +83,7 @@ char* strcat(char* restrict s1, char* restrict s2) {
     return strcpy(s1 + strlen(s1), s2);
 }
 
-void idpage_map_4gb() {
+void construct_page_tables() {
     kernel_log("MM: Initialising identity mapped page table.");
 
     uint64_t* pdpt = (uint64_t*)BOOT_PDPT_ADDR;

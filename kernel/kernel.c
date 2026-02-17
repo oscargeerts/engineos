@@ -36,7 +36,7 @@ int main() {
     IDT_initialise();
     PIT_initialise();
 
-    idpage_map_4gb();
+    construct_page_tables();
 
     PCI_probe_devices();
 

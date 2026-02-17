@@ -31,3 +31,5 @@ uint8_t sh_cmp(int argc, char** argv);
 uint8_t sh_pciprobe(int argc, char** argv);
 uint8_t sh_pci_list_devices();
 uint8_t sh_pci_list_device_registers(uint8_t bus, uint8_t dev, uint8_t func);
+
+uint8_t sh_wheel(int argc, char** argv);

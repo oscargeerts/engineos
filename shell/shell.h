@@ -27,7 +27,7 @@ typedef struct __attribute__((packed)){
 void sh_key_update(uint8_t key);
 void sh_handle_control_keys(uint8_t key);
 void sh_backspace();
-
+void sh_clear_current_line();
 
 void sh_set_wd(sh_wd_t new_wd);
 sh_wd_t sh_get_wd();
