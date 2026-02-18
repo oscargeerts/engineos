@@ -290,7 +290,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "memcpy") == 0) return sh_memcpy(argc, argv);
     if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
-    if (strcmp(cmd, "wheel") == 0) return sh_wheel(argc, argv);
+    if (strcmp(cmd, "wheel") == 0) return sh_wheel_of_names(argc, argv);
 
     return -1;
 }
@@ -333,8 +333,6 @@ void sh_process_command() {
 void sh_main() {
     kernel_log("Shell: Starting.");
     kp_clear();
-
-    memset(vterm_buf, 0, 0x1000);
 
     keyboard_request_input();
 

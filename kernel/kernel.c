@@ -7,6 +7,8 @@
 
 #include "../arch/x86/io.h"
 #include "../arch/x86/interrupts.h"
+#include "../arch/x86/msr.h"
+#include "../arch/x86/syscall.h"
 #include "../arch/x86/time.h"
 
 #include "../drivers/bga.h"
@@ -37,6 +39,8 @@ int main() {
     PIT_initialise();
 
     construct_page_tables();
+
+    syscalls_initialise();
 
     PCI_probe_devices();
 

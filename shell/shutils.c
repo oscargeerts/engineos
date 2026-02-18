@@ -253,12 +253,19 @@ uint8_t sh_pci_list_device_registers(uint8_t bus, uint8_t dev, uint8_t func) {
     return 0;
 }
 
-uint8_t sh_wheel(int argc, char** argv) {
+uint8_t sh_wheel_of_names(int argc, char** argv) {
     if (argc == 1) return -1;
 
     uint64_t result = system_clock_ms % (argc - 1);
 
-    for (uint32_t i = 0; i < 1000; i++) {
+    sh_printf("Verifying integrity of wheel...");
+    sleep_ms(1000);
+    sh_printf(" Confirmed.\nChecking rigging status...");
+    sleep_ms(1000);
+    sh_printf(" Not rigged.\nPreparing wheel...\n");
+    sleep_ms(1000);
+
+    for (uint32_t i = 0; i < 2000; i++) {
         sh_clear_current_line();
         sh_printf("%s", argv[1 + (i % (argc-1))]);
         sleep_ms(1);

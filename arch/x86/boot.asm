@@ -80,40 +80,40 @@ sector:
     dq 1
 
 gdt:                                ; Global descriptor table
-null_desc: 
+null_desc:
     dq 0 
-code_desc: 
+code_desc:
     dw 0xffff                       ; First 16 bits of limit
     dw 0x0000                       ; First 24 bits of base
     db 0x00                         ; ^ 
     db 0b10011011                   ; Present, Privilege, Type, Type flags
     db 0b10101111                   ; Other, final 4 bits of limit
     db 0
-data_desc: 
+data_desc:
     dw 0xffff                       ; First 16 bits of limit
     dw 0x0000                       ; First 24 bits of base
     db 0x00                         ; ^ 
     db 0b10010011                   ; Present, Privilege, Type, Type flags
     db 0b11001111                   ; Other, final 4 bits of limit
     db 0
-usercode_desc: 
-    dw 0xffff                       ; First 16 bits of limit
-    dw 0x0000                       ; First 24 bits of base
-    db 0x00                         ; ^ 
-    db 0b11111010                   ; Present, Privilege, Type, Type flags
-    db 0b10101111                   ; Other, final 4 bits of limit
-    db 0
-userdata_desc: 
+userdata_desc:
     dw 0xffff                       ; First 16 bits of limit
     dw 0x0000                       ; First 24 bits of base
     db 0x00                         ; ^ 
     db 0b11110010                   ; Present, Privilege, Type, Type flags
     db 0b11001111                   ; Other, final 4 bits of limit
     db 0
-tss_desc:
+usercode_desc:
     dw 0xffff                       ; First 16 bits of limit
     dw 0x0000                       ; First 24 bits of base
     db 0x00                         ; ^ 
+    db 0b11111010                   ; Present, Privilege, Type, Type flags
+    db 0b10101111                   ; Other, final 4 bits of limit
+    db 0
+tss_desc:
+    dw 0xffff                       ; First 16 bits of limit
+    dw 0x0000                       ; First 24 bits of base
+    db 0x00                         ; ^
     db 0b10001001                   ; Present, Privilege, Type, Type flags
     db 0b00001111                   ; Other, final 4 bits of limit
     db 0b00000000                   ; Base bits 24-31
