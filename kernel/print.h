@@ -7,7 +7,7 @@
 #define KP_FONT_DATA_SIZE 0x55b98
 
 #define KP_PADDING 8
-#define KP_COLS 161
+#define KP_COLS 163
 #define KP_ROWS 32
 
 #define PRINTABLE_CHARS 95
@@ -19,7 +19,7 @@
 
 #define QEMU_STDOUT_PORT 0xe9
 
-typedef struct __attribute((packed)) {
+typedef struct __attribute__((packed)) {
     uint32_t glyph_width;
     uint32_t glyph_height;
     uint32_t font_data[]; // sizeof(font_data) == glyph_width * glyph_height * PRINTABLE_CHARS * sizeof(uint32_t)

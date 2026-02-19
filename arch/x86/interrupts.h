@@ -22,7 +22,7 @@
 
 #define CASCADE_IRQ 2
 
-typedef struct {
+typedef struct __attribute__((packed)) {
 	uint16_t    isr_low;
 	uint16_t    kernel_cs;
 	uint8_t	    ist;
@@ -30,12 +30,12 @@ typedef struct {
 	uint16_t    isr_mid;
 	uint32_t    isr_high;
 	uint32_t    reserved;
-} __attribute__((packed)) idt_entry_t;
+} idt_entry_t;
 
-typedef struct {
+typedef struct __attribute__((packed)) {
 	uint16_t	limit;
 	uint64_t	base;
-} __attribute__((packed)) idtr_t;
+} idtr_t;
 
 __attribute__((noreturn)) void exception_no_err_handler(uint64_t vector);
 __attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);

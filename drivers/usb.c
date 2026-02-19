@@ -38,5 +38,5 @@ void xhci_initialise(uint8_t bus, uint8_t dev) {
     xhci_opp_regs->usb_cmd &= ~(0x1);
     xhci_opp_regs->usb_cmd |= 0x1;
 
-    kernel_log("XHCI: Initialisation complete.");
+    kernel_log("XHCI: Initialisation incomplete. TODO.");
 }
