@@ -20,9 +20,15 @@ static uint32_t kp_curr_y_pos = 0;
 static uint8_t __attribute__((aligned(EXFAT_CLUSTER_SIZE))) font_buf[KP_FONT_DATA_SIZE];
 font_t* font = (void*)font_buf;
 
-void kp_load_font(const char* font_path) {
+int kp_load_font(const char* font_path) {
     kernel_log("PRINT: Loading font from %s to %x.", font_path, font_buf);
-    ef_read_file(font_buf, font_path);
+
+    if (ef_read_file(font_buf, font_path) == -1) {
+        kernel_log("PRINT: Font could not be loaded.");
+        return -1;
+    }
+
+    return 0;
 }
 
 void draw_font_image() {

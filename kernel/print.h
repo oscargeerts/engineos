@@ -25,7 +25,7 @@ typedef struct __attribute__((packed)) {
     uint32_t font_data[]; // sizeof(font_data) == glyph_width * glyph_height * PRINTABLE_CHARS * sizeof(uint32_t)
 } font_t;
 
-void kp_load_font(const char* font_path);
+int kp_load_font(const char* font_path);
 
 void draw_font_image();
 

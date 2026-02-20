@@ -148,7 +148,7 @@ typedef struct {
   uint32_t control_state;
 } keyboard_state_t;
 
-void PS2_initialise();
+int PS2_initialise();
 uint8_t PS2_send_command(uint8_t command);
 void PS2_send_command_no_resp(uint8_t command);
 void PS2_set_controller_configuration(uint8_t new_config);

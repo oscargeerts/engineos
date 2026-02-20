@@ -236,7 +236,16 @@ void sh_draw_cursor() {
 }
 
 void sh_draw_frame() {
-    if (!BGA_is_enabled()) return;
+    if (framebuffer == NULL) {
+        kernel_log("SHELL: Framebuffer not allocated.  Terminating.");
+        sh_exit();
+        return;
+    }
+    if (font->glyph_height == 0 || font->glyph_width == 0) {
+        kernel_log("SHELL: Font unavailable.  Terminating.");
+        sh_exit();
+        return;
+    }
 
     uint64_t idx = sh_find_frame_idx();
 
@@ -339,7 +348,10 @@ void sh_main() {
     sh_wd_t root_wd = {ef_root_dir_file, "/"};
     sh_set_wd(root_wd);
 
-    sh_printf("Welcome.\n\n");
+    uint64_t boot_time = system_clock_ms;
+    uint64_t boot_seconds = boot_time / 1000;
+    char boot_ms_str[4] = {(boot_time / 100 % 10) + '0', (boot_time / 10 % 10) + '0', boot_time % 10 + '0', '\0'};
+    sh_printf("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);
 
     while (!sh_terminated) {
         sh_printf("system:%s# ", wd.path);

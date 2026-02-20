@@ -38,6 +38,4 @@ void BGA_set_res(uint64_t width, uint64_t height, uint8_t bpp);
 
 void* BGA_get_framebuffer(uint8_t bus, uint8_t dev);
 
-uint8_t BGA_is_enabled();
-
 void BGA_initialise(uint8_t bus, uint8_t dev);

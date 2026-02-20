@@ -83,7 +83,7 @@ void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, func, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, func, PCI_BAR1_OFFSET);
 
-    void* msi_table = (void*)((((bar1 << 32) | bar0) + msi_x_table_offset) & ~(0x7));
+    void* msi_table = (void*)(((bar1 << 32) | bar0) + msi_x_table_offset);
 
     kernel_log("PCI: MSI-X table found at %x.", msi_table);
     return msi_table;
@@ -110,9 +110,8 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
                 xhci_initialise(bus, dev);
                 break;
             case PCI_DEVICE_VGA:
-                if (PCI_get_vendor_device_info(bus, dev) != PCI_BGA_VENDOR_DEVICE) break;
-                kernel_log("PCI: Found BGA graphics device at bus = %d, device = %d", bus, dev);
-                BGA_initialise(bus, dev);
+                kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
+                if (PCI_get_vendor_device_info(bus, dev) == PCI_BGA_VENDOR_DEVICE) BGA_initialise(bus, dev);
                 break;
             default:
                 kernel_log("PCI: Found Unknown PCI device (Class %d, Subclass %d, Prog IF %d) at bus = %d, device = %d", 

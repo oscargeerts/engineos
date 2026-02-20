@@ -49,7 +49,7 @@ volatile keyboard_state_t keyboard_state = {0, 0};
 static uint8_t keyboard_queue[KEYBOARD_MAX_QUEUE_LEN];
 volatile uint8_t accept_keyboard_input = 0;
 
-void PS2_initialise() {
+int PS2_initialise() {
     kernel_log("PS2: Initialising.");
 
     PS2_send_command_no_resp(PS2_DISABLE_FIRST_PORT);
@@ -58,18 +58,16 @@ void PS2_initialise() {
     PS2_set_controller_configuration(0b01000111);
     
     if (PS2_send_command(PS2_TEST_CONTROLLER) != PS2_CONTROLLER_TEST_SUCCESS) {
-        kernel_log("PS2: ERROR: PS2 controller test failed.  Aborting keyboard initialisation.");
-        return;
+        kernel_log("PS2: ERROR: PS2 controller test failed.  Cannot initialise keyboard.");
+        return -1;
     }
-
     if (PS2_send_command(PS2_TEST_FIRST_PORT) != 0) {
-        kernel_log("PS2: ERROR: PS2 port 1 test failed.  Aborting keyboard initialisation.");
-        return;
+        kernel_log("PS2: ERROR: PS2 port 1 test failed.  Cannot initialise keyboard.");
+        return -1;
     }
-    
     if (PS2_send_command(PS2_TEST_SECOND_PORT) != 0) {
-        kernel_log("PS2: ERROR: PS2 port 2 failed.  Aborting keyboard initialisation.");
-        return;
+        kernel_log("PS2: ERROR: PS2 port 2 test failed.  Cannot initialise keyboard.");
+        return -1;
     }
 
     PS2_send_command_no_resp(PS2_ENABLE_FIRST_PORT);
@@ -86,6 +84,8 @@ void PS2_initialise() {
     PIC_unmask(KEYBOARD_IRQ_LINE);
     kernel_log("PS2: Keyboard initialised.");
     //PIC_unmask(MOUSE_IRQ_LINE);
+
+    return 0;
 }
 
 uint8_t PS2_send_command(uint8_t command) {

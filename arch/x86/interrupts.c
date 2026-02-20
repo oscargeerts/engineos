@@ -36,23 +36,21 @@ void irq_placeholder_handler(uint64_t vector) {
 void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
     uint64_t handler = (uint64_t)handler_ptr;
 
-    idt_entry_t* idt_entry = &idt[id];
-
-	idt_entry->isr_low = handler & 0xffff;
-	idt_entry->kernel_cs = GDT_CS_OFFSET;
-	idt_entry->ist = 0;
-	idt_entry->attributes = attr;
-	idt_entry->isr_mid = handler >> 16 & 0xffff;
-	idt_entry->isr_high = handler >> 32;
-	idt_entry->reserved = 0;
-
-    return;
+    idt[id] = (idt_entry_t){
+        .isr_low = handler & 0xffff,
+        .kernel_cs = GDT_CS_OFFSET,
+        .ist = 0,
+        .attributes = attr,
+        .isr_mid = handler >> 16 & 0xffff,
+        .isr_high = handler >> 32,
+        .reserved = 0,
+    };
 }
 
 void IDT_initialise() {
     kernel_log("IDT: Initialising.");
 
-    idtr.base = (uint64_t)&idt;
+    idtr.base = (void*)&idt;
     idtr.limit = sizeof(idt)-1;
 
     for (int v = 0; v < 48; v++) {
