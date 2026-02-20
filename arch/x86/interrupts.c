@@ -4,11 +4,10 @@
 #include "interrupts.h"
 #include "io.h"
 
+#include "../../kernel/debug.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/print.h"
-
-static idtr_t idtr;
 
 __attribute__((aligned(0x10))) static idt_entry_t idt[256];
 
@@ -50,9 +49,6 @@ void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
 void IDT_initialise() {
     kernel_log("IDT: Initialising.");
 
-    idtr.base = (void*)&idt;
-    idtr.limit = sizeof(idt)-1;
-
     for (int v = 0; v < 48; v++) {
         idt_set_handler(v, isr_stub_table[v], 0x8e);
     }
@@ -61,6 +57,7 @@ void IDT_initialise() {
     PIC_remap();
     PIC_disable();
 
+    idtr_t idtr = {sizeof(idt) - 1, &idt};
     __asm__ volatile("lidt %0; sti"::"m"(idtr));
 
     kernel_log("IDT: Initialised.");

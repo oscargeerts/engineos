@@ -4,7 +4,7 @@
 #include "interrupts.h"
 #include "io.h"
 
-#include "../../kernel/print.h"
+#include "../../kernel/debug.h"
 
 volatile uint64_t system_clock_ms = 0;
 volatile uint64_t system_clock_frac_ms = 0;

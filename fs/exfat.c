@@ -2,8 +2,8 @@
 
 #include "exfat.h"
 
+#include "../kernel/debug.h"
 #include "../kernel/memory.h"
-#include "../kernel/print.h"
 
 #include "../drivers/nvme.h"
 

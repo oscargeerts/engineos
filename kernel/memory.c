@@ -1,9 +1,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "print.h"
-
 #include "memory.h"
+#include "debug.h"
 
 static uint64_t __attribute__((aligned(0x1000))) pdt[PT_NUM_PDTS][PT_ENTRIES];
 

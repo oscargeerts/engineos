@@ -3,8 +3,8 @@
 #include "elf.h"
 #include "exfat.h"
 
+#include "../kernel/debug.h"
 #include "../kernel/memory.h"
-#include "../kernel/print.h"
 
 int elf_check_header(elf_header_t* hdr) {
     if (hdr->magic != ELF_MAGIC) {

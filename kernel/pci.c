@@ -1,7 +1,7 @@
 #include <stdint.h>
 
 #include "pci.h"
-#include "print.h"
+#include "debug.h"
 
 #include "../arch/x86/io.h"
 

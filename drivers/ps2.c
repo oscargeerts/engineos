@@ -2,6 +2,7 @@
 
 #include "ps2.h"
 
+#include "../kernel/debug.h"
 #include "../kernel/memory.h"
 #include "../kernel/print.h"
 

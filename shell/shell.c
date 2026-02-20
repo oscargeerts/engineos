@@ -5,6 +5,8 @@
 #include "shell.h"
 #include "shutils.h"
 
+#include "../kernel/debug.h"
+#include "../kernel/kernel.h"
 #include "../kernel/memory.h"
 #include "../kernel/print.h"
 
@@ -300,6 +302,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
     if (strcmp(cmd, "wheel") == 0) return sh_wheel_of_names(argc, argv);
+    if (strcmp(cmd, "shutdown") == 0) shutdown();
 
     return -1;
 }

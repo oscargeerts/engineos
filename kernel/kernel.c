@@ -1,6 +1,7 @@
 #include <stdint.h>
 
 #include "kernel.h"
+#include "debug.h"
 #include "memory.h"
 #include "pci.h"
 #include "print.h"
@@ -21,21 +22,30 @@
 #include "../shell/shutils.h"
 
 __attribute__ ((noreturn)) void die() {
-    kernel_log("Kernel: Dead.");
+    kernel_log("SYSTEM: Dead.");
     __asm__ volatile("cli; hlt");
     __builtin_unreachable();
 }
 
 __attribute__ ((noreturn)) void hang() {
-    kernel_log("Kernel: Hanging.");
+    kernel_log("SYSTEM: Hanging.");
     hang: __asm__ volatile("hlt");
     goto hang;
+}
+
+__attribute__ ((noreturn)) void shutdown() {
+    kernel_log("SYSTEM: Shutting down.");
+#if QEMU
+    outw(QEMU_POWER_PORT, QEMU_SHUTDOWN);
+#endif
+    die();
 }
 
 int main() {
     kernel_log("Kernel: Initialising.");
     
     IDT_initialise();
+
     PIT_initialise();
 
     construct_page_tables();

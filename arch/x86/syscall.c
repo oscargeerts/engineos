@@ -3,7 +3,7 @@
 #include "syscall.h"
 #include "msr.h"
 
-#include "../../kernel/print.h"
+#include "../../kernel/debug.h"
 
 #include "../../shell/shell.h"
 

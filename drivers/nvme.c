@@ -2,9 +2,11 @@
 
 #include "nvme.h"
 
+#include "../kernel/debug.h"
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
-#include "../kernel/print.h"
+
+#include "../arch/x86/time.h"
 
 static volatile nvme_regs_t* nvme_regs = NULL;
 static volatile nvme_doorbell_t* nvme_doorbells = NULL;
@@ -44,7 +46,7 @@ void nvme_enable_controller() {
 }
 
 uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq) {
-    return compq->addr->phase_status & 1;
+    return ((volatile nvme_comp_queue_entry_t*)compq->addr)[compq->tail].phase_status & 1;
 }
 
 int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, void* data[2], uint32_t cmd_specific[6]) {

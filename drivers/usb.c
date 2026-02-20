@@ -2,9 +2,9 @@
 
 #include "usb.h"
 
+#include "../kernel/debug.h"
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
-#include "../kernel/print.h"
 
 #include "../shell/shutils.h"
 

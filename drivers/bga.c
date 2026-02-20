@@ -1,12 +1,12 @@
 #include <stdint.h>
 
+#include "bga.h"
+
+#include "../kernel/debug.h"
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
-#include "../kernel/print.h"
 
 #include "../arch/x86/io.h"
-
-#include "bga.h"
 
 uint32_t* framebuffer = NULL;
 
