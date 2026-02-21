@@ -62,5 +62,18 @@ typedef struct __attribute__((packed)) {
     uint64_t alignment;
 } elf_p64_header_t;
 
+typedef struct __attribute__((packed)) {
+    uint32_t name_idx;
+    uint32_t type;
+    uint32_t flags;
+    void* vaddr;
+    uint64_t offset;
+    uint64_t size;
+    uint32_t link;
+    uint32_t info;
+    uint64_t alignment;
+    uint64_t entry_size;
+} elf_s64_header_t;
+
 int elf_check_header(elf_header_t* hdr);
-int elf_load_file(uint8_t* buf, char* path);
+int elf_load_file(void* buf, const char* path);

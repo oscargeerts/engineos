@@ -58,18 +58,12 @@ int PS2_initialise() {
 
     PS2_set_controller_configuration(0b01000111);
     
-    if (PS2_send_command(PS2_TEST_CONTROLLER) != PS2_CONTROLLER_TEST_SUCCESS) {
-        kernel_log("PS2: ERROR: PS2 controller test failed.  Cannot initialise keyboard.");
-        return -1;
-    }
-    if (PS2_send_command(PS2_TEST_FIRST_PORT) != 0) {
-        kernel_log("PS2: ERROR: PS2 port 1 test failed.  Cannot initialise keyboard.");
-        return -1;
-    }
-    if (PS2_send_command(PS2_TEST_SECOND_PORT) != 0) {
-        kernel_log("PS2: ERROR: PS2 port 2 test failed.  Cannot initialise keyboard.");
-        return -1;
-    }
+    errorif(PS2_send_command(PS2_TEST_CONTROLLER) != PS2_CONTROLLER_TEST_SUCCESS,
+            "PS2: ERROR: PS2 controller test failed.  Cannot initialise keyboard.");
+    errorif(PS2_send_command(PS2_TEST_FIRST_PORT) != 0,
+            "PS2: ERROR: PS2 port 1 test failed.  Cannot initialise keyboard.");
+    errorif(PS2_send_command(PS2_TEST_SECOND_PORT) != 0,
+            "PS2: ERROR: PS2 port 2 test failed.  Cannot initialise keyboard.");
 
     PS2_send_command_no_resp(PS2_ENABLE_FIRST_PORT);
     PS2_send_command_no_resp(PS2_ENABLE_SECOND_PORT);

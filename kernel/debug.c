@@ -9,6 +9,8 @@
 #include "../arch/x86/time.h"
 
 void qemu_log_stdout(const char* fmt, ...) {
+    if (*fmt == '\0') return;
+
     va_list args;
     va_start(args, fmt);
 

@@ -18,11 +18,6 @@ SECTIONS {
         *(.data)
    } > RAM
 
-   .eh_frame ALIGN(0x1000): {
-       _ehframe = .;
-       *(.eh_frame)
-   } > RAM
-
    .bss ALIGN(0x1000): {
        _bss = .;
        *(.bss)

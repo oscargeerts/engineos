@@ -24,10 +24,7 @@ font_t* font = (void*)font_buf;
 int kp_load_font(const char* font_path) {
     kernel_log("PRINT: Loading font from %s to %x.", font_path, font_buf);
 
-    if (ef_read_file(font_buf, font_path) == -1) {
-        kernel_log("PRINT: Font could not be loaded.");
-        return -1;
-    }
+    errorif(ef_read_file(font_buf, font_path) == -1, "PRINT: Font could not be loaded.");
 
     return 0;
 }

@@ -6,36 +6,30 @@
 #include "../kernel/debug.h"
 #include "../kernel/memory.h"
 
+#include "../shell/shell.h"
+
 int elf_check_header(elf_header_t* hdr) {
-    if (hdr->magic != ELF_MAGIC) {
-        kernel_log("ELF: Not an ELF executable.");
-        return -1;
-    }
-    if (hdr->endian != ELF_BENDIAN) {
-        kernel_log("ELF: Unsupported endian-ness.");
-        return -1;
-    }
-    if (hdr->instruction_set != ELF_X86_64) {
-        kernel_log("ELF: Unsupported instruction set.");
-        return -1;
-    }
-    if (hdr->header_version != ELF_VERSION_1) {
-        kernel_log("ELF: Unsupported ELF version.");
-        return -1;
-    }
+    errorif(hdr->magic != ELF_MAGIC, "ELF: Not an ELF executable.");
+    errorif(hdr->word_size != ELF_WS_64, "ELF: Unsupported word size.");
+    errorif(hdr->endian != ELF_LENDIAN, "ELF: Unsupported endian-ness.");
+    errorif(hdr->instruction_set != ELF_X86_64, "ELF: Unsupported instruction set.");
+    errorif(hdr->header_version != ELF_VERSION_1, "ELF: Unsupported ELF version.");
+    errorif(hdr->type != ELF_TYPE_EXECUTABLE, "ELF: Unsupported ELF type.");
     
     return 0;
 }
 
-int elf_load_file(uint8_t* buf, char* path) {
+int elf_load_file(void* buf, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
-    ef_read_file(buf, path);
+    errorif(ef_read_file(buf, path) == -1, "ELF: Failed to read file %s", path);
+    errorif(elf_check_header(buf) == -1, "ELF: Failed to load %s", path);
 
-    if (elf_check_header((elf_header_t*)buf) != 0) {
-        kernel_log("ELF: Failed to load %s", path);
-        return -1;
-    }
+    elf_header_t* hdr = (elf_header_t*)buf;
+    elf_p64_header_t* phdrs = (void*)((uint64_t)hdr + hdr->pheader_offset);
+    elf_s64_header_t* shdrs = (void*)((uint64_t)hdr + hdr->sheader_offset);
+    (void)phdrs;
+    (void)shdrs;
 
     return 0;
 }

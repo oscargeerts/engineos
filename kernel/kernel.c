@@ -16,6 +16,7 @@
 #include "../drivers/nvme.h"
 #include "../drivers/ps2.h"
 
+#include "../fs/elf.h"
 #include "../fs/exfat.h"
 
 #include "../shell/shell.h"
@@ -60,6 +61,9 @@ int main() {
     kp_load_font("/font/font.bin");
 
     kernel_log("Kernel: Initialised.");
+
+    uint8_t __attribute__ ((aligned(PAGE_SIZE))) buf[PAGE_SIZE];
+    elf_load_file(buf, "/bin/test");
 
     sh_main();
 

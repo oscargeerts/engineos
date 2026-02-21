@@ -49,14 +49,10 @@ int ef_set_partition(uint64_t partition_lba) {
     kernel_log("ExFAT: Setting active partition to LBA %x", partition_lba);
 
     memset(&ef_headers, 0, sizeof(ef_headers_t));
-    if (nvme_read(&ef_headers, partition_lba, 1) == -1) {
-        kernel_log("ExFAT: Failed to read header partition %x", partition_lba);
-        return -1;
-    }
-    if (ef_headers.filesystem_name != EXFAT_FILESYSTEM_LABEL) {
-        kernel_log("ExFAT: LBA %x does not contain ExFAT partition.", partition_lba);
-        return -1;
-    }
+    errorif(nvme_read(&ef_headers, partition_lba, 1) == -1,
+            "ExFAT: Failed to read header partition %x", partition_lba);
+    errorif(ef_headers.filesystem_name != EXFAT_FILESYSTEM_LABEL,
+            "ExFAT: LBA %x does not contain ExFAT partition.", partition_lba);
 
     ef_headers.partition_offset = partition_lba;
 
@@ -86,10 +82,8 @@ void ef_split_path(char** split, char* path) {
 int ef_get_file_name(char* buf, ef_file_entry_t* file_entry) {
     kernel_log("ExFAT: Getting file name for file entry %x", file_entry);
 
-    if (file_entry->entry_type != EXFAT_FILE_ENTRY_TYPE){
-        kernel_log("ExFAT: %x: Invalid file entry.", file_entry);
-        return -1;
-    }
+    errorif(file_entry->entry_type != EXFAT_FILE_ENTRY_TYPE,
+            "ExFAT: %x: Invalid file entry.", file_entry);
 
     ef_file_name_entry_t* curr_file_name_entry;
 
@@ -115,18 +109,13 @@ uint16_t ef_is_directory(ef_file_t* file) {
 int ef_list_directory_contents(ef_file_t* directory) {
     kernel_log("ExFAT: Listing directory contents of cluster %d", directory->info.start_cluster);
 
-    if (!ef_is_directory(directory)) {
-        kernel_log("ExFAT: Not a directory.");
-        return -1;
-    }
+    errorif(!ef_is_directory(directory), "ExFAT: Not a directory.");
 
     ef_file_entry_t directory_contents[EXFAT_FILE_ENTRIES_PER_CLUSTER];
 
     uint64_t lba = ef_lba_from_cluster(directory->info.start_cluster);
-    if (nvme_read(directory_contents, lba, 1<<ef_headers.sector_to_cluster_shift) == -1) {
-        kernel_log("ExFAT: Failed to read directory contents at LBA %x.", lba);
-        return -1;
-    }
+    errorif(nvme_read(directory_contents, lba, 1<<ef_headers.sector_to_cluster_shift) == -1,
+            "ExFAT: Failed to read directory contents at LBA %x.", lba);
 
     for (int i = 0; i < EXFAT_FILE_ENTRIES_PER_CLUSTER; i++) {
         if (directory_contents[i].entry_type != EXFAT_FILE_ENTRY_TYPE) continue;
@@ -166,10 +155,7 @@ int ef_get_file(ef_file_t* filebuf, const char* path) {
 
     kernel_log("ExFAT: Retrieving file entry for %s", path);
 
-    if (path[0] != '/') {
-        kernel_log("ExFAT: %s: Invalid path.", path);
-        return -1;
-    }
+    errorif(path[0] != '/', "ExFAT: %s: Invalid path.", path);
 
     strcpy(path_copy, path);
     ef_split_path(path_split, path_copy);
@@ -177,17 +163,12 @@ int ef_get_file(ef_file_t* filebuf, const char* path) {
     uint64_t curr_directory_lba = ef_lba_from_cluster(ef_headers.root_dir_cluster);
     int file_idx = 0;
     for (int i = 0; path_split[i] && i < EXFAT_MAX_FILE_DEPTH; i++) {
-        if (nvme_read(directory_buf, curr_directory_lba, 1<<ef_headers.sector_to_cluster_shift) == -1) {
-            kernel_log("ExFAT: Failed to read directory contents at LBA %x.", curr_directory_lba);
-            return -1;
-        }
+        errorif(nvme_read(directory_buf, curr_directory_lba, 1<<ef_headers.sector_to_cluster_shift) == -1,
+                "ExFAT: Failed to read directory contents at LBA %x.", curr_directory_lba);
 
         char* next_file = path_split[i];
         file_idx = ef_find_file_in_directory(directory_buf, next_file);
-        if (file_idx == -1) {
-            kernel_log("ExFAT: %s: File not found.", path);
-            return -1;
-        }
+        errorif(file_idx == -1, "ExFAT: %s: File not found.", path);
 
         ef_file_info_entry_t info = ((ef_file_info_entry_t*)directory_buf)[file_idx + 1];
         uint64_t next_directory_cluster = info.start_cluster;
@@ -203,10 +184,7 @@ uint64_t ef_get_file_lba(const char* path) {
     kernel_log("ExFAT: Finding LBA of file %s", path);
 
     ef_file_t file = {};
-    if (ef_get_file(&file, path) == -1) {
-        kernel_log("ExFAT: Cannot locate %s.", path);
-        return -1;
-    }
+    errorif(ef_get_file(&file, path) == -1, "ExFAT: Cannot locate %s.", path);
 
     return ef_lba_from_cluster(file.info.start_cluster);
 }
@@ -215,10 +193,7 @@ int ef_read_file(uint8_t* buf, const char* path) {
     kernel_log("ExFAT: Reading file %s to %x", path, buf);
 
     ef_file_t file = {};
-    if (ef_get_file(&file, path) == -1) {
-        kernel_log("ExFAT: Cannot locate %s.", path);
-        return -1;
-    }
+    errorif(ef_get_file(&file, path) == -1, "ExFAT: Cannot locate %s.", path);
 
     uint64_t start_lba = ef_lba_from_cluster(file.info.start_cluster);
     uint64_t file_size = file.info.file_size;
@@ -226,10 +201,8 @@ int ef_read_file(uint8_t* buf, const char* path) {
 
     for (uint64_t i = 0; i < file_blocks; i += NVME_MAX_TRANSFER_BLOCKS) {
         uint64_t read_blocks =  (file_blocks - i <= NVME_MAX_TRANSFER_BLOCKS) ? (file_blocks - i - 1) : NVME_MAX_TRANSFER_BLOCKS;
-        if (nvme_read(buf + i*EXFAT_SECTOR_SIZE, start_lba + i, read_blocks) == -1) {
-            kernel_log("ExFAT: Failed to read %s", path);
-            return -1;
-        }
+        errorif(nvme_read(buf + i*EXFAT_SECTOR_SIZE, start_lba + i, read_blocks) == -1,
+                "ExFAT: Failed to read %s", path);
     }
 
     uint8_t end_buf[EXFAT_SECTOR_SIZE];
