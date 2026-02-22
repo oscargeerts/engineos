@@ -24,7 +24,7 @@ CC := x86_64-elf-gcc
 LD := x86_64-elf-ld
 ASM := nasm
 
-WARNINGS := -Wall -Wextra -Wpedantic -Wshadow -Wpointer-arith -Wcast-align \
+WARNINGS := -Wall -Wextra -Wshadow -Wpointer-arith -Wcast-align \
             -Wwrite-strings -Wmissing-prototypes -Wmissing-declarations \
             -Wredundant-decls -Wnested-externs -Winline -Wno-long-long \
             -Wstrict-prototypes

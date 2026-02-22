@@ -8,10 +8,10 @@
 
 #include "../shell/shell.h"
 
-int elf_check_header(elf_header_t* hdr) {
+int elf_check_header(elf_hdr_t* hdr) {
     errorif(hdr->magic != ELF_MAGIC, "ELF: Not an ELF executable.");
     errorif(hdr->word_size != ELF_WS_64, "ELF: Unsupported word size.");
-    errorif(hdr->endian != ELF_LENDIAN, "ELF: Unsupported endian-ness.");
+    errorif(hdr->endian != ELF_LITTLE_ENDIAN, "ELF: Unsupported endian-ness.");
     errorif(hdr->instruction_set != ELF_X86_64, "ELF: Unsupported instruction set.");
     errorif(hdr->header_version != ELF_VERSION_1, "ELF: Unsupported ELF version.");
     errorif(hdr->type != ELF_TYPE_EXECUTABLE, "ELF: Unsupported ELF type.");
@@ -19,17 +19,61 @@ int elf_check_header(elf_header_t* hdr) {
     return 0;
 }
 
-int elf_load_file(void* buf, const char* path) {
+uint64_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+    uint64_t base = -1ULL;
+
+    elf_phdr_t* curr_phdr;
+    for (int i = 0; i < hdr->phdr_num_entries; i++) {
+        curr_phdr = phdrs + i;
+        if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
+
+        uint64_t vaddr = (uint64_t)curr_phdr->vaddr;
+        base = base < vaddr ? base : vaddr;
+    }
+
+    return base;
+}
+
+int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+    uint64_t base = elf_get_base_addr(hdr, phdrs);
+
+    elf_phdr_t* curr_phdr;
+    for (int i = 0; i < hdr->phdr_num_entries; i++) {
+        curr_phdr = phdrs + i;
+        if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
+
+        void* load_addr = (void*)((uint64_t)progbuf + (uint64_t)curr_phdr->vaddr - base);
+        void* file_addr = (void*)((uint64_t)filebuf + curr_phdr->offset);
+        memset(load_addr, 0, curr_phdr->memsz);
+        memmove(load_addr, file_addr, curr_phdr->filesz);
+    }
+
+    return 0;
+}
+
+int elf_load_ssegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_shdr_t* shdrs) {
+    for (int i = 0; i < hdr->shdr_num_entries; i++) {
+        (void)progbuf;
+        (void)filebuf;
+        (void)shdrs;
+    }
+
+    return 0;
+}
+
+int elf_load_file(void* progbuf, void* filebuf, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
-    errorif(ef_read_file(buf, path) == -1, "ELF: Failed to read file %s", path);
-    errorif(elf_check_header(buf) == -1, "ELF: Failed to load %s", path);
+    errorif(ef_read_file(filebuf, path) == -1, "ELF: Failed to read file %s", path);
+    kernel_log("%x", filebuf);
+    errorif(elf_check_header(filebuf) == -1, "ELF: Failed to load %s", path);
 
-    elf_header_t* hdr = (elf_header_t*)buf;
-    elf_p64_header_t* phdrs = (void*)((uint64_t)hdr + hdr->pheader_offset);
-    elf_s64_header_t* shdrs = (void*)((uint64_t)hdr + hdr->sheader_offset);
-    (void)phdrs;
-    (void)shdrs;
+    elf_hdr_t* hdr = (elf_hdr_t*)filebuf;
+    elf_phdr_t* phdrs = (void*)((uint64_t)hdr + hdr->phdr_offset);
+    elf_shdr_t* shdrs = (void*)((uint64_t)hdr + hdr->shdr_offset);
+
+    errorif(elf_load_psegments(progbuf, filebuf, hdr, phdrs) == -1, "ELF: Failed to load program segments.");
+    errorif(elf_load_ssegments(progbuf, filebuf, hdr, shdrs) == -1, "ELF: Failed to load section segments.");
 
     return 0;
 }

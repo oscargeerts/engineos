@@ -289,7 +289,7 @@ uint8_t sh_clear() {
 }
 
 int sh_execute_command(char* cmd, int argc, char** argv) {
-    if (strcmp(cmd, "exit") == 0) return sh_exit();
+    if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) shutdown();
     if (strcmp(cmd, "c") == 0) return sh_clear();
     if (strcmp(cmd, "cd") == 0) return sh_cd(argc, argv);
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
@@ -302,7 +302,6 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
     if (strcmp(cmd, "wheel") == 0) return sh_wheel_of_names(argc, argv);
-    if (strcmp(cmd, "shutdown") == 0) shutdown();
 
     return -1;
 }
