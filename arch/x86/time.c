@@ -34,5 +34,5 @@ void PIT_isr_handler() {
                     :"r"(PIT_MS_FRAC), "i"(0)
                     :"cc");
 
-    send_PIC_EOI(PIT_IRQ_LINE);
+    PIC_send_EOI(PIT_IRQ_LINE);
 }

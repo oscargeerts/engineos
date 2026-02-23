@@ -65,7 +65,6 @@ int elf_load_file(void* progbuf, void* filebuf, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
     errorif(ef_read_file(filebuf, path) == -1, "ELF: Failed to read file %s", path);
-    kernel_log("%x", filebuf);
     errorif(elf_check_header(filebuf) == -1, "ELF: Failed to load %s", path);
 
     elf_hdr_t* hdr = (elf_hdr_t*)filebuf;

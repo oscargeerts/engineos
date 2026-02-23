@@ -37,19 +37,19 @@ typedef struct __attribute__((packed)) {
 	void* base;
 } idtr_t;
 
-__attribute__((noreturn)) void exception_no_err_handler(uint64_t vector);
-__attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);
-void irq_placeholder_handler(uint64_t vector);
-
-void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr);
-
-void IDT_initialise();
+void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr);
+void IDT_load();
 
 void PIC_disable();
 void PIC_remap();
 void PIC_mask(uint8_t IRQ_line);
 void PIC_unmask(uint8_t IRQ_line);
-void send_PIC_EOI(uint8_t IRQ_line);
+void PIC_send_EOI(uint8_t IRQ_line);
+
+__attribute__((noreturn)) void exception_no_err_handler(uint64_t vector);
+__attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);
 
 void page_fault_handler(uint64_t err);
 __attribute__((noreturn)) void double_fault_handler(uint64_t err);
+
+void irq_placeholder_handler(uint8_t vector);

@@ -6,6 +6,7 @@
 #include "pci.h"
 #include "print.h"
 
+#include "../arch/x86/gdt.h"
 #include "../arch/x86/io.h"
 #include "../arch/x86/interrupts.h"
 #include "../arch/x86/msr.h"
@@ -44,10 +45,12 @@ __attribute__ ((noreturn)) void shutdown() {
 
 int main() {
     kernel_log("Kernel: Initialising.");
-    
-    IDT_initialise();
+
+    IDT_load();
 
     PIT_initialise();
+
+    GDT_load();
 
     construct_page_tables();
 
@@ -67,7 +70,7 @@ int main() {
     elf_load_file(progbuf, filebuf, "/bin/test");
     ((void (*)(uint32_t*))(progbuf + 0x1000))(framebuffer);
 
-    //sh_main();
+    sh_main();
 
     hang();
     die();

@@ -227,6 +227,6 @@ void keyboard_isr_handler() {
 
     is_multibyte_scancode = 0;
 end:
-    send_PIC_EOI(KEYBOARD_IRQ_LINE);
+    PIC_send_EOI(KEYBOARD_IRQ_LINE);
     return;
 }

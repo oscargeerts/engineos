@@ -13,29 +13,10 @@ __attribute__((aligned(0x10))) static idt_entry_t idt[256];
 
 extern void* isr_stub_table[48];
 
-__attribute__((noreturn)) void exception_no_err_handler(uint64_t vector) {
-    kp_printf("\nFATAL: unhandled exception %d\n", vector);
-    kernel_log("FATAL: unhandled exception %d", vector);
-
-    die();
-}
-
-__attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
-    kp_printf("\nFATAL: unhandled exception %d\nError code: %x\n", vector, err);
-    kernel_log("FATAL: unhandled exception %d.  Error code: %x", vector, err);
-
-    die();
-}
-
-void irq_placeholder_handler(uint64_t vector) {
-    kp_printf("WARNING: unhandled IRQ %d\n", vector);
-    kernel_log("WARNING: unhandled IRQ %d", vector);
-}
-
-void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
+void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr) {
     uint64_t handler = (uint64_t)handler_ptr;
 
-    idt[id] = (idt_entry_t){
+    *entry = (idt_entry_t){
         .isr_low = handler & 0xffff,
         .kernel_cs = GDT_CS_OFFSET,
         .ist = 0,
@@ -46,13 +27,12 @@ void idt_set_handler(uint8_t id, void* handler_ptr, uint8_t attr) {
     };
 }
 
-void IDT_initialise() {
-    kernel_log("IDT: Initialising.");
+void IDT_load() {
+    kernel_log("IDT: Loading.");
 
     for (int v = 0; v < 48; v++) {
-        idt_set_handler(v, isr_stub_table[v], 0x8e);
+        IDT_set_handler(idt + v, isr_stub_table[v], 0x8e);
     }
-    kernel_log("IDT: ISR stub table loaded.");
 
     PIC_remap();
     PIC_disable();
@@ -60,7 +40,7 @@ void IDT_initialise() {
     idtr_t idtr = {sizeof(idt) - 1, &idt};
     __asm__ volatile("lidt %0; sti"::"m"(idtr));
 
-    kernel_log("IDT: Initialised.");
+    kernel_log("IDT: Loaded.");
 }
 
 void PIC_disable() {
@@ -102,9 +82,23 @@ void PIC_unmask(uint8_t IRQ_line) {
     kernel_log("PIC: Line %d unmasked.", IRQ_line);
 }
 
-void send_PIC_EOI(uint8_t IRQ_line) {
+void PIC_send_EOI(uint8_t IRQ_line) {
     if (IRQ_line > 7) outb(PIC2_COMMAND, PIC_EOI);
     outb(PIC1_COMMAND, PIC_EOI);
+}
+
+__attribute__((noreturn)) void exception_no_err_handler(uint64_t vector) {
+    kp_printf("\nFATAL: unhandled exception %d\n", vector);
+    kernel_log("FATAL: unhandled exception %d", vector);
+
+    die();
+}
+
+__attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
+    kp_printf("\nFATAL: unhandled exception %d\nError code: %x\n", vector, err);
+    kernel_log("FATAL: unhandled exception %d.  Error code: %x", vector, err);
+
+    die();
 }
 
 void page_fault_handler(uint64_t err) {
@@ -122,4 +116,11 @@ __attribute__((noreturn)) void double_fault_handler(uint64_t err) {
     kernel_log("FATAL: Double fault.  Error code: %x", err);
 
     die();
+}
+
+void irq_placeholder_handler(uint8_t vector) {
+    kp_printf("WARNING: unhandled IRQ %d\n", vector);
+    kernel_log("WARNING: unhandled IRQ %d", vector);
+
+    PIC_send_EOI(vector - PIC1_OFFSET);
 }
