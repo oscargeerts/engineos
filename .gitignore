@@ -1,9 +1,6 @@
-*.bin
-*.o
-*.elf
+engineos.bin
+build
 *.gch
 *.log
-font.asm
 qemu.log
 qemu.out
-fsroot

@@ -65,7 +65,7 @@ typedef struct __attribute__((packed)) {
 typedef struct __attribute__((packed)) {
     uint32_t name_idx;
     uint32_t type;
-    uint32_t flags;
+    uint64_t flags;
     void* vaddr;
     uint64_t offset;
     uint64_t size;
@@ -79,7 +79,8 @@ int elf_check_header(elf_hdr_t* hdr);
 
 uint64_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs);
 
-int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
-int elf_load_ssegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_shdr_t* shdrs);
+uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label);
 
-int elf_load_file(void* progbuf, void* filebuf, const char* path);
+int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
+
+uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path);

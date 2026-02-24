@@ -20,15 +20,19 @@ void syscalls_initialise() {
 }
 
 void syscall_entry() {
-    __asm__ volatile("push rsi");
+    void (*syscall_ptr)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) = syscall;
+    __asm__ volatile("call %0; sysretq" :: "m"(syscall_ptr) : "rax", "rdx", "rcx", "rdi", "rsi", "r8", "r9", "r10", "r11", "memory", "cc");
+}
+
+void syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
+    uint64_t vector;
+    __asm__ ("mov %0, rax" :: "m"(vector));
 
     kernel_log("System call invoked.");
 
-    char* str;
-    __asm__ volatile("pop rsi; mov %0, rsi" : "=m"(str));
-    kp_printf("%s\n", str);
+    kp_printf("%s\n", (char*)rsi);
 
-    kernel_log("Returing from system call");
-    __asm__ volatile("hlt");
-    __asm__ volatile("sysretq");
+    (void)rdi; (void)rdx; (void)rcx; (void)r8; (void)r9;
+
+    kernel_log("Returning from system call.");
 }

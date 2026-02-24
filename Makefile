@@ -10,8 +10,7 @@ ASM_SRCS := $(shell find $(DIRS) -type f -name "*.asm" -not -name "boot.asm")
 
 LDSCRIPT := link.ld
 
-FS_IMAGE := $(shell find $(DIRS) -type f -name "ef.img")
-
+FILESYSTEM_ROOT := $(shell find . -type d -name "root")
 
 OBJS := $(patsubst %.c,%.o,$(SRCS))
 OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(SRCS))
@@ -35,6 +34,8 @@ LDFLAGS := -T $(LDSCRIPT) -nostdlib
 
 ASMFLAGS := -f elf64
 
+MAKEFSFLAGS := --format=raw --type=exfat -s 4194304
+
 QEMU := qemu-system-x86_64
 QEMUFLAGS := -machine q35 -bios ../seabios/out/bios.bin -boot strict=on \
 			 -debugcon stdio \
@@ -51,11 +52,11 @@ all: engineos.bin
 run: engineos.bin
 	@$(QEMU) $(QEMUFLAGS)
 
-engineos.bin: mkdirs kernel.elf boot.bin
+engineos.bin: mkdirs kernel.elf boot.bin root.img
 	@objcopy -O binary build/kernel.elf build/kernel.bin
 	@cat build/boot.bin build/kernel.bin > build/bootpartition.bin
 	@truncate build/bootpartition.bin -s %1048576
-	@cat build/bootpartition.bin $(FS_IMAGE) > engineos.bin
+	@cat build/bootpartition.bin build/root.img > $@
 
 kernel.elf: $(ASM_OBJS) $(OBJS)
 	@$(LD) $(LDFLAGS) $(ASM_OBJS_BUILT) $(OBJS_BUILT) -o $(BUILD_DIR)/$@
@@ -68,6 +69,9 @@ kernel.elf: $(ASM_OBJS) $(OBJS)
 
 boot.bin: $(BOOTASM)
 	@nasm -f bin $< -o $(BUILD_DIR)/$@
+
+root.img:
+	@virt-make-fs $(MAKEFSFLAGS) $(FILESYSTEM_ROOT) $(BUILD_DIR)/$@
 
 mkdirs:
 	@mkdir -p $(BUILD_DIRS)

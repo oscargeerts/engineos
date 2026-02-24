@@ -6,8 +6,6 @@
 #include "../kernel/debug.h"
 #include "../kernel/memory.h"
 
-#include "../shell/shell.h"
-
 int elf_check_header(elf_hdr_t* hdr) {
     errorif(hdr->magic != ELF_MAGIC, "ELF: Not an ELF executable.");
     errorif(hdr->word_size != ELF_WS_64, "ELF: Unsupported word size.");
@@ -34,6 +32,15 @@ uint64_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     return base;
 }
 
+uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label) {
+    for (int i = 0; i < hdr->shdr_num_entries; i++) {
+        elf_shdr_t* curr = shdrs + i;
+        if (strcmp(string_table + curr->name_idx, label) == 0) return curr->offset;
+    }
+
+    return -1ULL;
+}
+
 int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     uint64_t base = elf_get_base_addr(hdr, phdrs);
 
@@ -51,17 +58,7 @@ int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t*
     return 0;
 }
 
-int elf_load_ssegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_shdr_t* shdrs) {
-    for (int i = 0; i < hdr->shdr_num_entries; i++) {
-        (void)progbuf;
-        (void)filebuf;
-        (void)shdrs;
-    }
-
-    return 0;
-}
-
-int elf_load_file(void* progbuf, void* filebuf, const char* path) {
+uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
     errorif(ef_read_file(filebuf, path) == -1, "ELF: Failed to read file %s", path);
@@ -69,10 +66,14 @@ int elf_load_file(void* progbuf, void* filebuf, const char* path) {
 
     elf_hdr_t* hdr = (elf_hdr_t*)filebuf;
     elf_phdr_t* phdrs = (void*)((uint64_t)hdr + hdr->phdr_offset);
-    elf_shdr_t* shdrs = (void*)((uint64_t)hdr + hdr->shdr_offset);
-
     errorif(elf_load_psegments(progbuf, filebuf, hdr, phdrs) == -1, "ELF: Failed to load program segments.");
-    errorif(elf_load_ssegments(progbuf, filebuf, hdr, shdrs) == -1, "ELF: Failed to load section segments.");
 
-    return 0;
+    elf_shdr_t* shdrs = (void*)((uint64_t)hdr + hdr->shdr_offset);
+    elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
+    char* string_table = (char*)filebuf + str_table_shdr->offset;
+
+    uint64_t program_entry = elf_find_section_offset(string_table, hdr, shdrs, ".text");
+    errorif(program_entry == -1ULL, "ELF: Failed to load section segments.");
+
+    return (uint64_t)progbuf + program_entry;
 }
