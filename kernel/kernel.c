@@ -68,7 +68,8 @@ int main() {
     uint8_t __attribute__ ((aligned(PAGE_SIZE))) progbuf[PAGE_SIZE];
     uint8_t __attribute__ ((aligned(PAGE_SIZE))) filebuf[PAGE_SIZE];
     elf_load_file(progbuf, filebuf, "/bin/test");
-    ((void (*)(uint32_t*))(progbuf + 0x1000))(framebuffer);
+    void* entry = progbuf + 0x80;
+    __asm__ volatile("mov rcx, %0; mov rdi, %1; mov r11, 0x202; sysretq" :: "m"(entry), "m"(framebuffer));
 
     sh_main();
 

@@ -4,6 +4,7 @@
 #include "msr.h"
 
 #include "../../kernel/debug.h"
+#include "../../kernel/print.h"
 
 #include "../../shell/shell.h"
 
@@ -19,9 +20,15 @@ void syscalls_initialise() {
 }
 
 void syscall_entry() {
+    __asm__ volatile("push rsi");
+
     kernel_log("System call invoked.");
-    sh_printf("System call.\n");
+
+    char* str;
+    __asm__ volatile("pop rsi; mov %0, rsi" : "=m"(str));
+    kp_printf("%s\n", str);
 
     kernel_log("Returing from system call");
-    __asm__ volatile("Rex.W sysret");
+    __asm__ volatile("hlt");
+    __asm__ volatile("sysretq");
 }

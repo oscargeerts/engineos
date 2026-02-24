@@ -4,8 +4,6 @@
 
 #include "../../kernel/debug.h"
 
-__attribute__((aligned(0x10))) static gdt_entry_t gdt[GDT_NUM_ENTRIES];
-
 void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags) {
     *entry = (gdt_entry_t){
         .limit_low = limit & 0xffff,
@@ -17,31 +15,28 @@ void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t a
     };
 }
 
-void GDT_load_system_entry(gdt_system_entry_t* entry, uint64_t base, uint32_t limit, uint8_t access, uint8_t flags) {
-    GDT_load_entry((gdt_entry_t*)entry, base & 0xffffffff, limit, access, flags);
-    entry->base_upper = base >> 32;
+void GDT_load_system_entry(gdt_system_entry_t* entry, void* base, uint32_t limit, uint8_t access, uint8_t flags) {
+    GDT_load_entry((gdt_entry_t*)entry, (uint64_t)base & 0xffffffff, limit, access, flags);
+    entry->base_upper = (uint64_t)base >> 32;
 }
 
 void GDT_load() {
     kernel_log("GDT: Loading.");
 
+    static __attribute__((aligned(0x10))) gdt_entry_t gdt[GDT_NUM_ENTRIES];
+    static __attribute__((aligned(0x10))) tss_t tss;
+
     GDT_load_entry(gdt, 0, 0, 0, 0); // Null segment
-    GDT_load_entry(gdt + 1, 0, 0xfffff, // Kernel CS
-                   GDT_ACCESS_PRESENT | GDT_ACCESS_NON_SYSTEM | GDT_ACCESS_EXECUTABLE | GDT_ACCESS_READABLE,
-                   GDT_FLAGS_PAGE_GRANULARITY | GDT_FLAGS_LONG_MODE_CODE);
-    GDT_load_entry(gdt + 2, 0, 0xfffff, // Kernel DS
-                   GDT_ACCESS_PRESENT | GDT_ACCESS_NON_SYSTEM | GDT_ACCESS_WRITEABLE,
-                   GDT_FLAGS_PAGE_GRANULARITY | GDT_FLAGS_PROTECTED);
-    GDT_load_entry(gdt + 3, 0, 0xfffff, // User DS
-                   GDT_ACCESS_PRESENT | GDT_ACCESS_RING_3 | GDT_ACCESS_NON_SYSTEM | GDT_ACCESS_WRITEABLE,
-                   GDT_FLAGS_PAGE_GRANULARITY | GDT_FLAGS_PROTECTED);
-    GDT_load_entry(gdt + 4, 0, 0xfffff, // User CS
-                   GDT_ACCESS_PRESENT | GDT_ACCESS_RING_3 | GDT_ACCESS_NON_SYSTEM | GDT_ACCESS_EXECUTABLE | GDT_ACCESS_READABLE,
-                   GDT_FLAGS_PAGE_GRANULARITY | GDT_FLAGS_LONG_MODE_CODE);
-    GDT_load_system_entry((gdt_system_entry_t*)(gdt + 5), 0, 0, 0, 0); // TSS
+    GDT_load_entry(gdt + 1, 0, 0xfffff, GDT_ACCESS_KERNEL_CS, GDT_FLAGS_KERNEL_CS);
+    GDT_load_entry(gdt + 2, 0, 0xfffff, GDT_ACCESS_KERNEL_DS, GDT_FLAGS_KERNEL_DS);
+    GDT_load_entry(gdt + 3, 0, 0xfffff, GDT_ACCESS_USER_DS, GDT_FLAGS_USER_DS);
+    GDT_load_entry(gdt + 4, 0, 0xfffff, GDT_ACCESS_USER_CS, GDT_FLAGS_USER_CS);
+    GDT_load_system_entry((gdt_system_entry_t*)(gdt + 5), &tss, sizeof(tss) - 1, GDT_ACCESS_TSS, GDT_FLAGS_TSS);
 
     gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
-    __asm__ volatile("lgdt %0"::"m"(gdtr));
+    tss.rsp0 = (void*)0x3ffffff0;
+
+    __asm__ volatile("lgdt %0; ltr %w1" :: "m"(gdtr), "a"(5*0x8));
 
     kernel_log("GDT: Loaded.");
 }

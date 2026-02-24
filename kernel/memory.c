@@ -88,10 +88,10 @@ void construct_page_tables() {
     uint64_t* pdpt = (uint64_t*)BOOT_PDPT_ADDR;
 
     for (uint64_t i = 1; i < PT_NUM_PDTS; i++) {
-        pdpt[i] = (uint64_t)&pdt[i] | 0x23;
+        pdpt[i] = (uint64_t)&pdt[i] | 0x27;
 
         for (uint64_t j = 0; j < PT_ENTRIES; j++) {
-            pdt[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x83);
+            pdt[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x87);
         }
     }
 

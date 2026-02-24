@@ -30,11 +30,11 @@ disk_read_loop:
     rep stosd
     mov edi, cr3
 
-    mov dword [PML4T_ADDR], 0x2003  ; Link first entries of each table
-    mov dword [PDPT_ADDR], 0x3003
+    mov dword [PML4T_ADDR], 0x2007  ; Link first entries of each table
+    mov dword [PDPT_ADDR], 0x3007
 
     mov edi, PDT_ADDR               ; Populate page table
-    mov ebx, 0x83
+    mov ebx, 0x87
     mov ecx, PT_ENTRIES
 setloop:
     mov dword [edi], ebx
