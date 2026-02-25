@@ -4,35 +4,89 @@
 #include "msr.h"
 
 #include "../../kernel/debug.h"
-#include "../../kernel/print.h"
+#include "../../kernel/memory.h"
+
+#include "../../fs/elf.h"
 
 #include "../../shell/shell.h"
 
+static void* parent_rsp = NULL;
+static void* parent_rbp = NULL;
+
 void syscalls_initialise() {
-    kernel_log("SYSCALLS: Initialising System Call MSRs.");
+    kernel_log("SYSCALL: Initialising System Call MSRs.");
 
     MSR_write(MSR_IA32_EFER, MSR_read(MSR_IA32_EFER) | 0x1);
     MSR_write(MSR_IA32_STAR, (USER_DATA_SEG-0x8)<<48 | KERNEL_CODE_SEG<<32);
     MSR_write(MSR_IA32_LSTAR, (uint64_t)syscall_entry);
     MSR_write(MSR_IA32_SFMASK, MSR_read(MSR_IA32_SFMASK) | 0x200);
 
-    kernel_log("SYSCALLS: Initialised.");
+    kernel_log("SYSCALL: Initialised.");
 }
 
 void syscall_entry() {
+    __asm__ volatile("push rax");
     void (*syscall_ptr)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) = syscall;
-    __asm__ volatile("call %0; sysretq" :: "m"(syscall_ptr) : "rax", "rdx", "rcx", "rdi", "rsi", "r8", "r9", "r10", "r11", "memory", "cc");
+    __asm__ volatile(
+        "pop rax\n\t"
+        "push rcx\n\t"
+        "call %0\n\t"
+        "pop rcx\n\t"
+        "sysretq"
+        :
+        : "m"(syscall_ptr)
+        : "rax", "rdx", "rcx", "rdi", "rsi", "r8", "r9", "r10", "r11", "memory", "cc"
+    );
 }
 
 void syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
     uint64_t vector;
     __asm__ ("mov %0, rax" :: "m"(vector));
 
-    kernel_log("System call invoked.");
+    kernel_log("SYSCALL: System call invoked.");
 
-    kp_printf("%s\n", (char*)rsi);
+    if (vector == 1) sys_exit();
+
+    sh_printf("%s\n", (char*)rsi);
 
     (void)rdi; (void)rdx; (void)rcx; (void)r8; (void)r9;
+}
 
-    kernel_log("Returning from system call.");
+int sys_exec(const char* path, char* const* argv) {
+    uint8_t __attribute__ ((aligned(PAGE_SIZE))) progbuf[PAGE_SIZE], filebuf[PAGE_SIZE];
+
+    __asm__ volatile("mov %0, rsp; mov %1, rbp" : "=m"(parent_rsp), "=m"(parent_rbp));
+
+    kernel_log("EXEC: Attempting to execute %s.", path);
+
+    int argc = 0;
+    for (; argv[argc]; argc++) {}
+
+    void* entry = (void*)elf_load_file(progbuf, filebuf, path);
+    errorif((uint64_t)entry == -1ULL, "EXEC: Could not execute %s.", path);
+
+    __asm__ volatile(
+        "mov rcx, %0\n\t"
+        "mov edi, %1\n\t"
+        "mov rsi, %2\n\t"
+        "mov r11, 0x202\n\t"
+        "sysretq"
+        :
+        : "m"(entry), "m"(argc), "m"(argv)
+    );
+
+    __builtin_unreachable();
+}
+
+void sys_exit() {
+    __asm__ volatile(
+        "mov rax, 0\n\t"
+        "mov rsp, %0\n\t"
+        "mov rbp, %1\n\t"
+        "sti\n\t"
+        "leave\n\t"
+        "ret"
+        :
+        : "m"(parent_rsp), "m"(parent_rbp)
+    );
 }

@@ -73,7 +73,7 @@ uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path) {
     char* string_table = (char*)filebuf + str_table_shdr->offset;
 
     uint64_t program_entry = elf_find_section_offset(string_table, hdr, shdrs, ".text");
-    errorif(program_entry == -1ULL, "ELF: Failed to load section segments.");
+    errorif(program_entry == -1ULL, "ELF: Failed to find .text");
 
     return (uint64_t)progbuf + program_entry;
 }

@@ -55,12 +55,12 @@ int memcmp(const void* s1, const void* s2, size_t n) {
 
 int strlen(const char* str) {
     uint64_t i;
-    for (i = 0; str[i]; i++);
+    for (i = 0; str[i] != '\0'; i++);
     return i;
 }
 
 char* strcpy(char* restrict dst, const char* restrict src) {
-    return memcpy(dst, src, strlen(src));
+    return memcpy(dst, src, strlen(src) + 1);
 }
 
 char* strmove(char* restrict dst, const char* restrict src) {
@@ -79,7 +79,7 @@ int strncmp(const char* s1, const char* s2, size_t n) {
 }
 
 char* strcat(char* restrict s1, char* restrict s2) {
-    return strcpy(s1 + strlen(s1), s2);
+    return strcpy(s1 + strlen(s1), s2) - strlen(s1);
 }
 
 void construct_page_tables() {

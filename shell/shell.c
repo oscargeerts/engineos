@@ -11,6 +11,7 @@
 #include "../kernel/print.h"
 
 #include "../arch/x86/time.h"
+#include "../arch/x86/syscall.h"
 
 #include "../drivers/bga.h"
 #include "../drivers/ps2.h"
@@ -303,7 +304,9 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
     if (strcmp(cmd, "wheel") == 0) return sh_wheel_of_names(argc, argv);
 
-    return -1;
+    char* path = (char*)"/bin/";
+    strcat(path, cmd);
+    return sys_exec(path, argv);
 }
 
 void sh_process_command() {

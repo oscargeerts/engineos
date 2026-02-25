@@ -1,6 +1,6 @@
 ENTRY(main)
 MEMORY {
-    RAM (rwx): ORIGIN = 0x0, LENGTH = 2M
+    RAM (rwx): ORIGIN = 0x0, LENGTH = 16384M
     VGA_MEM (r): ORIGIN = 0xa0000, LENGTH = 128K
 }
 SECTIONS {

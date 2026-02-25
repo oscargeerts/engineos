@@ -34,7 +34,6 @@ void GDT_load() {
     GDT_load_system_entry((gdt_system_entry_t*)(gdt + 5), &tss, sizeof(tss) - 1, GDT_ACCESS_TSS, GDT_FLAGS_TSS);
 
     gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
-    tss.rsp0 = (void*)0x3ffffff0;
 
     __asm__ volatile("lgdt %0; ltr %w1" :: "m"(gdtr), "a"(5*0x8));
 
