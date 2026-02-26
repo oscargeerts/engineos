@@ -26,7 +26,9 @@ void syscalls_initialise() {
 
 void syscall_entry() {
     __asm__ volatile("push rax");
+
     void (*syscall_ptr)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) = syscall;
+
     __asm__ volatile(
         "pop rax\n\t"
         "push rcx\n\t"
@@ -35,15 +37,16 @@ void syscall_entry() {
         "sysretq"
         :
         : "m"(syscall_ptr)
-        : "rax", "rdx", "rcx", "rdi", "rsi", "r8", "r9", "r10", "r11", "memory", "cc"
     );
+
+    __builtin_unreachable();
 }
 
 void syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
-    uint64_t vector;
+    uint64_t vector = -1ULL;
     __asm__ ("mov %0, rax" :: "m"(vector));
 
-    kernel_log("SYSCALL: System call invoked.");
+    kernel_log("SYSCALL: System call %d invoked.", vector);
 
     if (vector == 1) sys_exit();
 
@@ -52,15 +55,16 @@ void syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8
     (void)rdi; (void)rdx; (void)rcx; (void)r8; (void)r9;
 }
 
-int sys_exec(const char* path, char* const* argv) {
+int sys_exec(const char* path, int argc, char** argv) {
     uint8_t __attribute__ ((aligned(PAGE_SIZE))) progbuf[PAGE_SIZE], filebuf[PAGE_SIZE];
 
-    __asm__ volatile("mov %0, rsp; mov %1, rbp" : "=m"(parent_rsp), "=m"(parent_rbp));
+    __asm__ volatile(
+        "mov %0, rsp\n\t"
+        "mov %1, rbp"
+        : "=m"(parent_rsp), "=m"(parent_rbp)
+    );
 
     kernel_log("EXEC: Attempting to execute %s.", path);
-
-    int argc = 0;
-    for (; argv[argc]; argc++) {}
 
     void* entry = (void*)elf_load_file(progbuf, filebuf, path);
     errorif((uint64_t)entry == -1ULL, "EXEC: Could not execute %s.", path);
@@ -79,14 +83,20 @@ int sys_exec(const char* path, char* const* argv) {
 }
 
 void sys_exit() {
+    if (parent_rbp == NULL || parent_rsp == NULL) return;
+
+    kernel_log("EXEC: Exiting current process.");
+
     __asm__ volatile(
-        "mov rax, 0\n\t"
+        "xor eax, eax\n\t"
         "mov rsp, %0\n\t"
         "mov rbp, %1\n\t"
         "sti\n\t"
         "leave\n\t"
-        "ret"
+        "ret\n\t"
         :
         : "m"(parent_rsp), "m"(parent_rbp)
     );
+
+    __builtin_unreachable();
 }

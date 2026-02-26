@@ -304,9 +304,10 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
     if (strcmp(cmd, "wheel") == 0) return sh_wheel_of_names(argc, argv);
 
-    char* path = (char*)"/bin/";
-    strcat(path, cmd);
-    return sys_exec(path, argv);
+    char path_buf[EXFAT_MAX_FILENAME_LENGTH];
+    strcpy(path_buf, "/bin/");
+    strcat(path_buf, cmd);
+    return sys_exec(path_buf, argc, argv);
 }
 
 void sh_process_command() {
