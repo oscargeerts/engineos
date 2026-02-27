@@ -41,6 +41,17 @@ uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t*
     return -1ULL;
 }
 
+uint64_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_sym_t* symtab, char* strtab, const char* label) {
+    uint64_t base = elf_get_base_addr(hdr, phdrs);
+
+    for (int i = 0; i < 64; i++) {
+        elf_sym_t* curr = symtab + i;
+        if (strcmp(strtab + curr->name, label) == 0) return curr->value - base;
+    }
+
+    return -1ULL;
+}
+
 int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     uint64_t base = elf_get_base_addr(hdr, phdrs);
 
@@ -72,8 +83,13 @@ uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path) {
     elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
     char* string_table = (char*)filebuf + str_table_shdr->offset;
 
-    uint64_t program_entry = elf_find_section_offset(string_table, hdr, shdrs, ".text");
-    errorif(program_entry == -1ULL, "ELF: Failed to find .text");
+    elf_sym_t* symtab = (void*)((uint64_t)filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".symtab"));
+    errorif(symtab == ((void*)-1ULL), "ELF: Failed to find symbol table");
+    char* strtab = (char*)filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".strtab");
+    errorif(strtab == ((void*)-1ULL), "ELF: Failed to find symbol table");
+
+    uint64_t program_entry = elf_find_symbol_offset(hdr, phdrs, symtab, strtab, "_start");
+    errorif(program_entry == -1ULL, "ELF: Failed to find _start");
 
     return (uint64_t)progbuf + program_entry;
 }

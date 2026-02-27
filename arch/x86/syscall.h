@@ -16,10 +16,21 @@
 
 #define MSR_EFER_SCE (1<<0)
 
+#define SYS_EXEC 0
+#define SYS_EXIT 1
+#define SYS_PRINT 2
+#define SYS_GETTIME 3
+#define SYS_SLEEP_MS 4
+#define SYS_CLEAR_LINE 5
+
 void syscalls_initialise();
 void syscall_entry();
 
-void syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9);
+int syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9);
 
 int sys_exec(const char* path, int argc, char** argv);
-void sys_exit();
+int sys_exit(int code);
+int sys_print(uint64_t location, char* str);
+int sys_gettime();
+int sys_sleep_ms(uint64_t ms);
+int sys_clear_line();

@@ -17,8 +17,6 @@ OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(SRCS))
 ASM_OBJS := $(patsubst %.asm,%.o,$(ASM_SRCS))
 ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(ASM_SRCS))
 
-.PHONY: all clean
-
 CC := x86_64-elf-gcc
 LD := x86_64-elf-ld
 ASM := nasm

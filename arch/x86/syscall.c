@@ -2,6 +2,7 @@
 
 #include "syscall.h"
 #include "msr.h"
+#include "time.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/memory.h"
@@ -27,13 +28,14 @@ void syscalls_initialise() {
 void syscall_entry() {
     __asm__ volatile("push rax");
 
-    void (*syscall_ptr)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) = syscall;
+    int (*syscall_ptr)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) = syscall;
 
     __asm__ volatile(
         "pop rax\n\t"
         "push rcx\n\t"
         "call %0\n\t"
         "pop rcx\n\t"
+        "sti\n\t"
         "sysretq"
         :
         : "m"(syscall_ptr)
@@ -42,17 +44,24 @@ void syscall_entry() {
     __builtin_unreachable();
 }
 
-void syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
-    uint64_t vector = -1ULL;
+int syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
+    volatile uint64_t vector = -1ULL;
     __asm__ ("mov %0, rax" :: "m"(vector));
 
     kernel_log("SYSCALL: System call %d invoked.", vector);
 
-    if (vector == 1) sys_exit();
+    switch (vector) {
+        case SYS_EXEC: return sys_exec((const char*)rdi, 0, (char**)rsi);
+        case SYS_EXIT: return sys_exit((int)rdi);
+        case SYS_PRINT: return sys_print(rdi, (char*)rsi);
+        case SYS_GETTIME: return sys_gettime();
+        case SYS_SLEEP_MS: return sys_sleep_ms(rdi);
+        case SYS_CLEAR_LINE: return sys_clear_line();
+    }
 
-    sh_printf("%s\n", (char*)rsi);
+    (void)rdx; (void)rcx; (void)r8; (void)r9;
 
-    (void)rdi; (void)rdx; (void)rcx; (void)r8; (void)r9;
+    return -1;
 }
 
 int sys_exec(const char* path, int argc, char** argv) {
@@ -65,6 +74,8 @@ int sys_exec(const char* path, int argc, char** argv) {
     );
 
     kernel_log("EXEC: Attempting to execute %s.", path);
+
+    if (argc == 0) while (argv[argc]) {argc++;}
 
     void* entry = (void*)elf_load_file(progbuf, filebuf, path);
     errorif((uint64_t)entry == -1ULL, "EXEC: Could not execute %s.", path);
@@ -82,21 +93,48 @@ int sys_exec(const char* path, int argc, char** argv) {
     __builtin_unreachable();
 }
 
-void sys_exit() {
-    if (parent_rbp == NULL || parent_rsp == NULL) return;
+int sys_exit(int code) {
+    errorif(parent_rbp == NULL || parent_rsp == NULL, "EXIT: Invalid process.");
 
     kernel_log("EXEC: Exiting current process.");
 
     __asm__ volatile(
         "xor eax, eax\n\t"
-        "mov rsp, %0\n\t"
-        "mov rbp, %1\n\t"
+        "mov edx, %0\n\t"
+        "mov rsp, %1\n\t"
+        "mov rbp, %2\n\t"
         "sti\n\t"
         "leave\n\t"
         "ret\n\t"
-        :
+        : "=m"(code)
         : "m"(parent_rsp), "m"(parent_rbp)
     );
 
     __builtin_unreachable();
+}
+
+int sys_print(uint64_t location, char* str) {
+    errorif(str == NULL, "PRINT: Invalid string pointer");
+
+    (void)location;
+    sh_printf("%s", str);
+
+    return 0;
+}
+
+int sys_gettime() {
+    __asm__ volatile("mov rdx, %0" : "=m"(system_clock_ms));
+    return 0;
+}
+
+int sys_sleep_ms(uint64_t ms) {
+    __asm__ volatile("sti");
+    sleep_ms(ms);
+    __asm__ volatile("cli");
+    return 0;
+}
+
+int sys_clear_line() {
+    sh_clear_current_line();
+    return 0;
 }

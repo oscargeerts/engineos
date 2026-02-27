@@ -302,7 +302,6 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "memcpy") == 0) return sh_memcpy(argc, argv);
     if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
-    if (strcmp(cmd, "wheel") == 0) return sh_wheel_of_names(argc, argv);
 
     char path_buf[EXFAT_MAX_FILENAME_LENGTH];
     strcpy(path_buf, "/bin/");
