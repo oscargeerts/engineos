@@ -26,11 +26,11 @@
 void syscalls_initialise();
 void syscall_entry();
 
-int syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9);
+uint64_t syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9);
 
-int sys_exec(const char* path, int argc, char** argv);
-int sys_exit(int code);
-int sys_print(uint64_t location, char* str);
-int sys_gettime();
-int sys_sleep_ms(uint64_t ms);
-int sys_clear_line();
+uint64_t sys_exec(const char* path, int argc, char** argv);
+uint64_t sys_exit(int code);
+uint64_t sys_print(uint64_t location, char* str);
+uint64_t sys_gettime();
+uint64_t sys_sleep_ms(uint64_t ms);
+uint64_t sys_clear_line();

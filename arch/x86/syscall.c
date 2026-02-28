@@ -25,26 +25,38 @@ void syscalls_initialise() {
     kernel_log("SYSCALL: Initialised.");
 }
 
-void syscall_entry() {
-    __asm__ volatile("push rax");
-
-    int (*syscall_ptr)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) = syscall;
-
+void __attribute__((naked)) syscall_entry() {
     __asm__ volatile(
-        "pop rax\n\t"
+        "push rbx\n\t"
         "push rcx\n\t"
-        "call %0\n\t"
+        "push rdx\n\t"
+        "push rdi\n\t"
+        "push rsi\n\t"
+        "push r8\n\t"
+        "push r9\n\t"
+        "push r10\n\t"
+        "push r12\n\t"
+        "push r13\n\t"
+        "push r14\n\t"
+        "push r15\n\t"
+        "call syscall\n\t"
+        "pop r15\n\t"
+        "pop r14\n\t"
+        "pop r13\n\t"
+        "pop r12\n\t"
+        "pop r10\n\t"
+        "pop r9\n\t"
+        "pop r8\n\t"
+        "pop rsi\n\t"
+        "pop rdi\n\t"
+        "pop rdx\n\t"
         "pop rcx\n\t"
-        "sti\n\t"
-        "sysretq"
-        :
-        : "m"(syscall_ptr)
+        "pop rbx\n\t"
+        "sysretq\n\t"
     );
-
-    __builtin_unreachable();
 }
 
-int syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
+uint64_t syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
     volatile uint64_t vector = -1ULL;
     __asm__ ("mov %0, rax" :: "m"(vector));
 
@@ -61,10 +73,10 @@ int syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8,
 
     (void)rdx; (void)rcx; (void)r8; (void)r9;
 
-    return -1;
+    return -1ULL;
 }
 
-int sys_exec(const char* path, int argc, char** argv) {
+uint64_t sys_exec(const char* path, int argc, char** argv) {
     uint8_t __attribute__ ((aligned(PAGE_SIZE))) progbuf[PAGE_SIZE], filebuf[PAGE_SIZE];
 
     __asm__ volatile(
@@ -93,7 +105,7 @@ int sys_exec(const char* path, int argc, char** argv) {
     __builtin_unreachable();
 }
 
-int sys_exit(int code) {
+uint64_t sys_exit(int code) {
     errorif(parent_rbp == NULL || parent_rsp == NULL, "EXIT: Invalid process.");
 
     kernel_log("EXEC: Exiting current process.");
@@ -113,7 +125,7 @@ int sys_exit(int code) {
     __builtin_unreachable();
 }
 
-int sys_print(uint64_t location, char* str) {
+uint64_t sys_print(uint64_t location, char* str) {
     errorif(str == NULL, "PRINT: Invalid string pointer");
 
     (void)location;
@@ -122,19 +134,18 @@ int sys_print(uint64_t location, char* str) {
     return 0;
 }
 
-int sys_gettime() {
-    __asm__ volatile("mov rdx, %0" : "=m"(system_clock_ms));
-    return 0;
+uint64_t sys_gettime() {
+    return system_clock_ms;
 }
 
-int sys_sleep_ms(uint64_t ms) {
+uint64_t sys_sleep_ms(uint64_t ms) {
     __asm__ volatile("sti");
     sleep_ms(ms);
     __asm__ volatile("cli");
     return 0;
 }
 
-int sys_clear_line() {
+uint64_t sys_clear_line() {
     sh_clear_current_line();
     return 0;
 }
