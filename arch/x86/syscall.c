@@ -60,11 +60,9 @@ uint64_t syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_
     volatile uint64_t vector = -1ULL;
     __asm__ ("mov %0, rax" :: "m"(vector));
 
-    kernel_log("SYSCALL: System call %d invoked.", vector);
-
     switch (vector) {
         case SYS_EXEC: return sys_exec((const char*)rdi, 0, (char**)rsi);
-        case SYS_EXIT: return sys_exit((int)rdi);
+        case SYS_EXIT: return sys_exit(rdi);
         case SYS_PRINT: return sys_print(rdi, (char*)rsi);
         case SYS_GETTIME: return sys_gettime();
         case SYS_SLEEP_MS: return sys_sleep_ms(rdi);
@@ -99,26 +97,25 @@ uint64_t sys_exec(const char* path, int argc, char** argv) {
         "mov r11, 0x202\n\t"
         "sysretq"
         :
-        : "m"(entry), "m"(argc), "m"(argv)
+        : "m"(entry), "r"(argc), "r"(argv)
     );
 
     __builtin_unreachable();
 }
 
-uint64_t sys_exit(int code) {
+uint64_t sys_exit(uint64_t code) {
     errorif(parent_rbp == NULL || parent_rsp == NULL, "EXIT: Invalid process.");
 
     kernel_log("EXEC: Exiting current process.");
 
     __asm__ volatile(
-        "xor eax, eax\n\t"
-        "mov edx, %0\n\t"
         "mov rsp, %1\n\t"
         "mov rbp, %2\n\t"
-        "sti\n\t"
+        "mov rax, %0\n\t"
         "leave\n\t"
+        "sti\n\t"
         "ret\n\t"
-        : "=m"(code)
+        : "=r"(code)
         : "m"(parent_rsp), "m"(parent_rbp)
     );
 

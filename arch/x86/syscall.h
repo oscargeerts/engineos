@@ -29,7 +29,7 @@ void syscall_entry();
 uint64_t syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9);
 
 uint64_t sys_exec(const char* path, int argc, char** argv);
-uint64_t sys_exit(int code);
+uint64_t sys_exit(uint64_t code);
 uint64_t sys_print(uint64_t location, char* str);
 uint64_t sys_gettime();
 uint64_t sys_sleep_ms(uint64_t ms);

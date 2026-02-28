@@ -28,11 +28,14 @@ void sleep_ms(uint64_t ms) {
     while (system_clock_ms < start + ms);
 }
 
-void PIT_isr_handler() {
-    __asm__ volatile("add %0, %2; adc %1, %3" 
-                    :"=m"(system_clock_frac_ms), "=m"(system_clock_ms)
-                    :"r"(PIT_MS_FRAC), "i"(0)
-                    :"cc");
-
-    PIC_send_EOI(PIT_IRQ_LINE);
+__attribute__((naked)) void PIT_isr_handler() {
+    __asm__ volatile(
+        "add %0, %2\n\t"
+        "adc %1, 0\n\t"
+        "mov al, %3\n\t"
+        "out %4, al\n\t"
+        "ret"
+        : "=m"(system_clock_frac_ms), "=m"(system_clock_ms)
+        : "r"(PIT_MS_FRAC), "i"(PIC_EOI), "i"(PIC1_COMMAND)
+    );
 }

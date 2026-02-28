@@ -2,32 +2,55 @@
 
 #include "io.h"
 
-void outb(uint16_t port, uint8_t data) {
-    __asm__ volatile("out dx, al"::"d"(port), "a"(data));
+__attribute__((naked)) void outb(uint16_t port, uint8_t data) {
+    __asm__ volatile(
+        "mov edx, edi\n\t"
+        "mov eax, esi\n\t"
+        "out dx, al\n\t"
+        "ret"
+    );
 }
 
-void outw(uint16_t port, uint16_t data) {
-    __asm__ volatile("out dx, ax"::"d"(port), "a"(data));
+__attribute__((naked)) void outw(uint16_t port, uint16_t data) {
+    __asm__ volatile(
+        "mov edx, edi\n\t"
+        "mov eax, esi\n\t"
+        "out dx, ax\n\t"
+        "ret"
+    );
 }
 
-void outd(uint16_t port, uint32_t data) {
-    __asm__ volatile("out dx, eax"::"d"(port), "a"(data));
+__attribute__((naked)) void outd(uint16_t port, uint32_t data) {
+    __asm__ volatile(
+        "mov edx, edi\n\t"
+        "mov eax, esi\n\t"
+        "out dx, eax\n\t"
+        "ret"
+    );
 }
 
-uint8_t inb(uint16_t port) {
-    uint8_t ret = 0;
-    __asm__ volatile("in al, dx"::"a"(ret), "d"(port));
-    return ret;
+__attribute__((naked)) uint8_t inb(uint16_t port) {
+    __asm__ volatile(
+        "xor eax, eax\n\t"
+        "mov edx, edi\n\t"
+        "in al, dx\n\t"
+        "ret"
+    );
 }
 
-uint16_t inw(uint16_t port) {
-    uint16_t ret = 0;
-    __asm__ volatile("in ax, dx"::"a"(ret), "d"(port));
-    return ret;
+__attribute__((naked)) uint16_t inw(uint16_t port) {
+    __asm__ volatile(
+        "xor eax, eax\n\t"
+        "mov edx, edi\n\t"
+        "in ax, dx\n\t"
+        "ret"
+    );
 }
 
-uint32_t ind(uint16_t port) {
-    uint32_t ret = 0;
-    __asm__ volatile("in eax, dx"::"a"(ret), "d"(port));
-    return ret;
+__attribute__((naked)) uint32_t ind(uint16_t port) {
+    __asm__ volatile(
+        "mov edx, edi\n\t"
+        "in eax, dx\n\t"
+        "ret"
+    );
 }
