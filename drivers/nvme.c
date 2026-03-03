@@ -103,11 +103,11 @@ int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp) 
 }
 
 int nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
-    static __attribute__((aligned(NVME_PAGE_SIZE))) uint64_t prp_list[NVME_PAGE_SIZE];
+    static __attribute__((aligned(NVME_PAGE_SIZE))) void* prp_list[NVME_PAGE_SIZE];
     memset(prp_list, 0, NVME_PAGE_SIZE);
 
     for (int i = 0; i*8 < blocks; i++) {
-        prp_list[i] = (uint64_t)buf + (i + 1) * NVME_PAGE_SIZE;
+        prp_list[i] = buf + (i + 1) * NVME_PAGE_SIZE;
     }
 
     void* data[2] = {buf, prp_list};
@@ -135,7 +135,7 @@ int nvme_initialise(uint8_t bus, uint8_t dev) {
     kernel_log("NVMe: Initialising.");
 
     nvme_regs = (nvme_regs_t*)nvme_get_base_addr(bus, dev);
-    nvme_doorbells = (void*)((uint64_t)nvme_regs + NVME_DB_OFFSET);
+    nvme_doorbells = (void*)nvme_regs + NVME_DB_OFFSET;
 
     nvme_disable_controller();
 

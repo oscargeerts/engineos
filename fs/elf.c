@@ -60,8 +60,8 @@ int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t*
         curr_phdr = phdrs + i;
         if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
 
-        void* load_addr = (void*)((uint64_t)progbuf + (uint64_t)curr_phdr->vaddr - base);
-        void* file_addr = (void*)((uint64_t)filebuf + curr_phdr->offset);
+        void* load_addr = progbuf + (uint64_t)curr_phdr->vaddr - base;
+        void* file_addr = filebuf + (uint64_t)curr_phdr->offset;
         memset(load_addr, 0, curr_phdr->memsz);
         memmove(load_addr, file_addr, curr_phdr->filesz);
     }
@@ -76,20 +76,20 @@ uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path) {
     errorif(elf_check_header(filebuf) == -1, "ELF: Failed to load %s", path);
 
     elf_hdr_t* hdr = (elf_hdr_t*)filebuf;
-    elf_phdr_t* phdrs = (void*)((uint64_t)hdr + hdr->phdr_offset);
+    elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
     errorif(elf_load_psegments(progbuf, filebuf, hdr, phdrs) == -1, "ELF: Failed to load program segments.");
 
-    elf_shdr_t* shdrs = (void*)((uint64_t)hdr + hdr->shdr_offset);
+    elf_shdr_t* shdrs = (void*)hdr + (uint64_t)hdr->shdr_offset;
     elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
-    char* string_table = (char*)filebuf + str_table_shdr->offset;
+    char* string_table = filebuf + str_table_shdr->offset;
 
-    elf_sym_t* symtab = (void*)((uint64_t)filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".symtab"));
-    errorif(symtab == ((void*)-1ULL), "ELF: Failed to find symbol table");
+    elf_sym_t* symtab = filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".symtab");
+    errorif(symtab == (void*)-1ULL, "ELF: Failed to find symbol table");
     char* strtab = (char*)filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".strtab");
-    errorif(strtab == ((void*)-1ULL), "ELF: Failed to find symbol table");
+    errorif(strtab == (void*)-1ULL, "ELF: Failed to find symbol table");
 
     uint64_t program_entry = elf_find_symbol_offset(hdr, phdrs, symtab, strtab, "_start");
     errorif(program_entry == -1ULL, "ELF: Failed to find _start");
 
-    return (uint64_t)progbuf + program_entry;
+    return (uint64_t)(progbuf + program_entry);
 }

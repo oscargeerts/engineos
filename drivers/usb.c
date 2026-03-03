@@ -31,8 +31,8 @@ void xhci_initialise(uint8_t bus, uint8_t dev) {
 
     xhci_base_addr = xhci_get_base_addr(bus, dev);
     xhci_cap_regs = xhci_base_addr;
-    xhci_opp_regs = (void*)((uint64_t)xhci_base_addr + xhci_cap_regs->length);
-    xhci_runtime_regs = (void*)((uint64_t)xhci_base_addr + xhci_cap_regs->rts_offset);
+    xhci_opp_regs = (void*)xhci_base_addr + xhci_cap_regs->length;
+    xhci_runtime_regs = (void*)xhci_base_addr + xhci_cap_regs->rts_offset;
     xhci_msi_x_table = PCI_get_MSI_table(bus, dev, 0);
 
     xhci_opp_regs->usb_cmd &= ~(0x1);

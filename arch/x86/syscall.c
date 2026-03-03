@@ -69,8 +69,6 @@ uint64_t syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_
         case SYS_CLEAR_LINE: return sys_clear_line();
     }
 
-    (void)rdx; (void)rcx; (void)r8; (void)r9;
-
     return -1ULL;
 }
 
