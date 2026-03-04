@@ -18,16 +18,16 @@ SECTIONS {
         *(.data)
    } > RAM
 
+   .video_memory 0xa0000 (NOLOAD): {
+       . = . + 0x20000;
+   } > VGA_MEM
+
    .bss ALIGN(0x1000): {
        _bss = .;
        *(.bss)
 
         *(COMMON)
    } > RAM
-
-   .video_memory 0xa0000 (NOLOAD): {
-       . = . + 0x20000;
-   } > VGA_MEM
 
     .lbss ALIGN(0x1000): {
        _lbss = .;

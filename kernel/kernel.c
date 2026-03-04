@@ -19,6 +19,7 @@
 
 #include "../fs/elf.h"
 #include "../fs/exfat.h"
+#include "../fs/ext4.h"
 
 #include "../shell/shell.h"
 #include "../shell/shutils.h"
@@ -60,8 +61,9 @@ int main() {
 
     PS2_initialise();
 
-    ef_set_partition(ROOTFS_PARTITION_LBA);
-    kp_load_font("/font/inconsolata.bin");
+    //ef_set_partition(ROOTFS_PARTITION_LBA);
+    ext4_set_partition(ROOTFS_PARTITION_LBA);
+    //kp_load_font("/font/inconsolata.bin");
 
     kernel_log("Kernel: Initialised.");
 

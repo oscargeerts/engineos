@@ -48,7 +48,7 @@ all: engineos.bin
 run: engineos.bin
 	@$(QEMU) $(QEMUFLAGS)
 
-engineos.bin: mkdirs $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/boot.bin filesystem
+engineos.bin: mkdirs $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/boot.bin $(BUILD_DIR)/root.img
 	@objcopy -O binary build/kernel.elf build/kernel.bin
 	@cat build/boot.bin build/kernel.bin > build/bootpartition.bin
 	@truncate build/bootpartition.bin -s %1048576
@@ -68,12 +68,7 @@ $(BUILD_DIR)/boot.bin: $(BOOTASM)
 
 $(BUILD_DIR)/root.img:
 	@dd if=/dev/zero of=$@ bs=512 count=8192
-	@mkfs.exfat $@
-
-filesystem: $(BUILD_DIR)/root.img
-	@sudo mount --onlyonce $< > /dev/null
-	@cp -R $(FILESYSTEM_ROOT)/* $(BUILD_DIR)/mount/
-	@umount $<
+	@mkfs.ext4 -d $(FILESYSTEM_ROOT) $@
 
 mkdirs:
 	@mkdir -p $(BUILD_DIRS)
