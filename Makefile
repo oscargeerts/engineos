@@ -57,7 +57,7 @@ engineos.bin: mkdirs $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/boot.bin $(BUILD_DIR)/
 $(BUILD_DIR)/kernel.elf: $(ASM_OBJS_BUILT) $(OBJS_BUILT)
 	@$(LD) $(LDFLAGS) $(ASM_OBJS_BUILT) $(OBJS_BUILT) -o $@
 
-$(BUILD_DIR)/%.o: %.c
+$(BUILD_DIR)/%.o: %.c %.h
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/%.o: %.asm
@@ -67,7 +67,7 @@ $(BUILD_DIR)/boot.bin: $(BOOTASM)
 	@nasm -f bin $< -o $@
 
 $(BUILD_DIR)/root.img:
-	@dd if=/dev/zero of=$@ bs=512 count=8192
+	@dd if=/dev/zero of=$@ bs=512 count=65536
 	@mkfs.ext4 -d $(FILESYSTEM_ROOT) $@
 
 mkdirs:

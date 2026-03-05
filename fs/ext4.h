@@ -122,4 +122,97 @@ typedef struct __attribute__((packed)) {
     uint32_t checksum;
 } ext4_superblock_t;
 
+typedef struct __attribute__((packed)) {
+    uint64_t free_clusters;
+    uint32_t free_inodes;
+    uint32_t used_directories;
+} ext4_flex_block_info_t;
+
+typedef struct __attribute__((packed)) {
+    uint32_t block_usage_bitmap_low;
+    uint32_t inode_usage_bitmap_low;
+    uint32_t inode_table_addr_low;
+    uint16_t num_unallocated_blocks_low;
+    uint16_t num_unallocated_inodes_low;
+    uint16_t num_directories_low;
+    uint16_t features;
+    uint32_t snapshot_exclude_bitmap_low;
+    uint16_t block_checksum_low;
+    uint16_t inode_checksum_low;
+    uint16_t num_free_inodes_low;
+    uint16_t checksum;
+
+    // 64-bit fields
+    uint32_t block_usage_bitmap_high;
+    uint32_t inode_usage_bitmap_high;
+    uint32_t inode_table_addr_high;
+    uint16_t num_unallocated_blocks_high;
+    uint16_t num_unallocated_inodes_high;
+    uint16_t num_directories_high;
+    uint16_t num_free_inodes_high;
+    uint32_t snapshot_exclude_bitmap_high;
+    uint16_t block_checksum_high;
+    uint16_t inode_checksum_high;
+    uint32_t reserved;
+} ext4_block_group_descriptor_t;
+
+typedef struct __attribute__((packed)) {
+    uint16_t magic;
+    uint16_t entries;
+    uint16_t max_entries;
+    uint16_t depth;
+    uint32_t generation;
+} ext4_extent_header_t;
+
+typedef struct __attribute__((packed)) {
+    uint32_t block;
+    uint32_t next_node_low;
+    uint16_t next_node_high;
+    uint16_t pad;
+} ext4_extent_idx_t;
+
+typedef struct __attribute__((packed)) {
+    uint32_t block;
+    uint16_t length;
+    uint16_t start_high;
+    uint32_t start_low;
+} ext4_extent_t;
+
+typedef struct __attribute__((packed)) {
+    uint16_t file_mode;
+    uint16_t uid_low;
+    uint32_t size_low;
+    uint32_t last_access;
+    uint32_t last_change;
+    uint32_t last_data_modification;
+    uint32_t deletion_time;
+    uint16_t gid_low;
+    uint16_t hard_link_count;
+    uint32_t block_count_low;
+    uint32_t flags;
+    uint32_t os_reserved_1;
+
+    ext4_extent_header_t extent_hdr;
+    uint32_t block_map[12];
+
+    uint32_t file_version;
+    uint32_t generation;
+    uint32_t ext_attr_block_low;
+    uint32_t sizer_high;
+    uint32_t fragment_addr;
+    uint8_t os_reserved_2[12];
+    uint16_t extra_size;
+    uint16_t checksum_high;
+    uint32_t last_access_extra;
+    uint32_t last_change_extra;
+    uint32_t last_data_modification_extra;
+    uint32_t creation_time;
+    uint32_t creation_time_extra;
+    uint32_t version_high;
+    uint32_t project_id;
+    uint8_t pad[92];
+} ext4_inode_t;
+
 int ext4_set_partition(uint64_t partition_lba);
+
+uint64_t ext4_lba_from_block(uint64_t block);
