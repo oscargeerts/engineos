@@ -4,6 +4,10 @@
 
 #define EXT4_MAGIC 0xef53
 
+#define EXT4_EXTENTS_FLAG 0x80000
+
+#define EXT4_ROOT_INODE 2
+
 typedef struct __attribute__((packed)) {
     uint32_t num_inodes;
     uint32_t num_blocks;
@@ -216,3 +220,5 @@ typedef struct __attribute__((packed)) {
 int ext4_set_partition(uint64_t partition_lba);
 
 uint64_t ext4_lba_from_block(uint64_t block);
+uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr);
+uint64_t ext4_lba_from_inode(uint64_t inode);
