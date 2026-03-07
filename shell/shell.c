@@ -348,7 +348,6 @@ void sh_main() {
     kernel_log("Shell: Starting.");
 
     kp_clear();
-    cursor_idx = 0;
 
     keyboard_request_input();
 

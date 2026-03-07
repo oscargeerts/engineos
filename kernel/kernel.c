@@ -65,6 +65,12 @@ int main() {
     ext4_set_partition(ROOTFS_PARTITION_LBA);
     //kp_load_font("/font/inconsolata.bin");
 
+    uint8_t __attribute__((aligned(0x1000))) buf[0x1000];
+    nvme_read(buf, ext4_lba_from_inode(2), 8);
+    ext4_list_directory_contents((void*)buf);
+
+    sh_printf("%d\n", ext4_inode_from_path("/font/inconsolata.bin"));
+
     kernel_log("Kernel: Initialised.");
 
     sh_main();

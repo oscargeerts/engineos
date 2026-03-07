@@ -7,6 +7,18 @@
 #define EXT4_EXTENTS_FLAG 0x80000
 
 #define EXT4_ROOT_INODE 2
+#define EXT4_MAX_FILENAME_LEN 255
+#define EXT4_MAX_FILE_DEPTH 16
+#define EXT4_MAX_PATH_LEN 4096
+
+#define EXT4_FILETYPE_UNKNOWN 0
+#define EXT4_FILETYPE_FILE 1
+#define EXT4_FILETYPE_DIRECTORY 2
+#define EXT4_FILETYPE_CHARDEV 3
+#define EXT4_FILETYPE_BLOCKDEV 4
+#define EXT4_FILETYPE_FIFO 5
+#define EXT4_FILETYPE_SOCKET 6
+#define EXT4_FILETYPE_SYMLINK 7
 
 typedef struct __attribute__((packed)) {
     uint32_t num_inodes;
@@ -217,8 +229,23 @@ typedef struct __attribute__((packed)) {
     uint8_t pad[92];
 } ext4_inode_t;
 
+typedef struct __attribute__((packed)) {
+    uint32_t inode;
+    uint16_t entry_len;
+    uint8_t name_len;
+    uint8_t type;
+} ext4_file_t;
+
 int ext4_set_partition(uint64_t partition_lba);
 
 uint64_t ext4_lba_from_block(uint64_t block);
 uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr);
 uint64_t ext4_lba_from_inode(uint64_t inode);
+
+void ext4_split_path(char** split, char* path);
+
+int ext4_list_directory_contents(ext4_file_t* directory);
+
+ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* target_filename);
+
+uint64_t ext4_inode_from_path(const char* path);
