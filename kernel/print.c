@@ -11,22 +11,20 @@
 
 #include "../drivers/bga.h"
 
-#include "../fs/exfat.h"
+#include "../fs/ext4.h"
 
 static uint8_t frame_contents[KP_COLS * KP_ROWS];
 
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
 
-static uint8_t __attribute__((aligned(EXFAT_CLUSTER_SIZE))) font_buf[KP_FONT_DATA_SIZE] = {
-    #embed "../root/font/inconsolata.bin"
-};
+static uint8_t __attribute__((aligned(0x1000))) font_buf[KP_FONT_DATA_SIZE];
 font_t* font = (void*)font_buf;
 
 int kp_load_font(const char* font_path) {
     kernel_log("PRINT: Loading font from %s to %x.", font_path, font_buf);
 
-    //errorif(ef_read_file(font_buf, font_path) == -1, "PRINT: Font could not be loaded.");
+    errorif(ext4_read_file(font_buf, font_path) == -1, "PRINT: Font could not be loaded.");
 
     return 0;
 }

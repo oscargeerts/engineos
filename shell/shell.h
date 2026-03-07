@@ -3,8 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../fs/exfat.h"
-
 #define CURSOR_HEIGHT 11
 #define CURSOR_BLINK_DURATION_MS 400
 
@@ -19,18 +17,13 @@
 
 #define MAX_ARGS 16
 
-typedef struct __attribute__((packed)){
-    ef_file_t file;
-    char path[MAX_WD_LEN];
-} sh_wd_t;
-
 void sh_key_update(uint8_t key);
 void sh_handle_control_keys(uint8_t key);
 void sh_backspace();
 void sh_clear_current_line();
 
-void sh_set_wd(sh_wd_t new_wd);
-sh_wd_t sh_get_wd();
+void sh_set_wd(const char* new_wd);
+char* sh_get_wd();
 
 void sh_add_cmd_to_history();
 void sh_history_access(uint64_t idx);

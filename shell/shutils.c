@@ -12,29 +12,22 @@
 
 #include "../drivers/nvme.h"
 
-#include "../fs/exfat.h"
+#include "../fs/ext4.h"
 
 uint8_t sh_cd(int argc, char** argv) {
     if (argc < 2) {
-        sh_wd_t root_wd = {ef_root_dir_file, "/"};
-        sh_set_wd(root_wd);
+        sh_set_wd("/");
         return 0;
     }
 
     char* path = argv[1];
 
-    ef_file_t new_wd_file;
-    ef_get_file(&new_wd_file, path);
-    if (!ef_is_directory(&new_wd_file)) {
+    if (!ext4_is_directory(path)) {
         sh_printf("cd: %s: Not a directory\n", path);
         return -1;
     }
 
-    sh_wd_t new_wd;
-    strmove(new_wd.path, path);
-    memmove(&(new_wd.file), &new_wd_file, sizeof(new_wd_file));
-
-    sh_set_wd(new_wd);
+    sh_set_wd(path);
 
     return 0;
 }
@@ -139,7 +132,7 @@ uint8_t sh_read(int argc, char** argv) {
     uint64_t lba = atoi(argv[1]);
     uint64_t blocks = atoi(argv[2]);
 
-    uint8_t __attribute__((aligned(NVME_PAGE_SIZE))) buf[blocks*EXFAT_SECTOR_SIZE] = {};
+    uint8_t __attribute__((aligned(NVME_PAGE_SIZE))) buf[blocks*NVME_BLOCK_SIZE] = {};
     nvme_read(buf, lba, blocks);
 
     sh_x_parsed((uint64_t*)buf, 64*blocks, 4, SH_X_NO_PRINT_ADDRESSES);
@@ -148,17 +141,14 @@ uint8_t sh_read(int argc, char** argv) {
 }
 
 uint8_t sh_ls(int argc, char** argv) {
-    sh_wd_t curr_wd = sh_get_wd();
-    char* path = (argc < 2) ? curr_wd.path : argv[1];
+    char* path = (argc < 2) ? sh_get_wd() : argv[1];
 
-    if (strcmp(path, "/") == 0) {
-        ef_list_directory_contents(&ef_root_dir_file);
-        return 0;
+    if (!ext4_is_directory(path)) {
+        sh_printf("ls: %s: Not a directory\n", path);
+        return -1;
     }
 
-    ef_file_t directory;
-    ef_get_file(&directory, path);
-    ef_list_directory_contents(&directory);
+    ext4_list_directory_contents(path);
 
     return 0;
 }

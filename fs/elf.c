@@ -1,7 +1,7 @@
 #include <stdint.h>
 
 #include "elf.h"
-#include "exfat.h"
+#include "ext4.h"
 
 #include "../kernel/debug.h"
 #include "../kernel/memory.h"
@@ -72,7 +72,7 @@ int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t*
 uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
-    errorif(ef_read_file(filebuf, path) == -1, "ELF: Failed to read file %s", path);
+    errorif(ext4_read_file(filebuf, path) == -1, "ELF: Failed to read file %s", path);
     errorif(elf_check_header(filebuf) == -1, "ELF: Failed to load %s", path);
 
     elf_hdr_t* hdr = (elf_hdr_t*)filebuf;

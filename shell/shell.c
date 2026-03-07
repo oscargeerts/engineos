@@ -16,7 +16,7 @@
 #include "../drivers/bga.h"
 #include "../drivers/ps2.h"
 
-#include "../fs/exfat.h"
+#include "../fs/ext4.h"
 
 extern font_t* font;
 
@@ -28,7 +28,7 @@ static char cmd_history[MAX_CMD_LEN * MAX_CMD_HISTORY];
 static uint64_t cmd_history_size = 0;
 static uint64_t history_idx = 0;
 
-static sh_wd_t wd = {};
+static char wd[EXT4_MAX_PATH_LEN];
 
 static int scroll_lines = 0;
 
@@ -103,14 +103,12 @@ void sh_clear_current_line() {
     sh_draw_frame();
 }
 
-void sh_set_wd(sh_wd_t new_wd) {
-    wd.file = new_wd.file;
-    strmove(wd.path, new_wd.path);
-
-    kernel_log("Shell: Set working directory to \"%s\".", wd.path);
+void sh_set_wd(const char* new_wd) {
+    strmove(wd, new_wd);
+    kernel_log("Shell: Set working directory to \"%s\".", wd);
 }
 
-sh_wd_t sh_get_wd() {
+char* sh_get_wd() {
     return wd;
 }
 
@@ -303,7 +301,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
 
-    char path_buf[EXFAT_MAX_FILENAME_LENGTH];
+    char path_buf[EXT4_MAX_PATH_LEN];
     strcpy(path_buf, "/bin/");
     strcat(path_buf, cmd);
     return sys_exec(path_buf, argc, argv);
@@ -348,11 +346,11 @@ void sh_main() {
     kernel_log("Shell: Starting.");
 
     kp_clear();
+    cursor_idx = 0;
 
     keyboard_request_input();
 
-    sh_wd_t root_wd = {ef_root_dir_file, "/"};
-    sh_set_wd(root_wd);
+    sh_set_wd("/");
 
     uint64_t boot_time = system_clock_ms;
     uint64_t boot_seconds = boot_time / 1000;
@@ -360,7 +358,7 @@ void sh_main() {
     sh_printf("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);
 
     while (!sh_terminated) {
-        sh_printf("system:%s# ", wd.path);
+        sh_printf("system:%s# ", wd);
 
         cmd_buf_idx = cursor_idx;
 

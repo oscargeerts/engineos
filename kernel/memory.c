@@ -74,7 +74,7 @@ int strcmp(const char* s1, const char* s2) {
 
 int strncmp(const char* s1, const char* s2, size_t n) {
     size_t n1 = strlen(s1), n2 = strlen(s2);
-    if (n < n1 || n < n2) return memcmp(s1, s2, n);
+    if (n < n1 && n < n2) return memcmp(s1, s2, n);
     return memcmp(s1, s2, 1 + (n1 < n2 ? n1 : n2));
 }
 
