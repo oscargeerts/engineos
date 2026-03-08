@@ -1,11 +1,17 @@
 #include <stdint.h>
 
+#define DEBUG 1
+
 #define QEMU 1
 #define QEMU_STDOUT_PORT 0xe9
 
-#if QEMU
+#define VGA_COLS 80
+#define VGA_ROWS 25
+#define VGA_COLOUR 0x07
+
+#if DEBUG
 #define kernel_log(fmt, ...) do { \
-    qemu_log_stdout(fmt __VA_OPT__(,) __VA_ARGS__); \
+    lprintf(fmt __VA_OPT__(,) __VA_ARGS__); \
 } while (0)
 #else
 #define kernel_log(fmt, ...)
@@ -18,4 +24,10 @@
     } \
 } while (0)
 
-void qemu_log_stdout(const char* fmt, ...);
+uint16_t get_position();
+void set_position(uint8_t x, uint8_t y);
+void tscroll();
+void tnewline();
+int tputs(char* str);
+
+void lprintf(const char* fmt, ...);

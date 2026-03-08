@@ -41,7 +41,7 @@ void BGA_initialise(uint8_t bus, uint8_t dev) {
     kernel_log("BGA: Initialising.");
 
     BGA_set_res(XRES, YRES, VBE_DISPI_BPP_32);
-    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
+    //BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
     framebuffer = BGA_get_framebuffer(bus, dev);
 
     kernel_log("BGA: Initialisation complete.");

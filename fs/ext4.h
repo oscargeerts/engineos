@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#define ROOTFS_PARTITION_LBA 0x800
+
 #define EXT4_MAGIC 0xef53
 
 #define EXT4_EXTENTS_FLAG 0x80000

@@ -18,7 +18,6 @@
 #include "../drivers/ps2.h"
 
 #include "../fs/elf.h"
-#include "../fs/exfat.h"
 #include "../fs/ext4.h"
 
 #include "../shell/shell.h"
@@ -66,6 +65,7 @@ int main() {
 
     kernel_log("Kernel: Initialised.");
 
+    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
     sh_main();
 
     hang();
