@@ -18,6 +18,18 @@
 
 #include "../fs/ext4.h"
 
+#if DEBUG
+#define SHELL_ROWS VGA_ROWS
+#define SHELL_COLS VGA_COLS
+#define sh_putc_at_pos(chr, x, y) vga_putc_at_pos(chr, x, y);
+#define sh_clear_screen() vga_clear()
+#else
+#define SHELL_ROWS KP_ROWS
+#define SHELL_COLS KP_COLS
+#define sh_putc_at_pos(chr, x, y) kp_putc_at_pos(chr, x, y);
+#define sh_clear_screen() kp_clear()
+#endif
+
 extern font_t* font;
 
 static char vterm_buf[VTERM_BUF_SIZE + VTERM_PADDING];
@@ -191,11 +203,11 @@ void sh_printf_no_draw(const char* fmt, ...) {
 uint64_t sh_find_frame_idx() {
     int num_newlines = 0;
     uint64_t idx;
-    for (idx = cursor_idx; idx > 0 && num_newlines < KP_ROWS + scroll_lines; idx--) {
+    for (idx = cursor_idx; idx > 0 && num_newlines < SHELL_ROWS + scroll_lines; idx--) {
         if (vterm_buf[idx] == '\n') num_newlines++;
     }
 
-    if (num_newlines == KP_ROWS + scroll_lines) idx += 2;
+    if (num_newlines == SHELL_ROWS + scroll_lines) idx += 2;
     return idx;
 }
 
@@ -209,7 +221,7 @@ void sh_get_cursor_draw_pos(uint64_t* pos_x, uint64_t* pos_y) {
             default: x++;
         }
 
-        if (x == KP_COLS) {
+        if (x == SHELL_COLS) {
             x = 0;
             y++;
         }
@@ -237,26 +249,15 @@ void sh_draw_cursor() {
 }
 
 void sh_draw_frame() {
-    if (framebuffer == NULL) {
-        kernel_log("SHELL: Framebuffer not allocated.  Terminating.");
-        sh_exit();
-        return;
-    }
-    if (font->glyph_height == 0 || font->glyph_width == 0) {
-        kernel_log("SHELL: Font unavailable.  Terminating.");
-        sh_exit();
-        return;
-    }
-
     uint64_t idx = sh_find_frame_idx();
 
-    for (int y = 0; y < KP_ROWS && vterm_buf[idx] != '\0'; y++, idx++) {
+    for (int y = 0; y < SHELL_ROWS && vterm_buf[idx] != '\0'; y++, idx++) {
         int x;
-        for (x = 0; x < KP_COLS && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
-            kp_putc_at_pos(vterm_buf[idx], x, y);
+        for (x = 0; x < SHELL_COLS && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
+            sh_putc_at_pos(vterm_buf[idx], x, y);
         }
-        for (; x < KP_COLS; x++) {
-            kp_putc_at_pos(' ', x, y);
+        for (; x < SHELL_COLS; x++) {
+            sh_putc_at_pos(' ', x, y);
         }
     }
 }
@@ -281,8 +282,8 @@ uint8_t sh_exit() {
 }
 
 uint8_t sh_clear() {
-    kp_clear();
-    memset(vterm_buf, 0, cursor_idx);
+    sh_clear_screen();
+    memset(vterm_buf, 0, sizeof(vterm_buf));
     cursor_idx = 0;
     return 0;
 }
@@ -345,8 +346,10 @@ void sh_process_command() {
 void sh_main() {
     kernel_log("Shell: Starting.");
 
-    kp_clear();
-    cursor_idx = 0;
+#if !DEBUG
+    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
+#endif
+    sh_clear();
 
     keyboard_request_input();
 
@@ -368,7 +371,7 @@ void sh_main() {
     }
     
     keyboard_halt_input();
-    kp_clear();
+    sh_clear_screen();
 
     kernel_log("Shell: Exiting.");
 }

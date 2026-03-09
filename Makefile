@@ -57,7 +57,7 @@ engineos.bin: mkdirs $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/boot.bin $(BUILD_DIR)/
 $(BUILD_DIR)/kernel.elf: $(ASM_OBJS_BUILT) $(OBJS_BUILT)
 	@$(LD) $(LDFLAGS) $(ASM_OBJS_BUILT) $(OBJS_BUILT) -o $@
 
-$(BUILD_DIR)/%.o: %.c %.h
+$(BUILD_DIR)/%.o: %.c $(HDRS)
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/%.o: %.asm
