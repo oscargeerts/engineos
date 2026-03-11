@@ -7,21 +7,33 @@
 #include "../arch/x86/io.h"
 #include "../arch/x86/time.h"
 
-static uint16_t* vram = (uint16_t*)0xb8000;
-static uint16_t* curr_pos = (uint16_t*)0xb8000;
+static uint16_t* curr_pos = VGA_VRAM;
 
 void vga_set_position(uint8_t x, uint8_t y) {
-    curr_pos = vram + y*VGA_COLS + x;
+    curr_pos = VGA_VRAM + y*VGA_COLS + x;
+}
+
+void vga_update_cursor(int x, int y) {
+	uint16_t pos = y * VGA_COLS + x;
+
+	outb(VGA_INDEX_PORT, VGA_CURSOR_POS_LOW);
+	outb(VGA_DATA_PORT, pos & 0xff);
+	outb(VGA_INDEX_PORT, VGA_CURSOR_POS_HIGH);
+	outb(VGA_DATA_PORT, pos >> 8);
 }
 
 void vga_clear() {
+    // A "rep stos" including the cursor position irreversibly disables it;
+    // move cursor to (0, 0) and don't include the first bytes in the clear.
+    vga_update_cursor(0, 0);
+
     __asm__ volatile(
         "push rdi\n\t"
 
-        // memset(vram, 0, 2*VGA_COLS*VGA_ROWS);
+        // memset(VGA_VRAM + 4, 0, 2*(VGA_COLS*VGA_ROWS - 1));
         "xor eax, eax\n\t"
-        "mov edi, 0xb8000\n\t"
-        "mov ecx, 0x1e4\n\t"
+        "mov edi, 0xb8008\n\t"
+        "mov ecx, 0x1e3\n\t"
         "rep stosq\n\t"
 
         "pop rdi;"
@@ -32,13 +44,13 @@ void vga_scroll() {
     __asm__ volatile(
         "push rdi; push rsi\n\t"
 
-        // memmove(vram, vram + VGA_COLS, 2*(VGA_ROWS-1)*VGA_COLS);
+        // memmove(VGA_VRAM, VGA_VRAM + VGA_COLS, 2*(VGA_ROWS-1)*VGA_COLS);
         "mov edi, 0xb8000\n\t"
         "mov esi, 0xb80a0\n\t"
         "mov ecx, 0x1e0\n\t"
         "rep movsq\n\t"
 
-        // memset(vram + (VGA_ROWS-1)*VGA_COLS, 0, 2*VGA_COLS);
+        // memset(VGA_VRAM + (VGA_ROWS-1)*VGA_COLS, 0, 2*VGA_COLS);
         "xor eax, eax\n\t"
         "mov ecx, 0x14\n\t"
         "rep stosq\n\t"
@@ -48,7 +60,7 @@ void vga_scroll() {
 }
 
 void vga_newline() {
-    uint8_t y_pos = (curr_pos - vram) / VGA_COLS;
+    uint8_t y_pos = (curr_pos - VGA_VRAM) / VGA_COLS;
 
     if (y_pos == VGA_ROWS-1) {
         vga_scroll();
@@ -60,7 +72,7 @@ void vga_newline() {
 }
 
 void vga_putc_at_pos(char chr, int x, int y) {
-    vram[VGA_COLS * y + x] = VGA_COLOUR << 8 | chr;
+    VGA_VRAM[VGA_COLS * y + x] = VGA_COLOUR << 8 | chr;
 }
 
 void vga_puts(char* str) {

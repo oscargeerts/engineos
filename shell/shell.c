@@ -18,7 +18,9 @@
 
 #include "../fs/ext4.h"
 
-#if DEBUG
+#define DEBUG_SHELL 1
+
+#if DEBUG_SHELL
 #define SHELL_ROWS VGA_ROWS
 #define SHELL_COLS VGA_COLS
 #define sh_putc_at_pos(chr, x, y) vga_putc_at_pos(chr, x, y);
@@ -237,6 +239,9 @@ void sh_draw_cursor() {
     uint64_t cursor_draw_x = 0, cursor_draw_y = 0;
     sh_get_cursor_draw_pos(&cursor_draw_x, &cursor_draw_y);
 
+#if DEBUG_SHELL
+    vga_update_cursor(cursor_draw_x, cursor_draw_y);
+#else
     uint64_t fb_offset = kp_get_position_fb_offset(cursor_draw_x, cursor_draw_y);
 
     for (uint32_t i = font->glyph_height - CURSOR_HEIGHT; i < font->glyph_height; i++) {
@@ -246,6 +251,7 @@ void sh_draw_cursor() {
     }
 
     sh_cursor_on ^= 1;
+#endif
 }
 
 void sh_draw_frame() {
@@ -346,7 +352,7 @@ void sh_process_command() {
 void sh_main() {
     kernel_log("Shell: Starting.");
 
-#if !DEBUG
+#if !DEBUG_SHELL
     BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
 #endif
     sh_clear();
