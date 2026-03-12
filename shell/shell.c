@@ -6,7 +6,6 @@
 #include "shutils.h"
 
 #include "../kernel/debug.h"
-#include "../kernel/kernel.h"
 #include "../kernel/memory.h"
 #include "../kernel/print.h"
 
@@ -16,9 +15,7 @@
 #include "../drivers/bga.h"
 #include "../drivers/ps2.h"
 
-#include "../fs/ext4.h"
-
-#define DEBUG_SHELL 1
+#define DEBUG_SHELL 0
 
 #if DEBUG_SHELL
 #define SHELL_ROWS VGA_ROWS
@@ -42,7 +39,7 @@ static char cmd_history[MAX_CMD_LEN * MAX_CMD_HISTORY];
 static uint64_t cmd_history_size = 0;
 static uint64_t history_idx = 0;
 
-static char wd[EXT4_MAX_PATH_LEN];
+static char wd[MAX_CMD_LEN];
 
 static int scroll_lines = 0;
 
@@ -269,7 +266,7 @@ void sh_draw_frame() {
 }
 
 void sh_recieve_input() {
-    static uint64_t last_blink_ms = 0;
+    uint64_t last_blink_ms = 0;
     
     sh_cmd_ready = 0;
     while (!sh_cmd_ready) {
@@ -282,21 +279,19 @@ void sh_recieve_input() {
     }
 }
 
-uint8_t sh_exit() {
+void sh_exit() {
     sh_terminated = 1;
-    return 0;
 }
 
-uint8_t sh_clear() {
+void sh_clear() {
     sh_clear_screen();
     memset(vterm_buf, 0, sizeof(vterm_buf));
     cursor_idx = 0;
-    return 0;
 }
 
 int sh_execute_command(char* cmd, int argc, char** argv) {
-    if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) shutdown();
-    if (strcmp(cmd, "c") == 0) return sh_clear();
+    if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) sh_exit();
+    if (strcmp(cmd, "c") == 0) sh_clear();
     if (strcmp(cmd, "cd") == 0) return sh_cd(argc, argv);
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
     if (strcmp(cmd, "x") == 0) return sh_x(argc, argv);
@@ -308,7 +303,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
 
-    char path_buf[EXT4_MAX_PATH_LEN];
+    char path_buf[MAX_CMD_LEN];
     strcpy(path_buf, "/bin/");
     strcat(path_buf, cmd);
     return sys_exec(path_buf, argc, argv);
@@ -356,6 +351,8 @@ void sh_main() {
     BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
 #endif
     sh_clear();
+    memset(cmd_history, 0, sizeof(cmd_history));
+    cmd_history_size = 0;
 
     keyboard_request_input();
 

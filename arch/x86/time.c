@@ -30,8 +30,8 @@ void sleep_ms(uint64_t ms) {
 
 __attribute__((naked)) void PIT_isr_handler() {
     __asm__ volatile(
-        "add %0, %2\n\t"
-        "adc %1, 0\n\t"
+        "add qword ptr %0, %2\n\t"
+        "adc qword ptr %1, 0\n\t"
         "mov al, %3\n\t"
         "out %4, al\n\t"
         "ret"

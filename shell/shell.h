@@ -9,8 +9,6 @@
 #define MAX_CMD_LEN 256
 #define MAX_CMD_HISTORY 256
 
-#define MAX_WD_LEN 1024
-
 #define MAX_VTERM_ROWS 800
 #define VTERM_BUF_SIZE (MAX_VTERM_ROWS*KP_COLS)
 #define VTERM_PADDING 0x1000
@@ -42,8 +40,8 @@ void sh_draw_frame();
 
 void sh_recieve_input();
 
-uint8_t sh_exit();
-uint8_t sh_clear();
+void sh_exit();
+void sh_clear();
 
 int sh_execute_command(char* cmd, int argc, char** argv);
 void sh_process_command();

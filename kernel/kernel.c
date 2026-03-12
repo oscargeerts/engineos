@@ -67,6 +67,5 @@ int main() {
 
     sh_main();
 
-    hang();
-    die();
+    shutdown();
 }

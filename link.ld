@@ -1,7 +1,7 @@
 ENTRY(main)
 MEMORY {
     RAM (rwx): ORIGIN = 0x0, LENGTH = 16384M
-    VGA_MEM (r): ORIGIN = 0xa0000, LENGTH = 128K
+    BIOS_MEM (r): ORIGIN = 0xa0000, LENGTH = 384K
 }
 SECTIONS {
     . = 0x7e00;
@@ -18,9 +18,9 @@ SECTIONS {
         *(.data)
    } > RAM
 
-   .video_memory 0xa0000 (NOLOAD): {
-       . = . + 0x20000;
-   } > VGA_MEM
+   .bios_reserved 0xa0000 (NOLOAD): {
+       . = . + 0x60000;
+   } > BIOS_MEM
 
    .bss ALIGN(0x1000): {
        _bss = .;
