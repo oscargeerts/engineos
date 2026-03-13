@@ -4,6 +4,8 @@
 #include "memory.h"
 #include "debug.h"
 
+static uint64_t __attribute__((aligned(0x1000))) pml4t[PT_ENTRIES];
+static uint64_t __attribute__((aligned(0x1000))) pdpt[PT_ENTRIES];
 static uint64_t __attribute__((aligned(0x1000))) pdt[PT_NUM_PDTS][PT_ENTRIES];
 
 void* memset(void* s, uint8_t c, size_t n){
@@ -84,16 +86,27 @@ char* strcat(char* restrict s1, char* restrict s2) {
 
 void construct_page_tables() {
     kernel_log("MM: Initialising identity mapped page table.");
+    pml4t[0] = (uint64_t)pdpt | 0x7;
 
-    uint64_t* pdpt = (uint64_t*)BOOT_PDPT_ADDR;
-
-    for (uint64_t i = 1; i < PT_NUM_PDTS; i++) {
+    for (uint64_t i = 0; i < PT_NUM_PDTS; i++) {
         pdpt[i] = (uint64_t)&pdt[i] | 0x27;
 
         for (uint64_t j = 0; j < PT_ENTRIES; j++) {
-            pdt[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x87);
+           pdt[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x87);
         }
     }
+
+    pml4t[0x1ff] = (uint64_t)pdpt | 0x7;
+
+    for (uint64_t i = 0; i < PT_NUM_PDTS; i++) {
+        pdpt[0x1fc + i] = (uint64_t)&pdt[i] | 0x27;
+
+        for (uint64_t j = 0; j < PT_ENTRIES; j++) {
+           pdt[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x87);
+        }
+    }
+
+    __asm__ volatile("mov cr3, %0" :: "a"(pml4t));
 
     kernel_log("MM: Initialisation of identity mapped page table complete.");
 }

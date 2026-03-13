@@ -7,7 +7,7 @@
 #define PT_ADDR_MASK 0xffffffffff000
 #define PT_ENTRIES 0x200
 #define PT_ENTRY_SIZE 0x8
-#define PT_NUM_PDTS 0x10
+#define PT_NUM_PDTS 0x4
 #define PAGE_SIZE 0x200000
 
 #define PML4T_ADDR 0x1000

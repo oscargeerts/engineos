@@ -25,7 +25,7 @@ WARNINGS := -Wall -Wextra -Wshadow -Wcast-align -Wwrite-strings \
 			-Wmissing-prototypes -Wmissing-declarations -Wredundant-decls \
 			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
 			-Wno-unused-parameter -Wno-pointer-arith 
-CFLAGS := -Werror -O3 -ggdb3 -ffreestanding -fno-common -mcmodel=large -nostdlib \
+CFLAGS := -Werror -O3 -ggdb3 -ffreestanding -fno-common -mcmodel=kernel -nostdlib \
 		  -masm=intel -mno-red-zone -march=native $(WARNINGS)
 
 LDFLAGS := -T $(LDSCRIPT) -nostdlib

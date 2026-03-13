@@ -17,7 +17,6 @@ static void* parent_rbp = NULL;
 void syscalls_initialise() {
     kernel_log("SYSCALL: Initialising System Call MSRs.");
 
-    MSR_write(MSR_IA32_EFER, MSR_read(MSR_IA32_EFER) | 0x1);
     MSR_write(MSR_IA32_STAR, (USER_DATA_SEG-0x8)<<48 | KERNEL_CODE_SEG<<32);
     MSR_write(MSR_IA32_LSTAR, (uint64_t)syscall_entry);
     MSR_write(MSR_IA32_SFMASK, MSR_read(MSR_IA32_SFMASK) | 0x200);

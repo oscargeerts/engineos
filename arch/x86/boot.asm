@@ -13,22 +13,18 @@
 [org 0x7c00] 
     mov cx, 8                       ; 8*128 == 1024 sectors == 524488 bytes
 disk_read_loop:
-    mov si, dapack                  ; Read sectors from disk; place at 0x100000
+    mov si, dapack                  ; Read sectors from disk; place at 0x7e00
     mov ax, 0x4200
     mov dl, 0x80
     int 0x13
-
     add word [loc_page], 0x1000
     add dword [sector], 0x80
     loop disk_read_loop
 
-    xor ax, ax
-    ;mov es, ax
-    mov edi, PML4T_ADDR             ; Clear page table
-    mov cr3, edi
+    xor eax, eax                    ; Clear page table
+    mov edi, PML4T_ADDR
     mov ecx, PT_SIZE
     rep stosd
-    mov edi, cr3
 
     mov dword [PML4T_ADDR], 0x2007  ; Link first entries of each table
     mov dword [PDPT_ADDR], 0x3007
@@ -42,28 +38,30 @@ setloop:
     add edi, PT_ENTRY_SIZE
     loop setloop
 
-    mov eax, cr4                    ; Enable paging with PAE
-    or eax, 0x20
+    mov eax, cr4                    ; Enable PAE, PGE, OSXSAVE, FXSAVE/FXRSTOR, and SSE/AVX exceptions
+    or eax, 0x406a0
     mov cr4, eax
 
-    mov ecx, 0xc0000080             ; Set long mode bit in MSR
+    mov ecx, 0xc0000080             ; Enable syscall/sysret and long mode
     rdmsr
-    or eax, 0x100
+    or eax, 0x101
     wrmsr
-    
-    mov eax, cr0                    ; Enable paging, compatibility mode and SSE
-    and eax, 0xfffffffb
+
+    mov eax, PML4T_ADDR             ; Enable paging, compatibility mode and SSE
+    mov cr3, eax
+    mov eax, cr0
     or eax, 0x80000003
     mov cr0, eax
 
-    mov eax, cr4                    ; Enable OSXSAVE, FXSAVE/FXRSTOR, and SSE/AVX exceptions
-    or eax, 0x40600
-    mov cr4, eax
+    xor ecx, ecx                    ; Enable x87/SSE/AVX
+    xgetbv
+    or al, 7
+    xsetbv
 
     CODE_SEG equ code_desc - gdt
     DATA_SEG equ data_desc - gdt
 
-    cli                             ; Enable long mode and far jump to 64-bit code
+    cli                             ; Far jump to 64-bit code segment
     lgdt [gdtr]
     jmp CODE_SEG:start_long_mode
 
@@ -109,20 +107,9 @@ start_long_mode:
     mov fs, ax
     mov gs, ax
     
-    mov ebp, 0x3ffffff0
+    mov ebp, 0x3ffffff0             ; Set kernel stack
     mov esp, ebp
     mov ss, ax
-
-    xor ecx, ecx                    ; Enable x87/SSE/AVX
-    xgetbv
-    or al, 7
-    xsetbv
-
-    mov rax, 0x0454044f044f0442     ; Display boot message to screen
-    xor eax, eax
-    mov edi, 0xb8000
-    mov ecx, 0x1f4
-    rep stosq
 
     jmp 0x7e00
 
