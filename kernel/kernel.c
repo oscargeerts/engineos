@@ -65,10 +65,7 @@ int main() {
 
     kernel_log("Kernel: Initialised.");
 
-    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
-    memset((void*)0xffffffffc0000000, 0xff, 3440*1440*4);
+    sh_main();
 
-    //sh_main();
-
-    //shutdown();
+    shutdown();
 }

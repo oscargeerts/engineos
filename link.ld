@@ -1,40 +1,35 @@
 ENTRY(main)
 MEMORY {
-    RAM (rwx): ORIGIN = 0x0, LENGTH = 16384M
-    BIOS_MEM (r): ORIGIN = 0xa0000, LENGTH = 384K
+    ROM (rwx): ORIGIN = 0xffffffff80100000, LENGTH = 2047M
+    /*BIOS_MEM (r): ORIGIN = 0xffffffff800a0000, LENGTH = 384K*/
 }
 SECTIONS {
-    . = 0x7e00;
+    . = 0xffffffff80100000;
 
-    .text (0x7e00): {
-        build/arch/x86/kernel_entry.o(.text)
+    .text : ALIGN(0x1000) {
         _code = .;
         *(.text)
         *(.rodata*)
-    } > RAM
+    } > ROM
 
-   .data ALIGN(0x1000): {
+    .data : ALIGN(0x1000) {
         _data = .;
         *(.data)
-   } > RAM
+    } > ROM
 
-   .bios_reserved 0xa0000 (NOLOAD): {
-       . = . + 0x60000;
-   } > BIOS_MEM
-
-   .bss ALIGN(0x1000): {
-       _bss = .;
-       *(.bss)
+    .bss : ALIGN(0x1000) {
+        _bss = .;
+        *(.bss)
 
         *(COMMON)
-   } > RAM
+    } > ROM
 
-    .lbss ALIGN(0x1000): {
-       _lbss = .;
-       *(.lbss)
+    .lbss : ALIGN(0x1000) {
+        _lbss = .;
+        *(.lbss)
 
         *(COMMON)
-   } > RAM
+    } > ROM
 
-   _end = .;
+    _end = .;
 }

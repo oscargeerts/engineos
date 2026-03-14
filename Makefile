@@ -1,6 +1,6 @@
 DIRS := kernel arch/x86 drivers fs shell
 BUILD_DIR := build
-BUILD_DIRS := $(BUILD_DIR) $(BUILD_DIR)/mount $(addprefix $(BUILD_DIR)/, $(DIRS))
+BUILD_DIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(DIRS))
 
 SRCS := $(shell find $(DIRS) -type f -name "*.c")
 HDRS := $(shell find $(DIRS) -type f -name "*.h")
@@ -50,7 +50,7 @@ run: engineos.bin
 
 engineos.bin: mkdirs $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/boot.bin $(BUILD_DIR)/root.img
 	@objcopy -O binary build/kernel.elf build/kernel.bin
-	@cat build/boot.bin build/kernel.bin > build/bootpartition.bin
+	@cat init/bootloader.bin build/kernel.elf > build/bootpartition.bin
 	@truncate build/bootpartition.bin -s %1048576
 	@cat build/bootpartition.bin build/root.img > $@
 
