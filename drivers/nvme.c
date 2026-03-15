@@ -87,10 +87,10 @@ int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp) 
 
     uint32_t irq_vector = 0, flags = NVME_QUEUE_CONTIGUOUS;
 
-    void* compq_cmd_data[2] = {comp->addr, NULL};
+    void* compq_cmd_data[2] = {get_paddr(comp->addr), NULL};
     uint32_t compq_cmd_specific[6] = {(NVME_QUEUE_SIZE - 1) << 16 | queue_id, irq_vector << 16 | flags, 0, 0, 0, 0};
 
-    void* submq_cmd_data[2] = {subm->addr, NULL};
+    void* submq_cmd_data[2] = {get_paddr(subm->addr), NULL};
     uint32_t submq_cmd_specific[6] = {(NVME_QUEUE_SIZE - 1) << 16 | queue_id, queue_id << 16 | flags, 0, 0, 0, 0};
 
     int submq_status = nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_COMP_QUEUE_OPCODE, 0, compq_cmd_data, compq_cmd_specific);
@@ -108,10 +108,10 @@ int nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
     memset(prp_list, 0, NVME_PAGE_SIZE);
 
     for (int i = 0; i*8 < blocks; i++) {
-        prp_list[i] = buf + (i + 1) * NVME_PAGE_SIZE;
+        prp_list[i] = get_paddr(buf + (i + 1) * NVME_PAGE_SIZE);
     }
 
-    void* data[2] = {buf, prp_list};
+    void* data[2] = {get_paddr(buf), get_paddr(prp_list)};
     uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
 
     errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific) == -1,
@@ -140,8 +140,8 @@ int nvme_initialise(uint8_t bus, uint8_t dev) {
 
     nvme_disable_controller();
 
-    nvme_regs->ASQ = admin_subm_queue.addr;
-    nvme_regs->ACQ = admin_comp_queue.addr;
+    nvme_regs->ASQ = get_paddr(admin_subm_queue.addr);
+    nvme_regs->ACQ = get_paddr(admin_comp_queue.addr);
     nvme_regs->AQA = admin_comp_queue.size << 16 | admin_subm_queue.size;
     nvme_regs->CC = 0x00460000;
 

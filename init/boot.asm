@@ -106,10 +106,6 @@ start_long_mode:
     mov es, ax
     mov fs, ax
     mov gs, ax
-    
-    mov ebp, 0x3ffffff0             ; Set kernel stack
-    mov esp, ebp
-    mov ss, ax
 
     jmp 0x7e00
 

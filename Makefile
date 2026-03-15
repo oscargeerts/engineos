@@ -1,12 +1,16 @@
 DIRS := kernel arch/x86 drivers fs shell
+INIT_DIRS := init
 BUILD_DIR := build
-BUILD_DIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(DIRS))
+BUILD_DIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(INIT_DIRS)) $(addprefix $(BUILD_DIR)/, $(DIRS))
 
 SRCS := $(shell find $(DIRS) -type f -name "*.c")
 HDRS := $(shell find $(DIRS) -type f -name "*.h")
-
-BOOTASM := $(shell find $(DIRS) -type f -name "boot.asm")
 ASM_SRCS := $(shell find $(DIRS) -type f -name "*.asm" -not -name "boot.asm")
+
+BOOTASM := $(shell find $(INIT_DIRS) -type f -name "boot.asm")
+INIT_SRCS := $(shell find $(INIT_DIRS) -type f -name "*.c")
+INIT_HDRS := $(shell find $(INIT_DIRS) -type f -name "*.h")
+INIT_ASM_SRCS := $(shell find $(INIT_DIRS) -type f -name "*.asm" -not -name "boot.asm")
 
 LDSCRIPT := link.ld
 
@@ -16,6 +20,11 @@ OBJS := $(patsubst %.c,%.o,$(SRCS))
 OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(SRCS))
 ASM_OBJS := $(patsubst %.asm,%.o,$(ASM_SRCS))
 ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(ASM_SRCS))
+
+INIT_OBJS := $(patsubst %.c,%.o,$(INIT_SRCS))
+INIT_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(INIT_SRCS))
+INIT_ASM_OBJS := $(patsubst %.asm,%.o,$(INIT_ASM_SRCS))
+INIT_ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(INIT_ASM_SRCS))
 
 CC := x86_64-elf-gcc
 LD := x86_64-elf-ld
@@ -29,6 +38,7 @@ CFLAGS := -Werror -O3 -ggdb3 -ffreestanding -fno-common -mcmodel=kernel -nostdli
 		  -masm=intel -mno-red-zone -march=native $(WARNINGS)
 
 LDFLAGS := -T $(LDSCRIPT) -nostdlib
+INIT_LDFLAGS := -Ttext 0x7e00 -nostdlib
 
 ASMFLAGS := -f elf64
 
@@ -48,13 +58,19 @@ all: engineos.bin
 run: engineos.bin
 	@$(QEMU) $(QEMUFLAGS)
 
-engineos.bin: mkdirs $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/boot.bin $(BUILD_DIR)/root.img
+engineos.bin: mkdirs $(BUILD_DIR)/boot.bin $(BUILD_DIR)/init.elf $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img
+	@objcopy -O binary build/init.elf build/init.bin
 	@objcopy -O binary build/kernel.elf build/kernel.bin
-	@cat init/bootloader.bin build/kernel.elf > build/bootpartition.bin
+	@cat build/boot.bin build/init.bin > build/bootloader.bin
+	@truncate build/bootloader.bin -s 33792
+	@cat build/bootloader.bin build/kernel.elf > build/bootpartition.bin
 	@truncate build/bootpartition.bin -s %1048576
 	@cat build/bootpartition.bin build/root.img > $@
 
-$(BUILD_DIR)/kernel.elf: $(ASM_OBJS_BUILT) $(OBJS_BUILT)
+$(BUILD_DIR)/init.elf: $(INIT_ASM_OBJS_BUILT) $(INIT_OBJS_BUILT)
+	@$(LD) $(INIT_LDFLAGS) $(INIT_ASM_OBJS_BUILT) $(INIT_OBJS_BUILT) -o $@
+
+$(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(ASM_OBJS_BUILT) $(OBJS_BUILT)
 	@$(LD) $(LDFLAGS) $(ASM_OBJS_BUILT) $(OBJS_BUILT) -o $@
 
 $(BUILD_DIR)/%.o: %.c $(HDRS)

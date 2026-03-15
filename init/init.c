@@ -70,7 +70,6 @@ void construct_higher_half_page_tables(uint64_t* pml4t, uint64_t* pdpt, uint64_t
            pdts[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x87);
         }
     }
-    __asm__ volatile("mov cr3, %0" :: "a"(pml4t));
 
     pml4t[0x1ff] = (uint64_t)pdpt | 0x7;
     for (uint64_t i = 0; i < 2; i++) {
@@ -119,24 +118,18 @@ void* elf_load_kernel(void* kernelbuf) {
     
     elf_load_psegments(kernelbuf, hdr, phdrs);
 
-    elf_shdr_t* shdrs = (void*)hdr + (uint64_t)hdr->shdr_offset;
-    elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
-    char* string_table = kernelbuf + str_table_shdr->offset;
-
-    elf_sym_t* symtab = kernelbuf + elf_find_section_offset(string_table, hdr, shdrs, ".symtab");
-    char* strtab = kernelbuf + elf_find_section_offset(string_table, hdr, shdrs, ".strtab");
-
-    return (void*)elf_find_symbol(hdr, phdrs, symtab, strtab, "main");
+    return (void*)hdr->pentry_offset;
 }
 
 __attribute__((noreturn)) void init() {
-    uint64_t __attribute__((aligned(0x1000))) pml4t[PT_ENTRIES];
-    uint64_t __attribute__((aligned(0x1000))) pdpt[PT_ENTRIES];
-    uint64_t __attribute__((aligned(0x1000))) pdts[PT_NUM_PDTS][PT_ENTRIES];
+    static uint64_t __attribute__((aligned(0x1000))) pml4t[PT_ENTRIES];
+    static uint64_t __attribute__((aligned(0x1000))) pdpt[PT_ENTRIES];
+    static uint64_t __attribute__((aligned(0x1000))) pdts[PT_NUM_PDTS][PT_ENTRIES];
 
     construct_higher_half_page_tables(pml4t, pdpt, pdts);
 
-    void (*kernel_main)(void) = elf_load_kernel((void*)0x8c00);
+    void (*kernel_main)(void) = elf_load_kernel((void*)0x10000);
+    __asm__ volatile("mov rsp, 0xfffffffffffffff8");
     (*kernel_main)();
 
     __builtin_unreachable();
