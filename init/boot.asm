@@ -11,14 +11,14 @@
 %define PDT_ADDR 0x3000
 
 [org 0x7c00] 
-    mov cx, 8                       ; 8*128 == 1024 sectors == 524488 bytes
+    mov cl, 8                       ; 8*128 == 1024 sectors == 524488 bytes
 disk_read_loop:
     mov si, dapack                  ; Read sectors from disk; place at 0x7e00
-    mov ax, 0x4200
+    mov ah, 0x42
     mov dl, 0x80
     int 0x13
-    add word [loc_page], 0x1000
-    add dword [sector], 0x80
+    add byte [loc_page + 1], 0x10
+    add word [sector], 0x80
     loop disk_read_loop
 
     xor eax, eax                    ; Clear page table
@@ -26,12 +26,12 @@ disk_read_loop:
     mov ecx, PT_SIZE
     rep stosd
 
-    mov dword [PML4T_ADDR], 0x2007  ; Link first entries of each table
-    mov dword [PDPT_ADDR], 0x3007
+    mov word [PML4T_ADDR], 0x2007   ; Link first entries of each table
+    mov word [PDPT_ADDR], 0x3007
 
     mov edi, PDT_ADDR               ; Populate page table
-    mov ebx, 0x87
-    mov ecx, PT_ENTRIES
+    mov bl, 0x87
+    mov cx, PT_ENTRIES
 setloop:
     mov dword [edi], ebx
     add ebx, PAGE_SIZE
@@ -44,7 +44,7 @@ setloop:
 
     mov ecx, 0xc0000080             ; Enable syscall/sysret and long mode
     rdmsr
-    or eax, 0x101
+    or ax, 0x101
     wrmsr
 
     mov eax, PML4T_ADDR             ; Enable paging, compatibility mode and SSE
@@ -63,7 +63,7 @@ setloop:
 
     cli                             ; Far jump to 64-bit code segment
     lgdt [gdtr]
-    jmp CODE_SEG:start_long_mode
+    jmp CODE_SEG:0x7e00;start_long_mode
 
 ALIGN 4
 dapack:                             ; Data structure for disk reads
@@ -75,7 +75,7 @@ loc_offset:
 loc_page:
     dw 0x0000                       ; Segment
 sector:
-    dq 1
+    db 1
 
 gdt:                                ; Global descriptor table
 null_desc:
@@ -99,15 +99,15 @@ dw gdtr-gdt - 1
 dd gdt
 
 
-[bits 64]
-start_long_mode:
-    mov ax, DATA_SEG                ; Set up segment registers for data segment
-    mov ds, ax
-    mov es, ax
-    mov fs, ax
-    mov gs, ax
+;[bits 64]
+;start_long_mode:
+    ;mov ax, DATA_SEG               ; Set up segment registers for data segment
+    ;mov ds, ax
+    ;mov es, ax
+    ;mov fs, ax
+    ;mov gs, ax
 
-    jmp 0x7e00
+    ;jmp 0x7e00
 
     times 510 - ($-$$) db 0         ; Fill the rest of the boot sector with zeros
     dw 0xaa55                       ; Boot signature

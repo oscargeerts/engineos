@@ -46,42 +46,7 @@ typedef struct __attribute__((packed)) {
     uint64_t alignment;
 } elf_phdr_t;
 
-typedef struct __attribute__((packed)) {
-    uint32_t name_idx;
-    uint32_t type;
-    uint64_t flags;
-    void* vaddr;
-    uint64_t offset;
-    uint64_t size;
-    uint32_t link;
-    uint32_t info;
-    uint64_t alignment;
-    uint64_t entry_size;
-} elf_shdr_t;
-
-typedef struct __attribute__((packed)) {
-    uint32_t name;
-    uint8_t info;
-    uint8_t other;
-    uint16_t sh_idx;
-    uint64_t value;
-    uint64_t size;
-} elf_sym_t;
-
-void* memset(void* s, uint8_t c, size_t n);
-void* memcpy(void* restrict dst, const void* restrict src, size_t n);
-void* memmove(void* dst, const void* src, size_t n);
-int memcmp(const void* s1, const void* s2, size_t n);
-
-int strlen(const char* str);
-int strcmp(const char* s1, const char* s2);
-
 void construct_higher_half_page_tables(uint64_t* pml4t, uint64_t* pdpt, uint64_t pdts[][PT_ENTRIES]);
-
-uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label);
-uint64_t elf_find_symbol(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_sym_t* symtab, char* strtab, const char* label);
-
-int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
 
 void* elf_load_kernel(void* kernelbuf);
 
