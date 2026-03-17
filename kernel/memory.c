@@ -80,6 +80,35 @@ char* strcat(char* restrict s1, char* restrict s2) {
     return strcpy(s1 + strlen(s1), s2) - strlen(s1);
 }
 
+void parse_memory_map() {
+    static const char* types[MMAP_NUM_TYPES+1] = {"\0", "Free", "Reserved", "ACPI reclaimable", "ACPI NVS", "Bad"};
+
+    kernel_log("VMM: Parsing physical memory map:");
+
+    mmap_entry_t* mmap = (void*)BOOT_MMAP_ADDR;
+    uint64_t total_free = 0, total_reserved = 0;
+    for (int i = 0; mmap[i].type; i++) {
+        void* base = mmap[i].base;
+        void* limit = base + mmap[i].len;
+        uint32_t type = mmap[i].type;
+
+        switch (type) {
+            case MMAP_TYPE_FREE:
+                total_free += mmap[i].len;
+                break;
+            case MMAP_TYPE_RESERVED:
+                while (mmap[i+1].type == MMAP_TYPE_RESERVED) i++;
+                limit = mmap[i+1].base;
+                total_reserved += limit - base;
+                break;
+        }
+
+        kernel_log("%x-%x (%s)", base, limit - 1, types[type]);
+    }
+
+    kernel_log("VMM: Total memory: %d bytes free (%d bytes reserved)", total_free, total_reserved);
+}
+
 void* get_paddr(void* vaddr) {
     return (void*)((uint64_t)vaddr & 0x7fffffff);
 }
@@ -89,7 +118,7 @@ void* get_vaddr(void* paddr) {
 }
 
 void construct_page_tables() {
-    kernel_log("MM: Initialising identity mapped page table.");
+    kernel_log("VMM: Initialising identity mapped page table.");
 
     static uint64_t pdts[PT_NUM_PDTS][PT_ENTRIES];
     
@@ -98,12 +127,12 @@ void construct_page_tables() {
     uint64_t* pdpt = (void*)(pml4t[0] & ~0xfff);
 
     for (uint64_t i = 0; i < PT_NUM_PDTS; i++) {
-        pdpt[i] = (uint64_t)get_paddr(pdts + i) | 0x7;
+        pdpt[i] = (uint64_t)get_paddr(pdts + i) | 0x3;
 
         for (uint64_t j = 0; j < PT_ENTRIES; j++) {
-            pdts[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x87);
+            pdts[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x83);
         }
     }
 
-    kernel_log("MM: Initialisation of identity mapped page table complete.");
+    kernel_log("VMM: Initialisation of identity mapped page table complete.");
 }

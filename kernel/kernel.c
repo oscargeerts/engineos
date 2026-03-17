@@ -52,6 +52,7 @@ int main() {
 
     GDT_load();
 
+    parse_memory_map();
     construct_page_tables();
 
     syscalls_initialise();

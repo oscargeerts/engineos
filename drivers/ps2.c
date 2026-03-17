@@ -131,7 +131,7 @@ void print_keyboard_state() {
 uint8_t key_pressed(uint8_t key) {
     uint8_t is_control_key = key & IS_CONTROL_KEY;
 
-    if (is_control_key) return keyboard_state.control_state >> (key & 0x7f) & 1;
+    if (is_control_key) return keyboard_state.control_state >> (key & 0x3f) & 1;
 
     return keyboard_state.chars_state >> key & 1;
 }
@@ -153,15 +153,15 @@ void update_keyboard_state(uint8_t key) {
 
     if (key == CKEY_CAPS_LOCK) {
         if (released) return;
-        keyboard_state.control_state ^= 1U << (key & 0x7f);
+        keyboard_state.control_state ^= 1U << (key & 0x3f);
         return;
     }
     
     if (is_control_key) {
         if (released) {
-            keyboard_state.control_state &= ~(1U << (key & 0x7f));
+            keyboard_state.control_state &= ~(1U << (key & 0x3f));
         } else {
-            keyboard_state.control_state |= 1U << (key & 0x7f);
+            keyboard_state.control_state |= 1U << (key & 0x3f);
         }
     } else {
         if (released) {

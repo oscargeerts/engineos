@@ -4,6 +4,9 @@
 %define PT_ENTRY_SIZE 0x8
 %define PAGE_SIZE 0x200000
 
+%define MMAP_MAGIC 0x534D4150
+%define MMAP_INT_ID 0xe820
+
 ; Pointers to page table
 %define PML4T_ADDR 0x1000
 %define PDPT_ADDR 0x2000
@@ -57,6 +60,19 @@ setloop:
     add ebx, PAGE_SIZE
     add edi, PT_ENTRY_SIZE
     loop setloop
+
+    mov di, 0x6000
+    xor ebx, ebx
+    mov edx, MMAP_MAGIC
+detect_memory_loop:
+    mov ax, MMAP_INT_ID
+    mov cl, 24
+    int 0x15
+
+    add di, cx
+
+    test ebx, ebx
+    jnz detect_memory_loop
 
     mov eax, cr4                    ; Enable PAE, PGE, OSXSAVE, FXSAVE/FXRSTOR, and SSE/AVX exceptions
     or eax, 0x406a0
@@ -140,14 +156,13 @@ load_phdr:                          ; For each program header, copy data to load
     mov ecx, dword [rax + SIZE_OFFSET]
 
     rep movsb                       ; Copy data
-
 skip_phdr:
     add ax, PHDR_SIZE
     pop rcx
     loop load_phdr
 
     xor esp, esp                    ; Set rsp to 0xffffffffffffff8 in three bytes
-    push 0
+    push rax
 
     mov rax, [KERNEL_MAIN_PTR]      ; Jump to kernel main(); we're alive.
     jmp rax
