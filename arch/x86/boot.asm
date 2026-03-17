@@ -1,6 +1,5 @@
 ; Constants
 %define PT_SIZE 0x1000
-%define PT_ADDR_MASK 0xffffffffff000
 %define PT_ENTRIES 0x200
 %define PT_ENTRY_SIZE 0x8
 %define PAGE_SIZE 0x200000
@@ -8,7 +7,22 @@
 ; Pointers to page table
 %define PML4T_ADDR 0x1000
 %define PDPT_ADDR 0x2000
-%define PDT_ADDR 0x3000
+%define PDT_ADDR 0x3000             ; Two PDTs stored contiguously here
+
+; Pointers to Kernel and Kernel ELF header fields
+%define KERNEL_ELF_ADDR 0x7e00
+%define KERNEL_MAIN_PTR KERNEL_ELF_ADDR + 0x18
+%define PHDR_OFFSET_PTR KERNEL_ELF_ADDR + 0x20
+%define NUM_PHDRS_PTR KERNEL_ELF_ADDR + 0x38
+%define PHDR_SIZE 0x38
+
+; ELF Program header offsets and constants
+%define TYPE_OFFSET 0x0
+%define FILE_OFFSET_OFFSET 0x8
+%define LOAD_ADDR_OFFSET 0x10
+%define SIZE_OFFSET 0x20
+%define ELF_PHDR_TYPE_LOAD 1
+
 
 [org 0x7c00] 
     mov cl, 8                       ; 8*128 == 1024 sectors == 524488 bytes
@@ -21,17 +35,23 @@ disk_read_loop:
     add word [sector], 0x80
     loop disk_read_loop
 
-    xor eax, eax                    ; Clear page table
+    xor al, al                      ; Clear page tables and set cr3
     mov edi, PML4T_ADDR
-    mov ecx, PT_SIZE
-    rep stosd
+    mov cr3, edi
+    mov cx, 4*PT_SIZE
+    rep stosb
 
-    mov word [PML4T_ADDR], 0x2007   ; Link first entries of each table
+    mov word [PML4T_ADDR], 0x2007   ; Identity map low 2GB and higher-half map to negative 2GB
+    mov word [PML4T_ADDR + 0xff8], 0x2007
+
     mov word [PDPT_ADDR], 0x3007
+    mov word [PDPT_ADDR + 0x8], 0x4007
+    mov word [PDPT_ADDR + 0xff0], 0x3007
+    mov word [PDPT_ADDR + 0xff8], 0x4007
 
-    mov edi, PDT_ADDR               ; Populate page table
+    mov edi, PDT_ADDR               ; Populate page tables
     mov bl, 0x87
-    mov cx, PT_ENTRIES
+    mov cx, 2*PT_ENTRIES
 setloop:
     mov dword [edi], ebx
     add ebx, PAGE_SIZE
@@ -47,9 +67,7 @@ setloop:
     or ax, 0x101
     wrmsr
 
-    mov eax, PML4T_ADDR             ; Enable paging, compatibility mode and SSE
-    mov cr3, eax
-    mov eax, cr0
+    mov eax, cr0                    ; Enable paging, compatibility mode and SSE
     or eax, 0x80000003
     mov cr0, eax
 
@@ -63,7 +81,7 @@ setloop:
 
     cli                             ; Far jump to 64-bit code segment
     lgdt [gdtr]
-    jmp CODE_SEG:0x7e00;start_long_mode
+    jmp CODE_SEG:start_long_mode
 
 ALIGN 4
 dapack:                             ; Data structure for disk reads
@@ -75,11 +93,11 @@ loc_offset:
 loc_page:
     dw 0x0000                       ; Segment
 sector:
-    db 1
+    dw 1
 
 gdt:                                ; Global descriptor table
 null_desc:
-    dq 0 
+    dq 0
 code_desc:
     dw 0xffff                       ; First 16 bits of limit
     dw 0x0000                       ; First 24 bits of base
@@ -99,15 +117,40 @@ dw gdtr-gdt - 1
 dd gdt
 
 
-;[bits 64]
-;start_long_mode:
-    ;mov ax, DATA_SEG               ; Set up segment registers for data segment
-    ;mov ds, ax
-    ;mov es, ax
-    ;mov fs, ax
-    ;mov gs, ax
+[bits 64]
+[default ABS]
+start_long_mode:
+    mov ax, DATA_SEG                ; Set up segment registers for data segment
+    mov ss, ax
 
-    ;jmp 0x7e00
+    mov eax, dword [PHDR_OFFSET_PTR]; Load Kernel via ELF
+    add eax, KERNEL_ELF_ADDR        ; rax == kernel_addr + hdr->phdr_offset
+
+    mov cx, word [NUM_PHDRS_PTR]
+load_phdr:                          ; For each program header, copy data to load address
+    push rcx
+    cmp byte [rax + TYPE_OFFSET], ELF_PHDR_TYPE_LOAD
+    jne skip_phdr
+
+    mov rdi, qword [rax + LOAD_ADDR_OFFSET]
+
+    mov esi, dword [rax + FILE_OFFSET_OFFSET]
+    add esi, KERNEL_ELF_ADDR        ; File address is an offset; add base address
+
+    mov ecx, dword [rax + SIZE_OFFSET]
+
+    rep movsb                       ; Copy data
+
+skip_phdr:
+    add ax, PHDR_SIZE
+    pop rcx
+    loop load_phdr
+
+    xor esp, esp                    ; Set rsp to 0xffffffffffffff8 in three bytes
+    push 0
+
+    mov rax, [KERNEL_MAIN_PTR]      ; Jump to kernel main(); we're alive.
+    jmp rax
 
     times 510 - ($-$$) db 0         ; Fill the rest of the boot sector with zeros
     dw 0xaa55                       ; Boot signature

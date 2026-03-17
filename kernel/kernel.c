@@ -52,7 +52,7 @@ int main() {
 
     GDT_load();
 
-    //construct_page_tables();
+    construct_page_tables();
 
     syscalls_initialise();
 
