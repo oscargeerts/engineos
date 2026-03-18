@@ -30,11 +30,11 @@ void BGA_set_res(uint64_t width, uint64_t height, uint8_t bpp) {
 }
 
 void* BGA_get_framebuffer(uint8_t bus, uint8_t dev) {
-    void* fb = (void*)((uint64_t)PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & ~(0xf));
+    uint64_t fb = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & ~0xf;
 
     kernel_log("BGA: Framebuffer found at %x.", fb);
 
-    return fb;
+    return get_vaddr(fb);
 }
 
 void BGA_initialise(uint8_t bus, uint8_t dev) {

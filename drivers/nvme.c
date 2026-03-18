@@ -27,10 +27,10 @@ void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
 
-    void* addr = (void*)((bar1 << 32) | (bar0 & 0xfffffff0));
+    uint64_t addr = (bar1 << 32) | (bar0 & 0xfffffff0);
 
     kernel_log("NVMe: Found base address at %x.", addr);
-    return addr;
+    return get_vaddr(addr);
 }
 
 void nvme_disable_controller() {
@@ -107,8 +107,8 @@ int nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
     static __attribute__((aligned(NVME_PAGE_SIZE))) void* prp_list[NVME_PAGE_SIZE];
     memset(prp_list, 0, NVME_PAGE_SIZE);
 
-    for (int i = 0; i*8 < blocks; i++) {
-        prp_list[i] = get_paddr(buf + (i + 1) * NVME_PAGE_SIZE);
+    for (int i = 1; i*8 <= blocks; i++) {
+        prp_list[i-1] = get_paddr(buf + i * NVME_PAGE_SIZE);
     }
 
     void* data[2] = {get_paddr(buf), get_paddr(prp_list)};

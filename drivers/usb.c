@@ -19,11 +19,11 @@ void* xhci_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
     
-    void* addr = (void*)((bar1 << 32) | (bar0 & 0xfffffff0));
+    uint64_t addr = (bar1 << 32) | (bar0 & ~0xf);
 
     kernel_log("XHCI: Found base address at %x.", addr);
 
-    return addr;
+    return get_vaddr(addr);
 }
 
 void xhci_initialise(uint8_t bus, uint8_t dev) {

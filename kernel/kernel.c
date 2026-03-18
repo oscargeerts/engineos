@@ -52,8 +52,7 @@ int main() {
 
     GDT_load();
 
-    parse_memory_map();
-    construct_page_tables();
+    VMM_remap_phys_mem((void*)VMM_PHYS_MEM_ADDR);
 
     syscalls_initialise();
 

@@ -2,6 +2,7 @@
 
 #include "pci.h"
 #include "debug.h"
+#include "memory.h"
 
 #include "../arch/x86/io.h"
 
@@ -83,10 +84,10 @@ void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, func, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, func, PCI_BAR1_OFFSET);
 
-    void* msi_table = (void*)(((bar1 << 32) | bar0) + msi_x_table_offset);
+    uint64_t msi_table = (bar1 << 32) | bar0 | msi_x_table_offset;
 
     kernel_log("PCI: MSI-X table found at %x.", msi_table);
-    return msi_table;
+    return get_vaddr(msi_table);
 }
 
 uint8_t PCI_is_single_bus() {

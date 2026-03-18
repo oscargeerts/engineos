@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #define PT_SIZE 0x1000
-#define PT_ADDR_MASK 0xffffffffff000
 #define PT_ENTRIES 0x200
 #define PT_ENTRY_SIZE 0x8
 #define PT_NUM_PDTS 0x4
@@ -22,11 +21,56 @@
 #define MMAP_TYPE_ACPI_NVS 4
 #define MMAP_TYPE_BAD 5
 
+#define VMM_KERNEL_BASE_ADDR 0xffffffff80000000
+#define VMM_PHYS_MEM_ADDR 0xffff800000000000
+
+#define PT_ENTRY_ADDR_MASK 0x0000ffffff000
+
+#define PDP_ADDR_MASK 0x0000fc0000000
+#define PD_ADDR_MASK 0x0000fffe00000
+#define PT_ADDR_MASK 0x0000ffffff000
+
+#define PDP_OFFSET_MASK 0x3fffffff
+#define PD_OFFSET_MASK 0x1fffff
+#define PT_OFFSET_MASK 0xfff
+
 typedef struct __attribute__((packed)) {
     void* base;
     uint64_t len;
     uint32_t type;
 } mmap_entry_t;
+
+typedef union {
+    uint64_t raw;
+    struct __attribute__((packed)) {
+        uint64_t present:1;
+        uint64_t writable:1;
+        uint64_t privileged:1;
+        uint64_t write_through_caching:1;
+        uint64_t cache_disabled:1;
+        uint64_t accessed:1;
+        uint64_t free1:1;
+        uint64_t size:1;
+        uint64_t free2:4;
+        uint64_t addr:36;
+        uint64_t reserved:4;
+        uint64_t free3:10;
+        uint64_t no_exec:1;
+    };
+} pt_entry_t;
+
+typedef union {
+    void* ptr;
+    uint64_t raw;
+    struct __attribute__((packed)) {
+        uint64_t offset:12;
+        uint64_t pt:9;
+        uint64_t pd:9;
+        uint64_t pdp:9;
+        uint64_t pml4:9;
+        uint64_t reserved:16;
+    };
+} vaddr_t;
 
 void* memset(void* s, uint8_t c, size_t n);
 void* memcpy(void* restrict dst, const void* restrict src, size_t n);
@@ -40,9 +84,9 @@ int strcmp(const char* s1, const char* s2);
 int strncmp(const char* s1, const char* s2, size_t n);
 char* strcat(char* restrict s1, char* restrict s2);
 
-void parse_memory_map();
+void* get_vaddr_static(uint64_t paddr);
+void* get_vaddr(uint64_t paddr);
+void* get_paddr(void* vaddr_ptr);
 
-void* get_vaddr(void* paddr);
-void* get_paddr(void* vaddr);
-
-void construct_page_tables();
+uint64_t VMM_parse_bios_mmap();
+void VMM_remap_phys_mem(void* vaddr);

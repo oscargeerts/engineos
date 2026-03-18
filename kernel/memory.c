@@ -80,10 +80,47 @@ char* strcat(char* restrict s1, char* restrict s2) {
     return strcpy(s1 + strlen(s1), s2) - strlen(s1);
 }
 
-void parse_memory_map() {
-    static const char* types[MMAP_NUM_TYPES+1] = {"\0", "Free", "Reserved", "ACPI reclaimable", "ACPI NVS", "Bad"};
+void* get_vaddr_static(uint64_t paddr) {
+    return (void*)paddr + VMM_KERNEL_BASE_ADDR;
+}
+
+void* get_vaddr(uint64_t paddr) {
+    return (void*)paddr + VMM_PHYS_MEM_ADDR;
+}
+
+void* get_paddr(void* vaddr_ptr) {
+    vaddr_t vaddr = (vaddr_t)vaddr_ptr;
+
+    uint64_t cr3 = 0;
+    __asm__ volatile("mov %0, cr3" : "+r"(cr3));
+    pt_entry_t* pml4t = get_vaddr_static(cr3);
+
+    pt_entry_t* pdpt = get_vaddr_static(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
+    if (pdpt[vaddr.pdp].size) {
+        uint64_t frame = pdpt[vaddr.pdp].raw & PDP_ADDR_MASK;
+        uint64_t offset = vaddr.raw & PDP_OFFSET_MASK;
+        return (void*)(frame + offset); // 1GB page
+    }
+
+    pt_entry_t* pdt = get_vaddr_static(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
+    if (pdt[vaddr.pd].size) {
+        uint64_t frame = pdt[vaddr.pd].raw & PD_ADDR_MASK;
+        uint64_t offset = vaddr.raw & PD_OFFSET_MASK;
+        return (void*)(frame + offset); // 2MB page
+    }
+
+    pt_entry_t* pt = get_vaddr_static(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
+    uint64_t frame = pt[vaddr.pdp].raw & PT_ADDR_MASK;
+    uint64_t offset = vaddr.raw & PT_OFFSET_MASK;
+    return (void*)(frame + offset); // 4KB page
+}
+
+uint64_t VMM_parse_bios_mmap() {
+    static const char* types[MMAP_NUM_TYPES+1] = {"", "Free", "Reserved", "ACPI reclaimable", "ACPI NVS", "Bad"};
 
     kernel_log("VMM: Parsing physical memory map:");
+
+    uint64_t phys_mem_limit = 0;
 
     mmap_entry_t* mmap = (void*)BOOT_MMAP_ADDR;
     uint64_t total_free = 0, total_reserved = 0;
@@ -103,36 +140,33 @@ void parse_memory_map() {
                 break;
         }
 
+        phys_mem_limit = (uint64_t)limit;
         kernel_log("%x-%x (%s)", base, limit - 1, types[type]);
     }
 
     kernel_log("VMM: Total memory: %d bytes free (%d bytes reserved)", total_free, total_reserved);
+    return phys_mem_limit;
 }
 
-void* get_paddr(void* vaddr) {
-    return (void*)((uint64_t)vaddr & 0x7fffffff);
-}
+void VMM_remap_phys_mem(void* vaddr_ptr) {
+    static uint64_t pdpt[PT_ENTRIES];
 
-void* get_vaddr(void* paddr) {
-    return (void*)((uint64_t)paddr | 0xffffffff80000000);
-}
+    vaddr_t vaddr = (vaddr_t)vaddr_ptr;
 
-void construct_page_tables() {
-    kernel_log("VMM: Initialising identity mapped page table.");
+    kernel_log("VMM: Mapping physical memory to %x", vaddr);
 
-    static uint64_t pdts[PT_NUM_PDTS][PT_ENTRIES];
-    
+    uint64_t phys_mem_limit = VMM_parse_bios_mmap();
+
     uint64_t* pml4t = NULL;
     __asm__ volatile("mov %0, cr3" : "+r"(pml4t));
-    uint64_t* pdpt = (void*)(pml4t[0] & ~0xfff);
+    pml4t[vaddr.pml4] = (uint64_t)get_paddr(pdpt) | 0x3;
 
-    for (uint64_t i = 0; i < PT_NUM_PDTS; i++) {
-        pdpt[i] = (uint64_t)get_paddr(pdts + i) | 0x3;
-
-        for (uint64_t j = 0; j < PT_ENTRIES; j++) {
-            pdts[i][j] = (uint64_t)(i<<30 | PAGE_SIZE*j | 0x83);
-        }
+    for (uint64_t i = 0; i < phys_mem_limit >> 30; i++) {
+        pdpt[i] = i << 30 | 0x83;
     }
 
-    kernel_log("VMM: Initialisation of identity mapped page table complete.");
+    // Remove initial identity mapping
+    pml4t[0] = 0;
+
+    kernel_log("VMM: Mapped physical memory to %x", vaddr);
 }

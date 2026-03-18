@@ -12,6 +12,9 @@
 %define PDPT_ADDR 0x2000
 %define PDT_ADDR 0x3000             ; Two PDTs stored contiguously here
 
+; Pointer to BIOS memory map dump location
+%define MMAP_ADDR 0x6000
+
 ; Pointers to Kernel and Kernel ELF header fields
 %define KERNEL_ELF_ADDR 0x7e00
 %define KERNEL_MAIN_PTR KERNEL_ELF_ADDR + 0x18
@@ -61,16 +64,14 @@ setloop:
     add edi, PT_ENTRY_SIZE
     loop setloop
 
-    mov di, 0x6000
+    mov di, MMAP_ADDR               ; Retrieve memory map from BIOS
     xor ebx, ebx
     mov edx, MMAP_MAGIC
 detect_memory_loop:
     mov ax, MMAP_INT_ID
     mov cl, 24
     int 0x15
-
     add di, cx
-
     test ebx, ebx
     jnz detect_memory_loop
 
