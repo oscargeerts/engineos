@@ -32,11 +32,13 @@ void vga_clear() {
 
         // memset(VGA_VRAM + 4, 0, 2*(VGA_COLS*VGA_ROWS - 1));
         "xor eax, eax\n\t"
-        "mov edi, 0xb8008\n\t"
+        "mov rdi, %0\n\t"
         "mov ecx, 0x1e3\n\t"
         "rep stosq\n\t"
 
         "pop rdi;"
+        :
+        : "i"(VGA_VRAM + 4)
     );
 }
 
@@ -45,8 +47,8 @@ void vga_scroll() {
         "push rdi; push rsi\n\t"
 
         // memmove(VGA_VRAM, VGA_VRAM + VGA_COLS, 2*(VGA_ROWS-1)*VGA_COLS);
-        "mov edi, 0xb8000\n\t"
-        "mov esi, 0xb80a0\n\t"
+        "mov rdi, %0\n\t"
+        "mov rsi, %1\n\t"
         "mov ecx, 0x1e0\n\t"
         "rep movsq\n\t"
 
@@ -56,6 +58,8 @@ void vga_scroll() {
         "rep stosq\n\t"
 
         "pop rsi; pop rdi;"
+        :
+        : "i"(VGA_VRAM), "i"(VGA_VRAM + VGA_COLS)
     );
 }
 

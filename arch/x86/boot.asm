@@ -30,12 +30,11 @@
 %define ELF_PHDR_TYPE_LOAD 1
 
 
-[org 0x7c00] 
-    mov cl, 8                       ; 8*128 == 1024 sectors == 524488 bytes
+[org 0x7c00]
+    mov cx, 8                       ; 8*128 == 1024 sectors == 524488 bytes
 disk_read_loop:
     mov si, dapack                  ; Read sectors from disk; place at 0x7e00
-    mov ah, 0x42
-    mov dl, 0x80
+    mov ax, 0x4200
     int 0x13
     add byte [loc_page + 1], 0x10
     add word [sector], 0x80
@@ -162,11 +161,9 @@ skip_phdr:
     pop rcx
     loop load_phdr
 
-    xor esp, esp                    ; Set rsp to 0xffffffffffffff8 in three bytes
-    push rax
-
     mov rax, [KERNEL_MAIN_PTR]      ; Jump to kernel main(); we're alive.
-    jmp rax
+    xor esp, esp
+    call rax
 
     times 510 - ($-$$) db 0         ; Fill the rest of the boot sector with zeros
     dw 0xaa55                       ; Boot signature
