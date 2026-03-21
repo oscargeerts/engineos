@@ -52,7 +52,7 @@ int main() {
 
     GDT_load();
 
-    VMM_remap_phys_mem((void*)VMM_PHYS_MEM_ADDR);
+    VMM_initialise();
 
     syscalls_initialise();
 

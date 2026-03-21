@@ -15,7 +15,7 @@
 #include "../drivers/bga.h"
 #include "../drivers/ps2.h"
 
-#define DEBUG_SHELL 1
+#define DEBUG_SHELL 0
 
 #if DEBUG_SHELL
 #define SHELL_ROWS VGA_ROWS

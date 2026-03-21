@@ -2,7 +2,7 @@
 
 #define ENABLE_LOGGING 1
 
-#define DEBUG 1
+#define DEBUG 0
 
 #define QEMU 1
 #define QEMU_STDOUT_PORT 0xe9

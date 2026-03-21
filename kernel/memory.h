@@ -34,6 +34,7 @@
 #define PD_OFFSET_MASK 0x1fffff
 #define PT_OFFSET_MASK 0xfff
 
+
 typedef struct __attribute__((packed)) {
     void* base;
     uint64_t len;
@@ -72,6 +73,13 @@ typedef union {
     };
 } vaddr_t;
 
+typedef enum {
+    PAGE_SIZE_4KB = 0x1000,
+    PAGE_SIZE_2MB = 0x200000,
+    PAGE_SIZE_1GB = 0x40000000
+} page_size_t;
+
+
 void* memset(void* s, uint8_t c, size_t n);
 void* memcpy(void* restrict dst, const void* restrict src, size_t n);
 void* memmove(void* dst, const void* src, size_t n);
@@ -85,8 +93,12 @@ int strncmp(const char* s1, const char* s2, size_t n);
 char* strcat(char* restrict s1, char* restrict s2);
 
 void* get_vaddr_static(uint64_t paddr);
+void* get_paddr_static(void* vaddr_ptr);
 void* get_vaddr(uint64_t paddr);
 void* get_paddr(void* vaddr_ptr);
 
 uint64_t VMM_parse_bios_mmap();
-void VMM_remap_phys_mem(void* vaddr);
+void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size);
+int VMM_initialise();
+
+int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
