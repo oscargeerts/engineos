@@ -60,8 +60,8 @@ int main() {
 
     PS2_initialise();
 
-    ext4_set_partition(ROOTFS_PARTITION_LBA);
-    kp_load_font("/font/inconsolata.bin");
+    //ext4_set_partition(ROOTFS_PARTITION_LBA);
+    //kp_load_font("/font/inconsolata.bin");
 
     kernel_log("Kernel: Initialised.");
 

@@ -2,9 +2,9 @@
 
 #define ENABLE_LOGGING 1
 
-#define DEBUG 0
+#define DEBUG 1
 
-#define QEMU 1
+#define QEMU 0
 #define QEMU_STDOUT_PORT 0xe9
 
 #define VGA_VRAM ((uint16_t*)0xffffffff800b8000)

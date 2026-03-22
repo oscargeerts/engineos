@@ -15,7 +15,7 @@
 #include "../drivers/bga.h"
 #include "../drivers/ps2.h"
 
-#define DEBUG_SHELL 0
+#define DEBUG_SHELL 1
 
 #if DEBUG_SHELL
 #define SHELL_ROWS VGA_ROWS
@@ -306,7 +306,8 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     char path_buf[MAX_CMD_LEN];
     strcpy(path_buf, "/bin/");
     strcat(path_buf, cmd);
-    return sys_exec(path_buf, argc, argv);
+    return -1;
+    //return sys_exec(path_buf, argc, argv);
 }
 
 void sh_process_command() {
@@ -362,6 +363,11 @@ void sh_main() {
     uint64_t boot_seconds = boot_time / 1000;
     char boot_ms_str[4] = {(boot_time / 100 % 10) + '0', (boot_time / 10 % 10) + '0', boot_time % 10 + '0', '\0'};
     sh_printf("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);
+
+    sh_printf("system:%s# ", wd);
+    cmd_buf_idx = cursor_idx;
+    sh_printf("pciprobe");
+    sh_process_command();
 
     while (!sh_terminated) {
         sh_printf("system:%s# ", wd);

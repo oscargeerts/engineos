@@ -30,14 +30,22 @@
 %define ELF_PHDR_TYPE_LOAD 1
 
 
+[bits 16]
 [org 0x7c00]
-    mov cx, 8                       ; 8*128 == 1024 sectors == 524488 bytes
+    xor eax, eax
+    mov ds, ax
+    mov ss, ax
+    mov es, ax
+    mov sp, 0x7c00
+
+    mov cx, 16                      ; 16*64 == 1024 sectors == 524488 bytes
 disk_read_loop:
     mov si, dapack                  ; Read sectors from disk; place at 0x7e00
-    mov ax, 0x4200
+    mov ah, 0x42
     int 0x13
-    add byte [loc_page + 1], 0x10
-    add word [sector], 0x80
+
+    add byte [loc_page + 1], 0x08
+    add word [sector], 0x40
     loop disk_read_loop
 
     xor al, al                      ; Clear page tables and set cr3
@@ -80,11 +88,11 @@ detect_memory_loop:
 
     mov ecx, 0xc0000080             ; Enable syscall/sysret and long mode
     rdmsr
-    or ax, 0x101
+    or eax, 0x901
     wrmsr
 
     mov eax, cr0                    ; Enable paging, compatibility mode and SSE
-    or eax, 0x80000003
+    or eax, 0x80010013
     mov cr0, eax
 
     xor ecx, ecx                    ; Enable x87/SSE/AVX
@@ -99,17 +107,86 @@ detect_memory_loop:
     lgdt [gdtr]
     jmp CODE_SEG:start_long_mode
 
+; DEBUG: Prints string pointed at by 'si' to TTY
+;print:
+;    pushad
+;    mov ah, 0x0e
+;    xor bx, bx
+;print_loop:
+;    lodsb
+;
+;    int 0x10
+;
+;    test al, al
+;    jne print_loop
+;print_done:
+;    popad
+;    ret
+
+; DEBUG: Prints 'eax' in decimal to TTY
+;print_decimal:
+;    pushad
+;    xor cx, cx
+;    mov ebx, 10
+;store_decimal_loop:
+;    xor dx, dx
+;    div ebx
+;    push dx ; divide input number by 10, push remainder (i.e., digit) to stack
+;
+;    inc cx
+;    test eax, eax
+;    jne store_decimal_loop
+;print_decimal_loop:
+;    pop ax
+;    add ax, 0x0e30 ; ah = 0x0e, al = int + '0'
+;    int 0x10
+;    loop print_decimal_loop
+;print_decimal_done:
+;    mov al, 0x0d
+;    int 0x10
+;    mov al, 0x0a
+;    int 0x10
+;    popad
+;    ret
+
+
+; DEBUG: Prints hex values to VGA text-mode screen (0-f -> a-p)
+;    mov rax, 0x0700070007000700
+;    mov edi, 0xb8000
+;    mov ecx, 0x1f4
+;    rep stosq
+;
+;    mov r8, 0x7e00
+;    mov edx, 0xb801e
+;    mov ecx, 16
+;oloop:
+;    mov rax, [r8]
+;    push rcx
+;    mov ecx, 16
+;iloop:
+;    mov bl, al
+;    and bl, 0xf
+;    add bl, 0x61
+;    mov [edx], bl
+;    sub edx, 2
+;    shr rax, 4
+;    loop iloop
+;    add r8, 0x8000
+;    add edx, 0xc0
+;    pop rcx
+;    loop oloop
+
 ALIGN 4
 dapack:                             ; Data structure for disk reads
-    db 0x18                         ; sizeof(dapack)
+    db 0x10                         ; sizeof(dapack)
     db 0
-    dw 0x80                         ; 128 sectors per read
+    dw 0x40                         ; 64 sectors per read
 loc_offset:
     dw 0x7e00                       ; Offset
 loc_page:
     dw 0x0000                       ; Segment
 sector:
-    dw 1
+    dq 0x1
 
 gdt:                                ; Global descriptor table
 null_desc:
@@ -162,7 +239,7 @@ skip_phdr:
     loop load_phdr
 
     mov rax, [KERNEL_MAIN_PTR]      ; Jump to kernel main(); we're alive.
-    xor esp, esp
+    mov rsp, 0xffffffff80007c00
     call rax
 
     times 510 - ($-$$) db 0         ; Fill the rest of the boot sector with zeros

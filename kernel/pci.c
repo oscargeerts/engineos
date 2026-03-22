@@ -104,7 +104,7 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
                 goto done;
             case PCI_DEVICE_NVME:
                 kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
-                nvme_initialise(bus, dev);
+                //nvme_initialise(bus, dev);
                 break;
             case PCI_DEVICE_XHCI:
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
