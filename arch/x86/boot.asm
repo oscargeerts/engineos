@@ -239,7 +239,7 @@ skip_phdr:
     loop load_phdr
 
     mov rax, [KERNEL_MAIN_PTR]      ; Jump to kernel main(); we're alive.
-    mov rsp, 0xffffffff80007c00
+    xor esp, esp
     call rax
 
     times 510 - ($-$$) db 0         ; Fill the rest of the boot sector with zeros

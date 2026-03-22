@@ -10,6 +10,8 @@
 
 uint32_t* framebuffer = NULL;
 
+#if QEMU
+
 uint16_t BGA_read_register(uint8_t idx) {
     outw(BOCHS_INDEX_PORT, idx);
     return inw(BOCHS_DATA_PORT);
@@ -46,3 +48,5 @@ void BGA_initialise(uint8_t bus, uint8_t dev) {
 
     kernel_log("BGA: Initialisation complete.");
 }
+
+#endif // QEMU

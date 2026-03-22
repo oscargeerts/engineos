@@ -6,6 +6,7 @@
 #include "shutils.h"
 
 #include "../kernel/debug.h"
+#include "../kernel/kernel.h"
 #include "../kernel/memory.h"
 #include "../kernel/print.h"
 
@@ -15,7 +16,12 @@
 #include "../drivers/bga.h"
 #include "../drivers/ps2.h"
 
+#define DEBUG_SHELL 0
+
+#if !QEMU
+#undef DEBUG_SHELL
 #define DEBUG_SHELL 1
+#endif
 
 #if DEBUG_SHELL
 #define SHELL_ROWS VGA_ROWS
@@ -290,7 +296,7 @@ void sh_clear() {
 }
 
 int sh_execute_command(char* cmd, int argc, char** argv) {
-    if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) sh_exit();
+    if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) shutdown();
     if (strcmp(cmd, "c") == 0) sh_clear();
     if (strcmp(cmd, "cd") == 0) return sh_cd(argc, argv);
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
@@ -306,12 +312,15 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
     char path_buf[MAX_CMD_LEN];
     strcpy(path_buf, "/bin/");
     strcat(path_buf, cmd);
-    return -1;
-    //return sys_exec(path_buf, argc, argv);
+#if QEMU
+    return sys_exec(path_buf, argc, argv);
+#else
+    return SH_NOT_FOUND;
+#endif
 }
 
-void sh_process_command() {
-    kernel_log("Shell: Recieved command \"%s\".", vterm_buf + cmd_buf_idx);
+void sh_process_command(char* cmd) {
+    kernel_log("Shell: Recieved command \"%s\".", cmd);
 
     char cmd_buf[MAX_CMD_LEN + 1];
     memset(cmd_buf, 0, MAX_CMD_LEN + 1);
@@ -319,10 +328,10 @@ void sh_process_command() {
     char* argv[MAX_ARGS + 1];
     memset(argv, 0, (MAX_ARGS + 1) * sizeof(char*));
 
-    if (vterm_buf[cmd_buf_idx] == '\0') {sh_printf("\n"); return;}
+    if (*cmd == '\0') {sh_printf("\n"); return;}
     cursor_idx += strlen(vterm_buf + cursor_idx);
 
-    memcpy(cmd_buf, vterm_buf + cmd_buf_idx, MAX_CMD_LEN);
+    memcpy(cmd_buf, cmd, MAX_CMD_LEN);
 
     if (strcmp(cmd_buf, cmd_history + (cmd_history_size-1) * MAX_CMD_LEN) != 0) sh_add_cmd_to_history();
 
@@ -338,7 +347,7 @@ void sh_process_command() {
 
     sh_printf("\n");
 
-    if (sh_execute_command(cmd_buf, argc, argv) != -1) return;
+    if (sh_execute_command(cmd_buf, argc, argv) != SH_NOT_FOUND) return;
 
     sh_printf("%s: Command not found.  Try again.\n", cmd_buf);
     kernel_log("Shell: %s: Command not found.", cmd_buf);
@@ -364,11 +373,6 @@ void sh_main() {
     char boot_ms_str[4] = {(boot_time / 100 % 10) + '0', (boot_time / 10 % 10) + '0', boot_time % 10 + '0', '\0'};
     sh_printf("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);
 
-    sh_printf("system:%s# ", wd);
-    cmd_buf_idx = cursor_idx;
-    sh_printf("pciprobe");
-    sh_process_command();
-
     while (!sh_terminated) {
         sh_printf("system:%s# ", wd);
 
@@ -376,7 +380,7 @@ void sh_main() {
 
         sh_draw_frame();
         sh_recieve_input();
-        sh_process_command();
+        sh_process_command(vterm_buf + cmd_buf_idx);
     }
     
     keyboard_halt_input();

@@ -15,6 +15,8 @@
 
 #define MAX_ARGS 16
 
+#define SH_NOT_FOUND -2
+
 void sh_key_update(uint8_t key);
 void sh_handle_control_keys(uint8_t key);
 void sh_backspace();
@@ -44,5 +46,5 @@ void sh_exit();
 void sh_clear();
 
 int sh_execute_command(char* cmd, int argc, char** argv);
-void sh_process_command();
+void sh_process_command(char* cmd);
 void sh_main();

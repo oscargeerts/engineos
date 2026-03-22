@@ -112,12 +112,11 @@ void lprintf(const char* fmt, ...) {
     len += vsprintf(buf + len, fmt, args);
     buf[len] = '\n';
 
-#if DEBUG
-    vga_puts(buf);
-#endif
 #if QEMU
     for (int i = 0; buf[i]; i++) {
         outb(QEMU_STDOUT_PORT, buf[i]);
     }
+#else
+    vga_puts(buf);
 #endif
 }

@@ -104,7 +104,9 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
                 goto done;
             case PCI_DEVICE_NVME:
                 kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
-                //nvme_initialise(bus, dev);
+#if QEMU
+                nvme_initialise(bus, dev);
+#endif
                 break;
             case PCI_DEVICE_XHCI:
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
@@ -112,7 +114,9 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
                 break;
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
+#if QEMU
                 if (PCI_get_vendor_device_info(bus, dev) == PCI_BGA_VENDOR_DEVICE) BGA_initialise(bus, dev);
+#endif
                 break;
             default:
                 kernel_log("PCI: Found Unknown PCI device (Class %d, Subclass %d, Prog IF %d) at bus = %d, device = %d", 
