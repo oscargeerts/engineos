@@ -6,6 +6,7 @@
 #include "pci.h"
 #include "print.h"
 
+#include "../arch/x86/acpi.h"
 #include "../arch/x86/gdt.h"
 #include "../arch/x86/io.h"
 #include "../arch/x86/interrupts.h"
@@ -53,6 +54,8 @@ int main() {
     GDT_load();
 
     VMM_initialise();
+
+    ACPI_initialise();
 
     syscalls_initialise();
 

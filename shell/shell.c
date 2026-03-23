@@ -360,9 +360,7 @@ void sh_main() {
 #if !DEBUG_SHELL
     BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
 #endif
-    sh_clear();
-    memset(cmd_history, 0, sizeof(cmd_history));
-    cmd_history_size = 0;
+    sh_clear_screen();
 
     keyboard_request_input();
 
