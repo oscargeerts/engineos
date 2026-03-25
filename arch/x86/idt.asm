@@ -107,9 +107,9 @@ isr_err_stub    30 ; Security Exception
 isr_no_err_stub 31 ; Reserved
 
 isr_PIT_stub: ; PIT
-    pushall
+    push rax
     call PIT_isr_handler
-    popall
+    pop rax
     iretq
 
 isr_keyboard_stub:          ; Keyboard Interupt

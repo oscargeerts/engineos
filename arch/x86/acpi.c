@@ -7,8 +7,20 @@
 
 #include "../../shell/shell.h"
 
-static rsdp_t* rsdp;
-static xsdt_entry_t* xsdt;
+#if QEMU
+#define ACPI_XSDT_ENTRY_SIZE 4
+typedef uint32_t xsdt_hdr_t;
+#else
+#define ACPI_XSDT_ENTRY_SIZE 8
+typedef uint64_t xsdt_hdr_t;
+#endif
+
+static rsdp_t* rsdp = NULL;
+static sdt_hdr_t* xsdt = NULL;
+static sdt_hdr_t* fadt = NULL;
+static sdt_hdr_t* madt = NULL;
+static sdt_hdr_t* dsdt = NULL;
+static sdt_hdr_t* ssdt = NULL;
 
 int ACPI_get_RSDP() {
     kernel_log("ACPI: Locating Root System Descriptor Pointer.");
@@ -23,6 +35,7 @@ int ACPI_get_RSDP() {
         return 0;
     }
 
+    kernel_log("ACPI: Fatal: RSDP not found.");
     return -1;
 }
 
@@ -38,10 +51,35 @@ int ACPI_get_XSDT() {
     return 0;
 }
 
+int ACPI_load_table(sdt_hdr_t** table, const char* signature) {
+    kernel_log("ACPI: Locating table with signature \"%s\".", signature);
+
+    uint32_t key = *(uint32_t*)signature;
+
+    int num_entries = (xsdt->length - sizeof(*xsdt)) / ACPI_XSDT_ENTRY_SIZE;
+    for (int i = 0; i < num_entries; i++) {
+        xsdt_hdr_t* curr = (void*)xsdt + sizeof(*xsdt) + i*ACPI_XSDT_ENTRY_SIZE;
+        sdt_hdr_t* curr_table = get_vaddr(*curr);
+
+        if (curr_table->signature != key) continue;
+
+        *table = curr_table;
+        return 0;
+    }
+
+    kernel_log("ACPI: Table \"%s\" not found.", signature);
+    return -1;
+}
+
 int ACPI_initialise() {
     kernel_log("ACPI: Initialising.");
 
     errorif(ACPI_get_XSDT() == -1, "ACPI: Could not locate XSDT.");
+
+    ACPI_load_table(&fadt, "FACP");
+    ACPI_load_table(&madt, "APIC");
+    ACPI_load_table(&dsdt, "DSDT");
+    ACPI_load_table(&ssdt, "SSDT");
 
     return 0;
 }

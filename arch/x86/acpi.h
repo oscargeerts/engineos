@@ -29,10 +29,11 @@ typedef struct __attribute__((packed)) {
     uint32_t oem_revision;
     uint32_t creator_id;
     uint32_t creater_revision;
-    uint64_t contents;
-} xsdt_entry_t;
+} sdt_hdr_t;
 
 int ACPI_get_RSDP();
 int ACPI_get_XSDT();
+
+int ACPI_load_table(sdt_hdr_t** table, const char* signature);
 
 int ACPI_initialise();

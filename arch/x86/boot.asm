@@ -9,7 +9,7 @@
 %define PDPT2_ADDR 0x3000
 
 ; Pointer to BIOS memory map dump location
-%define MMAP_ADDR 0x6000
+%define MMAP_ADDR 0x4000
 
 ; Pointers to Kernel and Kernel ELF header fields
 %define KERNEL_ELF_ADDR 0x7e00
@@ -113,7 +113,7 @@ detect_memory_loop:
 ;    xor cx, cx
 ;    mov ebx, 10
 ;store_decimal_loop:
-;    xor dx, dx
+;    xor edx, edx
 ;    div ebx
 ;    push dx ; divide input number by 10, push remainder (i.e., digit) to stack
 ;
