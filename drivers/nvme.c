@@ -6,8 +6,6 @@
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
 
-#include "../arch/x86/time.h"
-
 static volatile nvme_regs_t* nvme_regs = NULL;
 static volatile nvme_doorbell_t* nvme_doorbells = NULL;
 
@@ -122,6 +120,7 @@ int nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
 }
 
 int nvme_write(void* buf, uint64_t lba, uint16_t blocks) {
+#if QEMU
     void* data[2] = {buf, (void*)(((uint64_t)buf + NVME_PAGE_SIZE) & ~(0xfffULL))};
     uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
 
@@ -129,6 +128,7 @@ int nvme_write(void* buf, uint64_t lba, uint16_t blocks) {
             "NVMe: Failed to write %d blocks at LBA %d from %x", blocks, lba, buf);
 
     kernel_log("NVMe: Wrote %d blocks at LBA %d from %x", blocks, lba, buf);
+#endif
     return 0;
 }
 

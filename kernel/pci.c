@@ -2,6 +2,7 @@
 
 #include "pci.h"
 #include "debug.h"
+#include "kernel.h"
 #include "memory.h"
 
 #include "../arch/x86/io.h"
@@ -90,8 +91,9 @@ void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
     return get_vaddr(msi_table);
 }
 
-uint8_t PCI_is_single_bus() {
-    return (PCI_read_at_offset(0, 0, 1, 0) == -1U);
+void PCI_probe_bridge(uint8_t bus, uint8_t dev) {
+    uint8_t secondary_bus = PCI_read_at_offset(bus, dev, 0, PCI_BUSES_OFFSET) >> 8 & 0xff;
+    PCI_probe_devices_on_bus(secondary_bus);
 }
 
 void PCI_probe_devices_on_bus(uint8_t bus) {
@@ -101,16 +103,20 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
     for (uint16_t dev = 0; dev < PCI_MAX_DEVICES_PER_BUS; dev++) {
         switch ((device_type = PCI_get_device_type(bus, dev))) {
             case PCI_DEVICE_NONE:
-                goto done;
+                break;
+            case PCI_DEVICE_BRIDGE:
+                kernel_log("PCI: Found PCI-to-PCI bridge at bus = %d, device = %d", bus, dev);
+                PCI_probe_bridge(bus, dev);
+                break;
             case PCI_DEVICE_NVME:
                 kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
-#if QEMU
                 nvme_initialise(bus, dev);
-#endif
                 break;
             case PCI_DEVICE_XHCI:
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
+#if QEMU
                 xhci_initialise(bus, dev);
+#endif
                 break;
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
@@ -132,11 +138,7 @@ done:
 void PCI_probe_devices() {
     kernel_log("PCI: Probing devices.");
 
-    uint16_t num_buses = PCI_is_single_bus() ? 1 : PCI_MAX_BUSES;
-
-    for (uint16_t bus = 0; bus < num_buses; bus++) {
-        PCI_probe_devices_on_bus(bus);
-    }
+    PCI_probe_devices_on_bus(0);
 
     kernel_log("PCI: Found all available devices.");
 }

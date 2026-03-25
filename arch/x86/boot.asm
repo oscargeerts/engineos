@@ -1,16 +1,12 @@
 ; Constants
 %define PT_SIZE 0x1000
-%define PT_ENTRIES 0x200
-%define PT_ENTRY_SIZE 0x8
-%define PAGE_SIZE 0x200000
-
 %define MMAP_MAGIC 0x534D4150
 %define MMAP_INT_ID 0xe820
 
 ; Pointers to page table
 %define PML4T_ADDR 0x1000
-%define PDPT_ADDR 0x2000
-%define PDT_ADDR 0x3000             ; Two PDTs stored contiguously here
+%define PDPT1_ADDR 0x2000
+%define PDPT2_ADDR 0x3000
 
 ; Pointer to BIOS memory map dump location
 %define MMAP_ADDR 0x6000
@@ -48,45 +44,33 @@ disk_read_loop:
     add word [sector], 0x40
     loop disk_read_loop
 
-    xor al, al                      ; Clear page tables and set cr3
-    mov edi, PML4T_ADDR
-    mov cr3, edi
-    mov cx, 4*PT_SIZE
-    rep stosb
+    mov ax, PML4T_ADDR              ; Set cr3 to highest level page table
+    mov cr3, eax
 
-    mov word [PML4T_ADDR], 0x2007   ; Identity map low 2GB and higher-half map to negative 2GB
+    mov word [PML4T_ADDR], 0x3007   ; Identity map low 1GB and higher-half map to negative 2GB
     mov word [PML4T_ADDR + 0xff8], 0x2007
 
-    mov word [PDPT_ADDR], 0x3007
-    mov word [PDPT_ADDR + 0x8], 0x4007
-    mov word [PDPT_ADDR + 0xff0], 0x3007
-    mov word [PDPT_ADDR + 0xff8], 0x4007
-
-    mov edi, PDT_ADDR               ; Populate page tables
-    mov bl, 0x87
-    mov cx, 2*PT_ENTRIES
-setloop:
-    mov dword [edi], ebx
-    add ebx, PAGE_SIZE
-    add edi, PT_ENTRY_SIZE
-    loop setloop
+    mov word [PDPT2_ADDR], 0x87
+    mov word [PDPT1_ADDR + 0xff0], 0x87
+    mov dword [PDPT1_ADDR + 0xff8], 0x40000087
 
     mov di, MMAP_ADDR               ; Retrieve memory map from BIOS
     xor ebx, ebx
+    xor ecx, ecx
     mov edx, MMAP_MAGIC
 detect_memory_loop:
     mov ax, MMAP_INT_ID
-    mov cl, 24
+    mov cl, 20
     int 0x15
     add di, cx
     test ebx, ebx
     jnz detect_memory_loop
 
-    mov eax, cr4                    ; Enable PAE, PGE, OSXSAVE, FXSAVE/FXRSTOR, and SSE/AVX exceptions
-    or eax, 0x406a0
+    mov eax, cr4                    ; Enable PSE, PAE, PGE, OSXSAVE, FXSAVE/FXRSTOR, and SSE/AVX exceptions
+    or eax, 0x406b0
     mov cr4, eax
 
-    mov ecx, 0xc0000080             ; Enable syscall/sysret and long mode
+    mov ecx, 0xc0000080             ; Enable syscall/sysret, long mode, and NX-pages
     rdmsr
     or eax, 0x901
     wrmsr

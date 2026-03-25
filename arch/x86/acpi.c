@@ -34,8 +34,6 @@ int ACPI_get_XSDT() {
     xsdt = get_vaddr(rsdp->xsdt_paddr);
     if ((void*)rsdp->xsdt_paddr == NULL) xsdt = get_vaddr(rsdp->rsdt_paddr);
 
-    sh_printf_no_draw("%x\n", xsdt);
-
     kernel_log("ACPI: Extended System Descriptor Table found at %x.", xsdt);
     return 0;
 }

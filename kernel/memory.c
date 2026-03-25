@@ -131,6 +131,7 @@ uint64_t VMM_parse_bios_mmap() {
     for (int i = 0; mmap[i].type; i++) {
         void* base = mmap[i].base;
         void* limit = base + mmap[i].len;
+        if (limit == NULL) break;
         uint32_t type = mmap[i].type;
 
         switch (type) {
@@ -138,8 +139,6 @@ uint64_t VMM_parse_bios_mmap() {
                 total_free += mmap[i].len;
                 break;
             case MMAP_TYPE_RESERVED:
-                while (mmap[i+1].type == MMAP_TYPE_RESERVED) i++;
-                limit = mmap[i+1].base;
                 total_reserved += limit - base;
                 break;
         }
@@ -176,6 +175,8 @@ int VMM_initialise() {
 
     // Remove initial identity mapping
     pml4t[0].raw = 0;
+
+    __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
 
     kernel_log("VMM: Initialised.");
 
