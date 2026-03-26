@@ -34,6 +34,7 @@ typedef struct __attribute__((packed)) {
 } msi_x_table_entry_t;
 
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
+void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint8_t val);
 
 uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
 uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev);

@@ -6,6 +6,10 @@
 #define BIOS_EXT_DATA_LIMIT 0x100000
 #define ACPI_RSDP_SIGNATURE 0x2052545020445352 // "RSD PTR "
 
+#define ACPI_ADDRSPACE_SYSTEM_MEMORY 0
+#define ACPI_ADDRSPACE_SYSTEM_IO 1
+#define ACPI_ADDRSPACE_PCI_CONFIG 2
+
 typedef struct __attribute__((packed)) {
     uint64_t signature;
     uint8_t checksum;
@@ -31,9 +35,86 @@ typedef struct __attribute__((packed)) {
     uint32_t creater_revision;
 } sdt_hdr_t;
 
+typedef struct __attribute__((packed)) {
+    uint8_t addr_space;
+    uint8_t bit_width;
+    uint8_t bit_offset;
+    uint8_t access_size;
+    uint64_t paddr;
+} acpi_gas_t;
+
+typedef struct __attribute__((packed)) {
+    sdt_hdr_t hdr;
+
+    uint32_t firmware_ctrl;
+    uint32_t dsdt;
+
+    uint8_t rsvd1;
+
+    uint8_t profile;
+    uint16_t sci_int_vector;
+    uint32_t smi_cmd_port;
+
+    uint8_t acpi_enable;
+    uint8_t acpi_disable;
+    uint8_t s4_bios_req;
+    uint8_t pstate_ctrl;
+
+    uint32_t pm1a_event_block;
+    uint32_t pm1b_event_block;
+    uint32_t pm1a_ctrl_block;
+    uint32_t pm1b_ctrl_block;
+    uint32_t pm2_ctrl_block;
+    uint32_t pm_timer_block;
+    uint32_t gpe0_block;
+    uint32_t gpe1_block;
+
+    uint8_t pm1_event_len;
+    uint8_t pm1_ctrl_len;
+    uint8_t pm2_ctrl_len;
+    uint8_t pm_timer_len;
+    uint8_t gpe0_len;
+    uint8_t gpe1_len;
+
+    uint8_t gpe1_base;
+    uint8_t cstate_ctrl;
+    uint16_t worst_c1_latency;
+    uint16_t worst_c2_latency;
+    uint16_t flush_size;
+    uint16_t flush_stride;
+    uint8_t duty_offset;
+    uint8_t duty_width;
+
+    uint8_t day_alarm;
+    uint8_t month_alarm;
+    uint8_t century;
+
+    uint16_t boot_arch_flags;
+    uint8_t rsvd2;
+    uint32_t flags;
+
+    acpi_gas_t reset_reg;
+    uint8_t reset_val;
+    uint8_t rsvd3[3];
+
+    uint64_t xfirmware_ctrl;
+    uint64_t xdsdt;
+
+    acpi_gas_t xpm1a_event_block;
+    acpi_gas_t xpm1b_event_block;
+    acpi_gas_t xpm1a_ctrl_block;
+    acpi_gas_t xpm1b_ctrl_block;
+    acpi_gas_t xpm2_ctrl_block;
+    acpi_gas_t xpm_timer_block;
+    acpi_gas_t xgpe0_block;
+    acpi_gas_t xgpe1_block;
+} acpi_fadt_t;
+
 int ACPI_get_RSDP();
 int ACPI_get_XSDT();
 
 int ACPI_load_table(sdt_hdr_t** table, const char* signature);
+
+void ACPI_reset();
 
 int ACPI_initialise();

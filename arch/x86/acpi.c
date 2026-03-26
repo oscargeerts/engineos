@@ -1,9 +1,11 @@
 #include <stdint.h>
 
 #include "acpi.h"
+#include "io.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/memory.h"
+#include "../../kernel/pci.h"
 
 #include "../../shell/shell.h"
 
@@ -17,7 +19,7 @@ typedef uint64_t xsdt_hdr_t;
 
 static rsdp_t* rsdp = NULL;
 static sdt_hdr_t* xsdt = NULL;
-static sdt_hdr_t* fadt = NULL;
+static acpi_fadt_t* fadt = NULL;
 static sdt_hdr_t* madt = NULL;
 static sdt_hdr_t* dsdt = NULL;
 static sdt_hdr_t* ssdt = NULL;
@@ -71,12 +73,34 @@ int ACPI_load_table(sdt_hdr_t** table, const char* signature) {
     return -1;
 }
 
+void ACPI_reset() {
+    switch (fadt->reset_reg.addr_space) {
+        case ACPI_ADDRSPACE_SYSTEM_MEMORY:
+            *(uint8_t*)get_vaddr(fadt->reset_reg.paddr) = fadt->reset_val;
+            break;
+        case ACPI_ADDRSPACE_SYSTEM_IO:
+            outb(fadt->reset_reg.paddr, fadt->reset_val);
+            break;
+        case ACPI_ADDRSPACE_PCI_CONFIG:
+            PCI_write_at_offset(
+                0,
+                fadt->reset_reg.paddr >> 32 & 0xffff,
+                fadt->reset_reg.paddr >> 16 & 0xffff,
+                fadt->reset_reg.paddr & 0xffff,
+                fadt->reset_val
+            );
+            break;
+    }
+
+    kernel_log("ACPI: Reset failed (Address space %d unsupported)", fadt->reset_reg.addr_space);
+}
+
 int ACPI_initialise() {
     kernel_log("ACPI: Initialising.");
 
     errorif(ACPI_get_XSDT() == -1, "ACPI: Could not locate XSDT.");
 
-    ACPI_load_table(&fadt, "FACP");
+    ACPI_load_table((sdt_hdr_t**)&fadt, "FACP");
     ACPI_load_table(&madt, "APIC");
     ACPI_load_table(&dsdt, "DSDT");
     ACPI_load_table(&ssdt, "SSDT");

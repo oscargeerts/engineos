@@ -17,6 +17,12 @@ uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offs
     return ind(SERIAL_CONFIG_DATA);
 }
 
+void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint8_t val) {
+    uint32_t addr = 1 << 31 | bus << 16 | dev << 11 | func << 8 | offset;
+    outd(SERIAL_CONFIG_ADDRESS, addr);
+    outb(SERIAL_CONFIG_DATA, val);
+}
+
 uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, 0);
 }

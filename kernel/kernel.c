@@ -36,6 +36,14 @@ __attribute__ ((noreturn)) void hang() {
     goto hang;
 }
 
+__attribute__ ((noreturn)) void reboot() {
+    kernel_log("SYSTEM: Rebooting.");
+
+    ACPI_reset();
+
+    die();
+}
+
 __attribute__ ((noreturn)) void shutdown() {
     kernel_log("SYSTEM: Shutting down.");
 #if QEMU
@@ -69,6 +77,8 @@ int main() {
 #endif
 
     kernel_log("Kernel: Initialised.");
+
+    reboot();
 
     sh_main();
 
