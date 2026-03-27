@@ -23,6 +23,7 @@
 %define FILE_OFFSET_OFFSET 0x8
 %define LOAD_ADDR_OFFSET 0x10
 %define SIZE_OFFSET 0x20
+%define MEMSIZE_OFFSET 0x28
 %define ELF_PHDR_TYPE_LOAD 1
 
 
@@ -210,6 +211,14 @@ load_phdr:                          ; For each program header, copy data to load
     jne skip_phdr
 
     mov rdi, qword [rax + LOAD_ADDR_OFFSET]
+
+    push rax                        ; Zero 'memsz' bytes after load address
+    push rdi
+    mov ecx, dword [rax + MEMSIZE_OFFSET]
+    xor eax, eax
+    rep stosb
+    pop rdi
+    pop rax
 
     mov esi, dword [rax + FILE_OFFSET_OFFSET]
     add esi, KERNEL_ELF_ADDR        ; File address is an offset; add base address
