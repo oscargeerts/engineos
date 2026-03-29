@@ -78,8 +78,6 @@ int main() {
 
     kernel_log("Kernel: Initialised.");
 
-    reboot();
-
     sh_main();
 
     die();

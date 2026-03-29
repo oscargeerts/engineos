@@ -297,6 +297,7 @@ void sh_clear() {
 
 int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) shutdown();
+    if (strcmp(cmd, "reboot") == 0) reboot();
     if (strcmp(cmd, "c") == 0) sh_clear();
     if (strcmp(cmd, "cd") == 0) return sh_cd(argc, argv);
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);

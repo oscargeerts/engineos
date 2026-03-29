@@ -20,7 +20,7 @@ typedef uint64_t xsdt_hdr_t;
 static rsdp_t* rsdp = NULL;
 static sdt_hdr_t* xsdt = NULL;
 static acpi_fadt_t* fadt = NULL;
-static sdt_hdr_t* madt = NULL;
+static acpi_madt_t* madt = NULL;
 static sdt_hdr_t* dsdt = NULL;
 static sdt_hdr_t* ssdt = NULL;
 
@@ -53,7 +53,7 @@ int ACPI_get_XSDT() {
     return 0;
 }
 
-int ACPI_load_table(sdt_hdr_t** table, const char* signature) {
+int ACPI_load_table(void** table, const char* signature) {
     kernel_log("ACPI: Locating table with signature \"%s\".", signature);
 
     uint32_t key = *(uint32_t*)signature;
@@ -100,10 +100,10 @@ int ACPI_initialise() {
 
     errorif(ACPI_get_XSDT() == -1, "ACPI: Could not locate XSDT.");
 
-    ACPI_load_table((sdt_hdr_t**)&fadt, "FACP");
-    ACPI_load_table(&madt, "APIC");
-    ACPI_load_table(&dsdt, "DSDT");
-    ACPI_load_table(&ssdt, "SSDT");
+    ACPI_load_table((void**)&fadt, "FACP");
+    ACPI_load_table((void**)&madt, "APIC");
+    ACPI_load_table((void**)&dsdt, "DSDT");
+    ACPI_load_table((void**)&ssdt, "SSDT");
 
     return 0;
 }
