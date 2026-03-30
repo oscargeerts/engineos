@@ -8,6 +8,7 @@
 #include "../arch/x86/io.h"
 
 #include "../drivers/nvme.h"
+#include "../drivers/nvidia_experimental.h"
 #include "../drivers/usb.h"
 #include "../drivers/bga.h"
 
@@ -128,6 +129,8 @@ void PCI_probe_devices_on_bus(uint8_t bus) {
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
 #if QEMU
                 if (PCI_get_vendor_device_info(bus, dev) == PCI_BGA_VENDOR_DEVICE) BGA_initialise(bus, dev);
+#else
+                nv_initialise(bus, dev);
 #endif
                 break;
             default:

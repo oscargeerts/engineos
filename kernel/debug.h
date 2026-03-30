@@ -12,7 +12,7 @@
 
 #define VGA_COLS 80
 #define VGA_ROWS 25
-#define VGA_COLOUR 0x07
+#define VGA_COLOUR 0x0f
 
 #define VGA_INDEX_PORT 0x3d4
 #define VGA_DATA_PORT 0x3d5
