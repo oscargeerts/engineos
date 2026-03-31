@@ -34,6 +34,7 @@ void __attribute__((naked)) syscall_entry() {
         "push r8\n\t"
         "push r9\n\t"
         "push r10\n\t"
+        "push r11\n\t"
         "push r12\n\t"
         "push r13\n\t"
         "push r14\n\t"
@@ -43,6 +44,7 @@ void __attribute__((naked)) syscall_entry() {
         "pop r14\n\t"
         "pop r13\n\t"
         "pop r12\n\t"
+        "pop r11\n\t"
         "pop r10\n\t"
         "pop r9\n\t"
         "pop r8\n\t"
@@ -72,7 +74,7 @@ uint64_t syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_
 }
 
 uint64_t sys_exec(const char* path, int argc, char** argv) {
-    uint8_t __attribute__ ((aligned(PAGE_SIZE))) progbuf[PAGE_SIZE], filebuf[PAGE_SIZE];
+    static uint8_t __attribute__ ((aligned(PAGE_SIZE))) progbuf[PAGE_SIZE], filebuf[PAGE_SIZE];
 
     __asm__ volatile(
         "mov %0, rsp\n\t"

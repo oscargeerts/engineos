@@ -25,7 +25,7 @@ void sh_clear_current_line();
 void sh_set_wd(const char* new_wd);
 char* sh_get_wd();
 
-void sh_add_cmd_to_history();
+void sh_add_cmd_to_history(char* cmd_buf);
 void sh_history_access(uint64_t idx);
 void sh_history_prev();
 void sh_history_next();

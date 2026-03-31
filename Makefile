@@ -38,6 +38,7 @@ QEMU := qemu-system-x86_64
 QEMUFLAGS := -machine q35 -bios ../seabios/out/bios.bin -boot strict=on \
 			 -debugcon stdio \
 			 -enable-kvm -cpu host \
+			 -smp sockets=1,cores=8,threads=2 \
 			 -m 16g \
 			 -drive format=raw,file=engineos.bin,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
 			 -display sdl -device VGA,vgamem_mb=1024 \

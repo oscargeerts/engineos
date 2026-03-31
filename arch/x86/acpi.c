@@ -21,6 +21,7 @@ static rsdp_t* rsdp = NULL;
 static sdt_hdr_t* xsdt = NULL;
 static acpi_fadt_t* fadt = NULL;
 static acpi_madt_t* madt = NULL;
+static sdt_hdr_t* hpet = NULL;
 static sdt_hdr_t* dsdt = NULL;
 static sdt_hdr_t* ssdt = NULL;
 
@@ -102,6 +103,7 @@ int ACPI_initialise() {
 
     ACPI_load_table((void**)&fadt, "FACP");
     ACPI_load_table((void**)&madt, "APIC");
+    ACPI_load_table((void**)&hpet, "HPET");
     ACPI_load_table((void**)&dsdt, "DSDT");
     ACPI_load_table((void**)&ssdt, "SSDT");
 

@@ -129,7 +129,7 @@ char* sh_get_wd() {
     return wd;
 }
 
-void sh_add_cmd_to_history() {
+void sh_add_cmd_to_history(char* cmd_buf) {
     if (cmd_history_size >= MAX_CMD_HISTORY) {
         memmove(cmd_history,
                 cmd_history + MAX_CMD_LEN,
@@ -137,9 +137,7 @@ void sh_add_cmd_to_history() {
         cmd_history_size--;
     }
 
-    memcpy(cmd_history + MAX_CMD_LEN * cmd_history_size,
-           vterm_buf + cmd_buf_idx,
-           MAX_CMD_LEN);
+    memcpy(cmd_history + MAX_CMD_LEN * cmd_history_size, cmd_buf, MAX_CMD_LEN);
 
     cmd_history_size++;
     history_idx = cmd_history_size;
@@ -334,7 +332,8 @@ void sh_process_command(char* cmd) {
 
     memcpy(cmd_buf, cmd, MAX_CMD_LEN);
 
-    if (strcmp(cmd_buf, cmd_history + (cmd_history_size-1) * MAX_CMD_LEN) != 0) sh_add_cmd_to_history();
+    if (strcmp(cmd_buf, cmd_history + (cmd_history_size-1) * MAX_CMD_LEN) != 0) sh_add_cmd_to_history(cmd_buf);
+    history_idx = cmd_history_size;
 
     int argc = 1;
     argv[0] = cmd_buf;
