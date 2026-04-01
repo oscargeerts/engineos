@@ -134,6 +134,29 @@ detect_memory_loop:
 ;    popad
 ;    ret
 
+; DEBUG: Prints resolutiono of all available VESA video modes
+;    mov ax, 0x4f00
+;    mov di, 0x5000
+;    int 0x10
+;
+;    mov bx, 0x5022
+;    mov cx, [bx]
+;mode_loop:
+;    mov ax, 0x4f01
+;    mov di, 0x6000
+;    int 0x10
+;    mov eax, ecx
+;    call print_decimal
+;    mov ax, [0x6012]
+;    call print_decimal
+;    mov ax, [0x6014]
+;    call print_decimal
+;    movzx ax, byte [0x6019]
+;    call print_decimal
+;    add bx, 2
+;    mov cx, [bx]
+;    test cx, cx
+;    jnz mode_loop
 
 ; DEBUG: Prints hex values to VGA text-mode screen (0-f -> a-p)
 ;    mov rax, 0x0700070007000700

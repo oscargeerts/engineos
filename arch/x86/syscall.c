@@ -26,7 +26,6 @@ void syscalls_initialise() {
 
 void __attribute__((naked)) syscall_entry() {
     __asm__ volatile(
-        "push rbx\n\t"
         "push rcx\n\t"
         "push rdx\n\t"
         "push rdi\n\t"
@@ -35,15 +34,7 @@ void __attribute__((naked)) syscall_entry() {
         "push r9\n\t"
         "push r10\n\t"
         "push r11\n\t"
-        "push r12\n\t"
-        "push r13\n\t"
-        "push r14\n\t"
-        "push r15\n\t"
         "call syscall\n\t"
-        "pop r15\n\t"
-        "pop r14\n\t"
-        "pop r13\n\t"
-        "pop r12\n\t"
         "pop r11\n\t"
         "pop r10\n\t"
         "pop r9\n\t"
@@ -52,7 +43,6 @@ void __attribute__((naked)) syscall_entry() {
         "pop rdi\n\t"
         "pop rdx\n\t"
         "pop rcx\n\t"
-        "pop rbx\n\t"
         "sysretq\n\t"
     );
 }
