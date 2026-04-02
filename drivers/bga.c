@@ -7,6 +7,7 @@
 #include "../kernel/pci.h"
 
 #include "../arch/x86/io.h"
+#include "../arch/x86/vmm.h"
 
 uint32_t* framebuffer = NULL;
 

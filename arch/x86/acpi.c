@@ -2,6 +2,7 @@
 
 #include "acpi.h"
 #include "io.h"
+#include "vmm.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/memory.h"

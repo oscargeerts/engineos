@@ -6,6 +6,8 @@
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
 
+#include "../arch/x86/vmm.h"
+
 #include "../shell/shutils.h"
 
 static volatile void* xhci_base_addr = NULL;

@@ -51,9 +51,9 @@ disk_read_loop:
     mov word [PML4T_ADDR], 0x3007   ; Identity map low 1GB and higher-half map to negative 2GB
     mov word [PML4T_ADDR + 0xff8], 0x2007
 
-    mov word [PDPT2_ADDR], 0x87
-    mov word [PDPT1_ADDR + 0xff0], 0x87
-    mov dword [PDPT1_ADDR + 0xff8], 0x40000087
+    mov word [PDPT2_ADDR], 0x187
+    mov word [PDPT1_ADDR + 0xff0], 0x187
+    mov dword [PDPT1_ADDR + 0xff8], 0x40000187
 
     mov di, MMAP_ADDR               ; Retrieve memory map from BIOS
     xor ebx, ebx

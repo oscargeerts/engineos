@@ -1,9 +1,9 @@
 #include <stdint.h>
 
 #include "gdt.h"
+#include "vmm.h"
 
 #include "../../kernel/debug.h"
-#include "../../kernel/memory.h"
 
 static __attribute__((aligned(PAGE_SIZE))) uint8_t kernel_stack[PAGE_SIZE];
 

@@ -11,6 +11,7 @@ BOOTASM := $(shell find $(INIT_DIRS) -type f -name "boot.asm")
 LDSCRIPT := link.ld
 
 FILESYSTEM_ROOT := $(shell find . -type d -name "root")
+FILESYSTEM_CONTENTS := $(shell find $(FILESYSTEM_ROOT) -type f)
 
 OBJS := $(patsubst %.c,%.o,$(SRCS))
 OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(SRCS))
@@ -71,9 +72,9 @@ $(BUILD_DIR)/%.o: %.asm
 $(BUILD_DIR)/boot.bin: $(BOOTASM)
 	@nasm -f bin $< -o $@
 
-$(BUILD_DIR)/root.img:
+$(BUILD_DIR)/root.img: $(FILESYSTEM_ROOT) $(FILESYSTEM_CONTENTS)
 	@dd if=/dev/zero of=$@ bs=512 count=65536
-	@mkfs.ext4 -d $(FILESYSTEM_ROOT) $@
+	@mkfs.ext4 -d $< $@
 
 mkdirs:
 	@mkdir -p $(BUILD_DIRS)

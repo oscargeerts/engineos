@@ -6,6 +6,8 @@
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
 
+#include "../arch/x86/vmm.h"
+
 static volatile nvme_regs_t* nvme_regs = NULL;
 static volatile nvme_doorbell_t* nvme_doorbells = NULL;
 

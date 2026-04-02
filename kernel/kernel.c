@@ -13,6 +13,7 @@
 #include "../arch/x86/msr.h"
 #include "../arch/x86/syscall.h"
 #include "../arch/x86/time.h"
+#include "../arch/x86/vmm.h"
 
 #include "../drivers/bga.h"
 #include "../drivers/nvme.h"

@@ -1,3 +1,5 @@
+#pragma once
+
 #include <stdint.h>
 
 #define ENABLE_LOGGING 1
