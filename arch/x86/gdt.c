@@ -5,7 +5,7 @@
 
 #include "../../kernel/debug.h"
 
-static __attribute__((aligned(PAGE_SIZE))) uint8_t kernel_stack[PAGE_SIZE];
+static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t kernel_stack[PAGE_SIZE_2MB];
 
 void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags) {
     *entry = (gdt_entry_t){
@@ -37,7 +37,7 @@ void GDT_load() {
     GDT_load_system_entry((gdt_system_entry_t*)(gdt + 5), &tss, sizeof(tss) - 1, GDT_ACCESS_TSS, GDT_FLAGS_TSS);
 
     gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
-    tss.rsp0 = kernel_stack + PAGE_SIZE;
+    tss.rsp0 = kernel_stack + PAGE_SIZE_2MB;
 
     __asm__ volatile("lgdt %0; ltr %w1" :: "m"(gdtr), "a"(5*0x8));
 

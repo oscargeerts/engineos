@@ -139,3 +139,17 @@ int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t si
     pdt[vaddr.pd].raw = paddr | flags.raw;
     return 0;
 }
+
+int VMM_map_task_space(pt_entry_t pdpt[PT_ENTRIES], pt_entry_t pdt[PT_ENTRIES], uint8_t progbuf[PAGE_SIZE_2MB]) {
+    pt_entry_t* pml4t = get_pml4t();
+
+    void* pdpt_paddr = get_paddr(pdpt);
+    void* pdt_paddr = get_paddr(pdt);
+    void* progbuf_paddr = get_paddr(progbuf);
+
+    pml4t[0].raw = (uint64_t)pdpt_paddr | 0x7;
+    pdpt[0].raw = (uint64_t)pdt_paddr | 0x7;
+    pdt[2].raw = (uint64_t)progbuf_paddr | 0x87;
+
+    return 0;
+}

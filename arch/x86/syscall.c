@@ -65,7 +65,7 @@ uint64_t syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_
 }
 
 uint64_t sys_exec(const char* path, int argc, char** argv) {
-    static uint8_t __attribute__ ((aligned(PAGE_SIZE))) progbuf[PAGE_SIZE], filebuf[PAGE_SIZE];
+    static uint8_t __attribute__ ((aligned(PAGE_SIZE_2MB))) progbuf[PAGE_SIZE_2MB], filebuf[PAGE_SIZE_2MB];
 
     __asm__ volatile(
         "mov %0, rsp\n\t"
@@ -79,6 +79,9 @@ uint64_t sys_exec(const char* path, int argc, char** argv) {
 
     void* entry = (void*)elf_load_file(progbuf, filebuf, path);
     errorif((uint64_t)entry == -1ULL, "EXEC: Could not execute %s.", path);
+
+    static pt_entry_t __attribute__((aligned(PT_SIZE))) pdpt[PT_ENTRIES], pdt[PT_ENTRIES];
+    VMM_map_task_space(pdpt, pdt, progbuf);
 
     __asm__ volatile(
         "mov rcx, %0\n\t"

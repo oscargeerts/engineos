@@ -6,7 +6,6 @@
 #define PT_ENTRIES 0x200
 #define PT_ENTRY_SIZE 0x8
 #define PT_NUM_PDTS 0x4
-#define PAGE_SIZE 0x200000
 
 #define PML4T_ADDR 0x1000
 #define BOOT_PDPT_ADDR 0x2000
@@ -32,6 +31,13 @@
 #define PD_OFFSET_MASK 0x1fffff
 #define PT_OFFSET_MASK 0xfff
 
+#define VMM_TASK_BASE_ADDR 0x400000
+
+typedef enum {
+    PAGE_SIZE_4KB = 0x1000,
+    PAGE_SIZE_2MB = 0x200000,
+    PAGE_SIZE_1GB = 0x40000000
+} page_size_t;
 
 typedef struct __attribute__((packed)) {
     void* base;
@@ -71,12 +77,6 @@ typedef union {
     };
 } vaddr_t;
 
-typedef enum {
-    PAGE_SIZE_4KB = 0x1000,
-    PAGE_SIZE_2MB = 0x200000,
-    PAGE_SIZE_1GB = 0x40000000
-} page_size_t;
-
 void* get_vaddr_static(uint64_t paddr);
 void* get_paddr_static(void* vaddr_ptr);
 void* get_vaddr(uint64_t paddr);
@@ -88,3 +88,5 @@ void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_si
 int VMM_initialise();
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
+
+int VMM_map_task_space(pt_entry_t pdpt[PT_ENTRIES], pt_entry_t pdt[PT_ENTRIES], uint8_t progbuf[PAGE_SIZE_2MB]);

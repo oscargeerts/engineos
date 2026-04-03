@@ -1,6 +1,6 @@
 #include <stdint.h>
 
-//x86_64-elf-gcc -ffreestanding -static -O3 -fPIE -nostdlib -masm=intel -m-no-red-zone -ggdb3 -o root/bin/wheel root/source/wheel.c
+//x86_64-elf-gcc -ffreestanding -static -O3 -nostdlib -masm=intel -mno-red-zone -ggdb3 -o root/bin/wheel root/source/wheel.c
 
 void sys_exit(int code) {
     __asm__ volatile("mov eax, 1; syscall");
