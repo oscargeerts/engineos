@@ -7,27 +7,27 @@ void sys_exit(int code) {
 }
 
 void puts(char* str) {
-    __asm__ volatile("push rax; push rsi; mov eax, 2; mov rsi, %0; syscall; pop rsi; pop rax" :: "m"(str));
+    __asm__ volatile("push rax; push rsi; mov eax, 2; mov rsi, %0; syscall; pop rsi; pop rax" :: "m"(str) : "rcx", "r11");
 }
 
 uint64_t gettime() {
     uint64_t ret;
-    __asm__ volatile("push rax; mov eax, 3; syscall; mov %0, rax; pop rax" : "=m"(ret));
+    __asm__ volatile("push rax; mov eax, 3; syscall; mov %0, rax; pop rax" : "=m"(ret) :: "rcx", "r11");
     return ret;
 }
 
 void sleep_ms(uint64_t ms) {
-    __asm__ volatile("push rax; push rdi; mov eax, 4; mov rdi, %0; syscall; pop rdi; pop rax" :: "m"(ms));
+    __asm__ volatile("push rax; push rdi; mov eax, 4; mov rdi, %0; syscall; pop rdi; pop rax" :: "m"(ms) : "rcx", "r11");
 }
 
 void clear_line() {
-    __asm__ volatile("push rax; mov eax, 5; syscall; pop rax");
+    __asm__ volatile("push rax; mov eax, 5; syscall; pop rax" ::: "rcx", "r11");
 }
 
-int main(volatile int argc, char** argv) {
+int main(int argc, char** argv) {
     if (argc == 1) return -1;
 
-    volatile uint64_t result = gettime() % (argc - 1);
+    uint64_t result = gettime() % (argc - 1);
 
     puts("Verifying integrity of wheel...");
     sleep_ms(1000);
@@ -36,12 +36,12 @@ int main(volatile int argc, char** argv) {
     puts(" Not rigged.\nPreparing wheel...\n");
     sleep_ms(1000);
 
-    for (volatile uint32_t i = 0; i < 2000; i++) {
+    for (uint32_t i = 0; i < 2000; i++) {
         clear_line();
         puts(argv[1 + (i % (argc-1))]);
         sleep_ms(1);
     }
-    for (volatile uint32_t i = result; i <= 20 + result; i++) {
+    for (uint32_t i = result; i <= 20 + result; i++) {
         clear_line();
         puts(argv[1 + (i % (argc-1))]);
         sleep_ms((i-result)*(i-result));

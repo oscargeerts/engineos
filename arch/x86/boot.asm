@@ -48,12 +48,12 @@ disk_read_loop:
     mov ax, PML4T_ADDR              ; Set cr3 to highest level page table
     mov cr3, eax
 
-    mov word [PML4T_ADDR], 0x3007   ; Identity map low 1GB and higher-half map to negative 2GB
-    mov word [PML4T_ADDR + 0xff8], 0x2007
+    mov word [PML4T_ADDR], 0x3003   ; Identity map low 1GB and higher-half map to negative 2GB
+    mov word [PML4T_ADDR + 0xff8], 0x2003
 
-    mov word [PDPT2_ADDR], 0x187
-    mov word [PDPT1_ADDR + 0xff0], 0x187
-    mov dword [PDPT1_ADDR + 0xff8], 0x40000187
+    mov word [PDPT2_ADDR], 0x183
+    mov word [PDPT1_ADDR + 0xff0], 0x183
+    mov dword [PDPT1_ADDR + 0xff8], 0x40000183
 
     mov di, MMAP_ADDR               ; Retrieve memory map from BIOS
     xor ebx, ebx

@@ -91,5 +91,5 @@ uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path) {
     uint64_t program_entry = elf_find_symbol_offset(hdr, phdrs, symtab, strtab, "_start");
     errorif(program_entry == -1ULL, "ELF: Failed to find _start");
 
-    return (uint64_t)(progbuf + program_entry);
+    return hdr->pentry_offset;
 }

@@ -48,7 +48,7 @@ void __attribute__((naked)) syscall_entry() {
     );
 }
 
-uint64_t syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
+uint64_t __attribute__((sysv_abi)) syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
     volatile uint64_t vector = -1ULL;
     __asm__ volatile ("mov %0, rax" :: "m"(vector));
 
@@ -74,23 +74,29 @@ uint64_t sys_exec(const char* path, int argc, char** argv) {
     );
 
     kernel_log("EXEC: Attempting to execute %s.", path);
-
-    if (argc == 0) while (argv[argc]) {argc++;}
-
     void* entry = (void*)elf_load_file(progbuf, filebuf, path);
     errorif((uint64_t)entry == -1ULL, "EXEC: Could not execute %s.", path);
 
     static pt_entry_t __attribute__((aligned(PT_SIZE))) pdpt[PT_ENTRIES], pdt[PT_ENTRIES];
     VMM_map_task_space(pdpt, pdt, progbuf);
 
+    char** new_argv = (char**)(progbuf + 0x100000);
+    char* curr = (char*)progbuf + 0x101000;
+    for (argc = 0; argv[argc]; argc++) {
+        new_argv[argc] = strcpy(curr, argv[argc]);
+        curr += strlen(curr) + 1;
+    }
+
     __asm__ volatile(
-        "mov rcx, %0\n\t"
-        "mov edi, %1\n\t"
-        "mov rsi, %2\n\t"
+        "mov edi, %0\n\t"
+        "mov rsi, %1\n\t"
+        "mov rcx, %2\n\t"
         "mov r11, 0x202\n\t"
+        "mov rsp, %3\n\t"
+        "mov rbp, %3\n\t"
         "sysretq"
         :
-        : "m"(entry), "r"(argc), "r"(argv)
+        : "r"(argc), "i"(0x500000), "m"(entry), "i"(0x5ffff8)
     );
 
     __builtin_unreachable();
