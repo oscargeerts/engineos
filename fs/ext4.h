@@ -247,7 +247,6 @@ uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr);
 
 int ext4_load_inode_table_entry(ext4_inode_t* entry, uint64_t inode);
 uint64_t ext4_lba_from_inode(uint64_t inode);
-uint64_t ext4_file_size_from_inode(uint64_t inode);
 
 void ext4_split_path(char** split, char* path);
 
@@ -256,6 +255,8 @@ ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* tar
 uint64_t ext4_inode_from_path(const char* path);
 
 int ext4_is_directory(const char* path);
+
+int ext4_read_inode(uint8_t* buf, int inode);
 
 int ext4_read_file(uint8_t* buf, const char* path);
 int ext4_list_directory_contents(const char* path);
