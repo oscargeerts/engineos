@@ -2,6 +2,7 @@
 
 #include "acpi.h"
 #include "io.h"
+#include "lapic.h"
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
@@ -103,7 +104,10 @@ int ACPI_initialise() {
     errorif(ACPI_get_XSDT() == -1, "ACPI: Could not locate XSDT.");
 
     ACPI_load_table((void**)&fadt, "FACP");
+
     ACPI_load_table((void**)&madt, "APIC");
+    lapic_initialise(madt);
+
     ACPI_load_table((void**)&hpet, "HPET");
     ACPI_load_table((void**)&dsdt, "DSDT");
     ACPI_load_table((void**)&ssdt, "SSDT");
