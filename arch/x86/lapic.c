@@ -13,13 +13,22 @@ int lapic_initialise(acpi_madt_t* madt) {
     kernel_log("LAPIC: Initialising.");
 
     lregs = get_vaddr(madt->lapic_paddr);
-
-    for (int i = 0; i < 64; i++) {
-        uint32_t* addr = (uint32_t*)lregs + 4*i;
-        kernel_log("%x: %x", addr, *addr);
-    }
-
     lregs->sivr.reg |= 0x100;
+
+    kernel_log("LAPIC: Parsing MADT fields...");
+    acpi_madt_field_hdr_t* curr = (void*)(madt + 1);
+    while ((uint64_t)curr < (uint64_t)madt + madt->hdr.length) {
+        switch (curr->type) {
+            case MADT_ENTRY_LAPIC:
+                acpi_madt_lapic_t* lapic = (void*)curr;
+                if (lapic->apic_id == lregs->id.reg) break;
+                kernel_log("%d %d", lapic->apic_id, lapic->acpi_proc_id);
+                break;
+            default: break;
+        }
+
+        curr = (void*)curr + curr->len;
+    }
 
     return 0;
 }

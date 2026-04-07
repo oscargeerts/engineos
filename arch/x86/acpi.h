@@ -126,12 +126,21 @@ typedef struct __attribute__((packed)) {
 } acpi_madt_t;
 
 typedef struct __attribute__((packed)) {
+    uint8_t type;
+    uint8_t len;
+} acpi_madt_field_hdr_t;
+
+typedef struct __attribute__((packed)) {
+    acpi_madt_field_hdr_t hdr;
+
     uint8_t acpi_proc_id;
     uint8_t apic_id;
     uint32_t flags;
 } acpi_madt_lapic_t;
 
 typedef struct __attribute__((packed)) {
+    acpi_madt_field_hdr_t hdr;
+
     uint8_t acpi_ioapic_id;
     uint8_t rsvd;
     uint32_t ioapic_addr;
@@ -139,6 +148,8 @@ typedef struct __attribute__((packed)) {
 } acpi_madt_ioapic_t;
 
 typedef struct __attribute__((packed)) {
+    acpi_madt_field_hdr_t hdr;
+
     uint8_t bus_source;
     uint8_t irq_source;
     uint32_t gsi;
@@ -146,6 +157,8 @@ typedef struct __attribute__((packed)) {
 } acpi_madt_ioapic_override_t;
 
 typedef struct __attribute__((packed)) {
+    acpi_madt_field_hdr_t hdr;
+
     uint8_t nmi_source;
     uint8_t reserved;
     uint16_t flags;
@@ -153,17 +166,23 @@ typedef struct __attribute__((packed)) {
 } acpi_madt_ioapic_nmi_source_t;
 
 typedef struct __attribute__((packed)) {
+    acpi_madt_field_hdr_t hdr;
+
     uint8_t apic_proc_id;
     uint16_t flags;
     uint8_t local_int_num;
 } acpi_madt_lapic_nmi_t;
 
 typedef struct __attribute__((packed)) {
+    acpi_madt_field_hdr_t hdr;
+
     uint16_t rsvd;
     uint64_t lapic_paddr;
 } acpi_madt_lapic_addr_override_t;
 
 typedef struct __attribute__((packed)) {
+    acpi_madt_field_hdr_t hdr;
+
     uint16_t rsvd;
     uint32_t lapic_id;
     uint32_t flags;

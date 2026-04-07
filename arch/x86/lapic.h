@@ -10,6 +10,25 @@ typedef struct __attribute__((packed)) {
 } lapic_reg_t;
 
 typedef struct __attribute__((packed)) {
+    uint32_t vector:8;
+    uint32_t delivery_mode:3;
+    uint32_t logical_dest:1;
+    uint32_t phase:1;
+    uint32_t rsvd:1;
+    uint32_t clear_init_deassert:1;
+    uint32_t set_init_deassert:1;
+    uint32_t dest_type:3;
+    uint32_t rsvd2:12;
+
+    uint32_t rsvd3[3];
+
+    uint32_t rsvd4:24;
+    uint32_t ap_id:8;
+
+    uint32_t rsvd5[3];
+} lapic_icr_t;
+
+typedef struct __attribute__((packed)) {
     uint64_t rsvd1[4];
     lapic_reg_t id;
     lapic_reg_t version;
@@ -34,7 +53,7 @@ typedef struct __attribute__((packed)) {
 
     lapic_reg_t lvt_cmci;
 
-    lapic_reg_t icr[2];
+    lapic_icr_t icr;
 
     lapic_reg_t lvt_timer;
     lapic_reg_t lvt_thermal_sensors;
