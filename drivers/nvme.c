@@ -35,13 +35,13 @@ void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
 
 void nvme_disable_controller() {
     nvme_regs->CC &= ~(0x1);
-    while (nvme_regs->CSTS & 0x1);
+    while (nvme_regs->CSTS & 0x1) __asm__ volatile("pause":::"memory");
     kernel_log("NVMe: Controller disabled.");
 }
 
 void nvme_enable_controller() {
     nvme_regs->CC |= 0x1;
-    while (!(nvme_regs->CSTS & 0x1));
+    while (!(nvme_regs->CSTS & 0x1)) __asm__ volatile("pause":::"memory");
     kernel_log("NVMe: Controller enabled.");
 }
 
@@ -69,7 +69,7 @@ int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16
     if (submq->tail == submq->size) submq->tail = 0;
 
     kernel_log("NVMe: Sending command (Opcode %d)", opcode);
-    while(nvme_get_compq_phase_bit(compq) == curr_phase);
+    while(nvme_get_compq_phase_bit(compq) == curr_phase) __asm__ volatile("pause":::"memory");
 
     nvme_doorbells[compq->queue_id].compq_doorbell = ++compq->tail;
     if (compq->tail == compq->size) compq->tail = 0;

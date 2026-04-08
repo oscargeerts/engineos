@@ -57,7 +57,7 @@ int PS2_initialise() {
     PS2_send_command_no_resp(PS2_DISABLE_SECOND_PORT);
 
     PS2_set_controller_configuration(0b01000111);
-    
+
     uint8_t status = PS2_send_command(PS2_TEST_CONTROLLER);
     errorif(status != PS2_CONTROLLER_TEST_SUCCESS, "PS2: ERROR: PS2 controller test failed with status %x", status);
     status = PS2_send_command(PS2_TEST_FIRST_PORT);
@@ -85,7 +85,7 @@ int PS2_initialise() {
 
 uint8_t PS2_send_command(uint8_t command) {
     outb(PS2_COMMAND, command);
-    while (!(inb(PS2_COMMAND)&1));
+    while (!(inb(PS2_COMMAND)&1)) __asm__ volatile("pause":::"memory");
     return inb(PS2_DATA);
 }
 
@@ -105,7 +105,7 @@ void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) 
 
     outb(PS2_DATA, command);
     for (uint8_t i = 0; i < resp_length; i++) {
-        while (!(inb(PS2_COMMAND)&1));
+        while (!(inb(PS2_COMMAND)&1)) __asm__ volatile("pause":::"memory");
         (void)inb(PS2_DATA);
     }
 }

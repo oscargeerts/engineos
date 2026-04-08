@@ -25,7 +25,7 @@ void PIT_initialise() {
 
 void sleep_ms(uint64_t ms) {
     uint64_t start = system_clock_ms;
-    while (system_clock_ms < start + ms);
+    while (system_clock_ms < start + ms) __asm__ volatile("pause":::"memory");
 }
 
 __attribute__((naked)) void PIT_isr_handler() {

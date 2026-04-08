@@ -16,18 +16,22 @@ int lapic_initialise(acpi_madt_t* madt) {
     lregs->sivr.reg |= 0x100;
 
     kernel_log("LAPIC: Parsing MADT fields...");
-    acpi_madt_field_hdr_t* curr = (void*)(madt + 1);
-    while ((uint64_t)curr < (uint64_t)madt + madt->hdr.length) {
-        switch (curr->type) {
-            case MADT_ENTRY_LAPIC:
-                acpi_madt_lapic_t* lapic = (void*)curr;
-                if (lapic->apic_id == lregs->id.reg) break;
-                kernel_log("%d %d", lapic->apic_id, lapic->acpi_proc_id);
-                break;
-            default: break;
-        }
+    volatile acpi_madt_field_hdr_t* curr = (void*)(madt + 1);
+    for (; (uint64_t)curr < (uint64_t)madt + madt->hdr.length; curr = (void*)curr + curr->len) {
+        if (curr->type != MADT_ENTRY_LAPIC) continue;
 
-        curr = (void*)curr + curr->len;
+        volatile acpi_madt_lapic_t* lapic = (void*)curr;
+        if (lapic->apic_id == lregs->id.reg) continue;
+
+        lregs->icr.ap_id = lapic->apic_id;
+        lregs->icr.reg1 = 0x4500;
+        while (lregs->rrd.reg >> 12 & 1) __asm__ volatile("pause":::"memory");
+
+        lregs->icr.ap_id = lapic->apic_id;
+        lregs->icr.reg1 = 0x4600;
+        while (lregs->rrd.reg >> 12 & 1) __asm__ volatile("pause":::"memory");
+
+        kernel_log("%d %d", lapic->apic_id, lapic->acpi_proc_id);
     }
 
     return 0;
