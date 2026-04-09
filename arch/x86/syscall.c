@@ -6,9 +6,8 @@
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
+#include "../../kernel/elf.h"
 #include "../../kernel/memory.h"
-
-#include "../../fs/elf.h"
 
 #include "../../shell/shell.h"
 

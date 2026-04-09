@@ -1,10 +1,10 @@
 #include <stdint.h>
 
 #include "elf.h"
-#include "ext4.h"
+#include "debug.h"
+#include "memory.h"
 
-#include "../kernel/debug.h"
-#include "../kernel/memory.h"
+#include "../fs/ext4.h"
 
 int elf_check_header(elf_hdr_t* hdr) {
     errorif(hdr->magic != ELF_MAGIC, "ELF: Not an ELF executable.");

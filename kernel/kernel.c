@@ -2,6 +2,7 @@
 
 #include "kernel.h"
 #include "debug.h"
+#include "elf.h"
 #include "memory.h"
 #include "pci.h"
 #include "print.h"
@@ -19,7 +20,6 @@
 #include "../drivers/nvme.h"
 #include "../drivers/ps2.h"
 
-#include "../fs/elf.h"
 #include "../fs/ext4.h"
 
 #include "../shell/shell.h"
