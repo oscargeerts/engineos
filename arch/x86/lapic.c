@@ -31,7 +31,7 @@ int lapic_initialise(acpi_madt_t* madt) {
         lregs->icr.reg1 = 0x4600;
         while (lregs->rrd.reg >> 12 & 1) __asm__ volatile("pause":::"memory");
 
-        kernel_log("%d %d", lapic->apic_id, lapic->acpi_proc_id);
+        //kernel_log("%d %d", lapic->apic_id, lapic->acpi_proc_id);
     }
 
     return 0;

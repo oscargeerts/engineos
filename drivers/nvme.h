@@ -83,7 +83,7 @@ int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16
 
 int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp);
 
-int nvme_read(void* buf, uint64_t lba, uint16_t blocks);
-int nvme_write(void* buf, uint64_t lba, uint16_t blocks);
+int nvme_read(void* buf, uint64_t lba, uint16_t sectors);
+int nvme_write(void* buf, uint64_t lba, uint16_t sectors);
 
 int nvme_initialise(uint8_t bus, uint8_t dev);

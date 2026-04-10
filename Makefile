@@ -73,7 +73,7 @@ $(BUILD_DIR)/boot.bin: $(BOOTASM)
 	@nasm -f bin $< -o $@
 
 $(BUILD_DIR)/root.img: $(FILESYSTEM_ROOT) $(FILESYSTEM_CONTENTS)
-	@dd if=/dev/zero of=$@ bs=512 count=65536
+	@dd if=/dev/zero of=$@ bs=512 count=262144
 	@mkfs.ext4 -d $< $@
 
 mkdirs:

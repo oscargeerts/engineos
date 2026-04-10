@@ -1,5 +1,6 @@
 engineos.bin
 build
+root/nvidia/gsp_tu10x.bin
 *.gch
 *.log
 qemu.log

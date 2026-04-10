@@ -103,33 +103,33 @@ int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp) 
     return 0;
 }
 
-int nvme_read(void* buf, uint64_t lba, uint16_t blocks) {
+int nvme_read(void* buf, uint64_t lba, uint16_t sectors) {
     static __attribute__((aligned(NVME_PAGE_SIZE))) void* prp_list[NVME_PAGE_SIZE];
     memset(prp_list, 0, NVME_PAGE_SIZE);
 
-    for (int i = 1; i*8 <= blocks; i++) {
+    for (int i = 1; i*8 <= sectors; i++) {
         prp_list[i-1] = get_paddr(buf + i * NVME_PAGE_SIZE);
     }
 
     void* data[2] = {get_paddr(buf), get_paddr(prp_list)};
-    uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
+    uint32_t cmd_specific[6] = {lba, 0, sectors - 1, 0, 0, 0};
 
     errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific) == -1,
-          "NVMe: Failed to read %d blocks at LBA %d to %x", blocks, lba, buf);
+          "NVMe: Failed to read %d sectors at LBA %d to %x", sectors, lba, buf);
 
-    kernel_log("NVMe: Read %d blocks at LBA %d to %x", blocks, lba, buf);
+    kernel_log("NVMe: Read %d sectors at LBA %d to %x", sectors, lba, buf);
     return 0;
 }
 
-int nvme_write(void* buf, uint64_t lba, uint16_t blocks) {
+int nvme_write(void* buf, uint64_t lba, uint16_t sectors) {
 #if QEMU
     void* data[2] = {buf, (void*)(((uint64_t)buf + NVME_PAGE_SIZE) & ~(0xfffULL))};
-    uint32_t cmd_specific[6] = {lba, 0, blocks - 1, 0, 0, 0};
+    uint32_t cmd_specific[6] = {lba, 0, sectors - 1, 0, 0, 0};
 
     errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific) == -1,
-            "NVMe: Failed to write %d blocks at LBA %d from %x", blocks, lba, buf);
+            "NVMe: Failed to write %d sectors at LBA %d from %x", sectors, lba, buf);
 
-    kernel_log("NVMe: Wrote %d blocks at LBA %d from %x", blocks, lba, buf);
+    kernel_log("NVMe: Wrote %d sectors at LBA %d from %x", sectors, lba, buf);
 #endif
     return 0;
 }

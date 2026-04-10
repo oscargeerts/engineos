@@ -10,25 +10,24 @@
 
 #include "../arch/x86/vmm.h"
 
-uint64_t* nv_exp_rom_addr;
+void* nv_bar0_addr;
 
-void nv_initialise(uint8_t bus, uint8_t dev) {
+int nv_initialise(uint8_t bus, uint8_t dev) {
     kernel_log("NVIDIA: Initialising.");
 
-    uint16_t* nv16_exp_rom_addr = get_vaddr(PCI_read_at_offset(bus, dev, 0, PCI_EXP_ROM_OFFSET) & ~(0xfff));
-    while (*(nv16_exp_rom_addr) != 0xb8ff)
-        nv16_exp_rom_addr++;
+    nv_bar0_addr = get_vaddr(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & ~(0xfff));
 
-    nv_exp_rom_addr = (void*)nv16_exp_rom_addr;
+    errorif(*(uint32_t*)nv_bar0_addr >> 16 != NVIDIA_ID_TU102, "NVIDIA: Unsupported (non-TU102) GPU detected.  Aborting.");
 
-    kernel_log("%x", nv_exp_rom_addr);
+    kernel_log("NVIDIA: PMC status == %x", *(uint32_t*)(nv_bar0_addr + 0x200));
+
+    uint32_t* addr = nv_bar0_addr + 0x1700;
+    kernel_log("%x", addr);
     for (int i = 0; i < 17; i++) {
-        char buf[1024];
-        memset(buf, 0, sizeof(buf));
-        sprintf(buf, "%x %x %x %x\n", nv_exp_rom_addr[0], nv_exp_rom_addr[1], nv_exp_rom_addr[2], nv_exp_rom_addr[3]);
-        vga_puts(buf);
-        nv_exp_rom_addr += 4;
+        kernel_log("%x %x %x %x", addr[4*i], addr[4*i+1], addr[4*i+2], addr[4*i+3]);
     }
 
     for (;;) {__asm__ volatile("hlt");}
+
+    return 0;
 }
