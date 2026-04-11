@@ -21,7 +21,7 @@ typedef struct __attribute__((packed)) {
     uint32_t page_size[3];
     uint32_t notification_ctrl;
     uint64_t cmd_ring_ctrl[3];
-    void* device_ctx_addr;
+    uint64_t dev_ctx_arr_paddr;
     uint32_t config;
 } xhci_opp_regs_t;
 
@@ -45,6 +45,60 @@ typedef struct __attribute__((packed)) {
     xhci_interupt_regs_t reg_sets[];
 } xhci_runtime_regs_t;
 
+typedef struct __attribute__((packed)) {
+    uint64_t route_str:20;
+    uint64_t speed:4;
+    uint64_t rsvd1:1;
+    uint64_t mtt:1;
+    uint64_t is_hub:1;
+    uint64_t num_entries:5;
+
+    uint64_t max_exit_latency:16;
+    uint64_t root_hub_port:8;
+    uint64_t num_ports:8;
+
+    uint64_t parent_hub_slot:8;
+    uint64_t parent_port:8;
+    uint64_t tt_think_time:2;
+    uint64_t rsvd2:4;
+    uint64_t interrupter_target:10;
+
+    uint64_t dev_address:8;
+    uint64_t rsvd3:19;
+    uint64_t slot_state:5;
+
+    uint64_t rsvd4[2];
+} xhci_slot_ctx_t;
+
+typedef struct __attribute__((packed)) {
+    uint64_t ep_state:3;
+    uint64_t rsvd1:5;
+    uint64_t mult:2;
+    uint64_t max_primary_streams:5;
+    uint64_t linear_stream_array:1;
+    uint64_t interval:8;
+    uint64_t max_esit_payload_high:8;
+
+    uint64_t rsvd2:1;
+    uint64_t err_count:2;
+    uint64_t ep_type:3;
+    uint64_t rsvd3:1;
+    uint64_t host_init_disable:1;
+    uint64_t max_burst_size:8;
+    uint64_t max_packet_size:16;
+
+    uint64_t tr_dequeue_paddr;
+
+    uint64_t avg_trb_len:16;
+    uint64_t max_esit_payload_low:16;
+
+    uint32_t rsvd4[3];
+} xhci_endpoint_ctx_t;
+
+typedef struct __attribute__((packed)) {
+    xhci_slot_ctx_t slot_ctx;
+    xhci_endpoint_ctx_t ep_ctx_arr[];
+} xhci_dev_ctx_t;
 
 void* xhci_get_base_addr(uint8_t bus, uint8_t dev);
 

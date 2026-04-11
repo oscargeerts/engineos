@@ -4,7 +4,7 @@
 
 #define ENABLE_LOGGING 1
 
-#define QEMU 0
+#define QEMU 1
 
 
 #define QEMU_STDOUT_PORT 0xe9
