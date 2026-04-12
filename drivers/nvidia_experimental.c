@@ -27,7 +27,5 @@ int nv_initialise(uint8_t bus, uint8_t dev) {
         kernel_log("%x %x %x %x", addr[4*i], addr[4*i+1], addr[4*i+2], addr[4*i+3]);
     }
 
-    for (;;) {__asm__ volatile("hlt");}
-
     return 0;
 }

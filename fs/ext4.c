@@ -160,10 +160,13 @@ int ext4_read_inode(uint8_t* buf, int inode) {
 
     ext4_extent_header_t* extent_header = &inode_entry.extent_hdr;
     ext4_extent_t* extents = (void*)(extent_header + 1);
+
+    kernel_log("EXT4: %d extents found for inode %d", extent_header->entries, inode);
     for (int i = 0; i < extent_header->entries; i++) {
         uint64_t lba = ext4_lba_from_block((uint64_t)extents[i].start_high << 32 | extents[i].start_low);
         uint64_t sectors = extents[i].length * (1 << (superblock.block_size + 10)) / NVME_BLOCK_SIZE;
 
+        // Ensure page-aligmnent of buffer for the larger reads.
         while((uint64_t)buf & 0xfff) {
             nvme_read(buf, lba++, 1);
             buf += NVME_BLOCK_SIZE;

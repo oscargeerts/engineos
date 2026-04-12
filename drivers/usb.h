@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#define XHCI_MAX_DEVS 64
+
 typedef struct __attribute__((packed)) {
     uint8_t length;
     uint8_t reserved;
@@ -18,9 +20,23 @@ typedef struct __attribute__((packed)) {
 typedef struct __attribute__((packed)) {
     uint32_t usb_cmd;
     uint32_t usb_status;
-    uint32_t page_size[3];
+    uint32_t page_size;
+    uint32_t rsvd1[2];
     uint32_t notification_ctrl;
-    uint64_t cmd_ring_ctrl[3];
+
+    union {
+        uint64_t cmd_ring_ctrl;
+        struct __attribute__((packed)) {
+            uint64_t ring_cycle_state:1;
+            uint64_t cmd_stop:1;
+            uint64_t cmd_abort:1;
+            uint64_t cmd_ring_running:1;
+            uint64_t rsvd2:2;
+            uint64_t cmd_ring_ptr:58;
+        };
+    };
+
+    uint64_t rsvd3[2];
     uint64_t dev_ctx_arr_paddr;
     uint32_t config;
 } xhci_opp_regs_t;
