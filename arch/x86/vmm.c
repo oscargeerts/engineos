@@ -9,8 +9,8 @@ void* get_vaddr_static(uint64_t paddr) {
     return (void*)(paddr | VMM_KERNEL_BASE_ADDR);
 }
 
-void* get_paddr_static(void* vaddr_ptr) {
-    return (void*)((uint64_t)vaddr_ptr & ~VMM_KERNEL_BASE_ADDR);
+paddr_t get_paddr_static(void* vaddr_ptr) {
+    return (uint64_t)vaddr_ptr & ~VMM_KERNEL_BASE_ADDR;
 }
 
 void* get_vaddr(uint64_t paddr) {
@@ -23,7 +23,7 @@ void* get_pml4t() {
     return get_vaddr(cr3);
 }
 
-void* get_paddr(void* vaddr_ptr) {
+paddr_t get_paddr(void* vaddr_ptr) {
     vaddr_t vaddr = (vaddr_t)vaddr_ptr;
     pt_entry_t* pml4t = get_pml4t();
 
@@ -31,20 +31,20 @@ void* get_paddr(void* vaddr_ptr) {
     if (pdpt[vaddr.pdp].size) {
         uint64_t frame = pdpt[vaddr.pdp].raw & PDP_ADDR_MASK;
         uint64_t offset = vaddr.raw & PDP_OFFSET_MASK;
-        return (void*)(frame + offset); // 1GB page
+        return frame + offset; // 1GB page
     }
 
     pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
     if (pdt[vaddr.pd].size) {
         uint64_t frame = pdt[vaddr.pd].raw & PD_ADDR_MASK;
         uint64_t offset = vaddr.raw & PD_OFFSET_MASK;
-        return (void*)(frame + offset); // 2MB page
+        return frame + offset; // 2MB page
     }
 
     pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
     uint64_t frame = pt[vaddr.pdp].raw & PT_ADDR_MASK;
     uint64_t offset = vaddr.raw & PT_OFFSET_MASK;
-    return (void*)(frame + offset); // 4KB page
+    return frame + offset; // 4KB page
 }
 
 uint64_t VMM_parse_bios_mmap() {
@@ -80,15 +80,21 @@ uint64_t VMM_parse_bios_mmap() {
 }
 
 void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size) {
-    static __attribute__((aligned(PT_SIZE))) uint64_t pdpt[PT_ENTRIES];
+    static __attribute__((aligned(PT_SIZE))) pt_entry_t pdpt[PT_ENTRIES];
 
     vaddr_t vaddr = (vaddr_t)vaddr_ptr;
     kernel_log("VMM: Mapping physical memory starting at %x", vaddr);
 
-    pml4t[vaddr.pml4].raw = (uint64_t)get_paddr_static(pdpt) | 0x3;
+    pml4t[vaddr.pml4] = (pt_entry_t){.addr = get_paddr_static(pdpt) >> 12, .present = 1, .writable = 1};
 
+    // Physical memory region
     for (uint64_t i = 0; i < phys_mem_size >> 30; i++) {
-        pdpt[i] = i << 30 | 0x183;
+        pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .size = 1};
+    }
+
+    // MMIO region; disable caching
+    for (uint64_t i = phys_mem_size >> 30; i < PT_ENTRIES; i++) {
+        pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .cache_disabled = 1, .size = 1};
     }
 }
 
@@ -102,7 +108,7 @@ int VMM_initialise() {
     VMM_remap_phys_mem(pml4t, (void*)VMM_PHYS_MEM_ADDR, phys_mem_size);
 
     // Remove initial identity mapping
-    pml4t[0].raw = 0;
+    pml4t[0] = (pt_entry_t){};
 
     __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
 
@@ -143,13 +149,9 @@ int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t si
 int VMM_map_task_space(pt_entry_t pdpt[PT_ENTRIES], pt_entry_t pdt[PT_ENTRIES], uint8_t progbuf[PAGE_SIZE_2MB]) {
     pt_entry_t* pml4t = get_pml4t();
 
-    void* pdpt_paddr = get_paddr(pdpt);
-    void* pdt_paddr = get_paddr(pdt);
-    void* progbuf_paddr = get_paddr(progbuf);
-
-    pml4t[0].raw = (uint64_t)pdpt_paddr | 0x7;
-    pdpt[0].raw = (uint64_t)pdt_paddr | 0x7;
-    pdt[2].raw = (uint64_t)progbuf_paddr | 0x87;
+    pml4t[0] = (pt_entry_t){.addr = get_paddr(pdpt) >> 12, .present = 1, .writable = 1, .usermode = 1};
+    pdpt[0] = (pt_entry_t){.addr = get_paddr(pdt) >> 12, .present = 1, .writable = 1, .usermode = 1};
+    pdt[2] = (pt_entry_t){.addr = get_paddr(progbuf) >> 12, .present = 1, .writable = 1, .usermode = 1, .size = 1};
 
     return 0;
 }

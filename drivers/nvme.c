@@ -49,7 +49,7 @@ uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq) {
     return ((volatile nvme_comp_queue_entry_t*)compq->addr)[compq->tail].phase_status & 1;
 }
 
-int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, void* data[2], uint32_t cmd_specific[6]) {
+int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, uint64_t data[2], uint32_t cmd_specific[6]) {
     submq->addr[submq->tail] = (nvme_subm_queue_entry_t) {
         .opcode = opcode,
         .misc_flags = 0,
@@ -87,10 +87,10 @@ int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp) 
 
     uint32_t irq_vector = 0, flags = NVME_QUEUE_CONTIGUOUS;
 
-    void* compq_cmd_data[2] = {get_paddr(comp->addr), NULL};
+    uint64_t compq_cmd_data[2] = {get_paddr(comp->addr), 0};
     uint32_t compq_cmd_specific[6] = {(NVME_QUEUE_SIZE - 1) << 16 | queue_id, irq_vector << 16 | flags, 0, 0, 0, 0};
 
-    void* submq_cmd_data[2] = {get_paddr(subm->addr), NULL};
+    uint64_t submq_cmd_data[2] = {get_paddr(subm->addr), 0};
     uint32_t submq_cmd_specific[6] = {(NVME_QUEUE_SIZE - 1) << 16 | queue_id, queue_id << 16 | flags, 0, 0, 0, 0};
 
     int submq_status = nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_COMP_QUEUE_OPCODE, 0, compq_cmd_data, compq_cmd_specific);
@@ -104,14 +104,14 @@ int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp) 
 }
 
 int nvme_read(void* buf, uint64_t lba, uint16_t sectors) {
-    static __attribute__((aligned(NVME_PAGE_SIZE))) void* prp_list[NVME_PAGE_SIZE];
+    static __attribute__((aligned(NVME_PAGE_SIZE))) uint64_t prp_list[NVME_PAGE_SIZE];
     memset(prp_list, 0, NVME_PAGE_SIZE);
 
     for (int i = 1; i*8 <= sectors; i++) {
         prp_list[i-1] = get_paddr(buf + i * NVME_PAGE_SIZE);
     }
 
-    void* data[2] = {get_paddr(buf), get_paddr(prp_list)};
+    uint64_t data[2] = {get_paddr(buf), get_paddr(prp_list)};
     uint32_t cmd_specific[6] = {lba, 0, sectors - 1, 0, 0, 0};
 
     errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific) == -1,
@@ -123,7 +123,7 @@ int nvme_read(void* buf, uint64_t lba, uint16_t sectors) {
 
 int nvme_write(void* buf, uint64_t lba, uint16_t sectors) {
 #if QEMU
-    void* data[2] = {buf, (void*)(((uint64_t)buf + NVME_PAGE_SIZE) & ~(0xfffULL))};
+    uint64_t data[2] = {get_paddr(buf), (get_paddr(buf) + NVME_PAGE_SIZE) & ~(0xfffULL)};
     uint32_t cmd_specific[6] = {lba, 0, sectors - 1, 0, 0, 0};
 
     errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific) == -1,

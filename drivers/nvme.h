@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "../arch/x86/vmm.h"
+
 #define NVME_DB_OFFSET 0x1000
 
 #define NVME_QUEUE_SIZE 64
@@ -27,8 +29,8 @@ typedef struct __attribute__((packed)) {
     uint32_t CSTS;
     uint32_t reserved2;
     uint32_t AQA;
-    void* ASQ;
-    void* ACQ;
+    paddr_t ASQ;
+    paddr_t ACQ;
 } nvme_regs_t;
 
 typedef struct __attribute__ ((packed)) {
@@ -79,7 +81,7 @@ void nvme_enable_controller();
 
 uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq);
 
-int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, void* data[2], uint32_t cmd_specific[6]);
+int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, uint64_t data[2], uint32_t cmd_specific[6]);
 
 int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp);
 

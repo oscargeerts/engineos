@@ -50,13 +50,14 @@ typedef union {
     struct __attribute__((packed)) {
         uint64_t present:1;
         uint64_t writable:1;
-        uint64_t privileged:1;
+        uint64_t usermode:1;
         uint64_t write_through_caching:1;
         uint64_t cache_disabled:1;
         uint64_t accessed:1;
         uint64_t free1:1;
         uint64_t size:1;
-        uint64_t free2:4;
+        uint64_t global:1;
+        uint64_t free2:3;
         uint64_t addr:36;
         uint64_t reserved:4;
         uint64_t free3:10;
@@ -77,11 +78,13 @@ typedef union {
     };
 } vaddr_t;
 
+typedef uintptr_t paddr_t;
+
 void* get_vaddr_static(uint64_t paddr);
-void* get_paddr_static(void* vaddr_ptr);
+paddr_t get_paddr_static(void* vaddr_ptr);
 void* get_vaddr(uint64_t paddr);
 void* get_pml4t();
-void* get_paddr(void* vaddr_ptr);
+paddr_t get_paddr(void* vaddr_ptr);
 
 uint64_t VMM_parse_bios_mmap();
 void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size);
