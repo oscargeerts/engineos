@@ -98,7 +98,7 @@ void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_si
     }
 }
 
-int VMM_initialise() {
+uint64_t VMM_initialise() {
     kernel_log("VMM: Initialising...");
 
     uint64_t phys_mem_size = VMM_parse_bios_mmap();
@@ -114,7 +114,7 @@ int VMM_initialise() {
 
     kernel_log("VMM: Initialised.");
 
-    return 0;
+    return phys_mem_size;
 }
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {

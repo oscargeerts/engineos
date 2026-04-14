@@ -62,7 +62,8 @@ int main() {
 
     GDT_load();
 
-    VMM_initialise();
+    uint64_t phys_mem_limit = VMM_initialise();
+    __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(get_vaddr(phys_mem_limit)));
 
     ACPI_initialise();
 
