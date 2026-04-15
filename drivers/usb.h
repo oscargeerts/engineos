@@ -4,6 +4,14 @@
 
 #define XHCI_MAX_DEVS 64
 
+#define XHCI_TRB_ID_NONE 0
+#define XHCI_TRB_ID_LINK 6
+#define XHCI_TRB_ID_NOP 8
+#define XHCI_TRB_ID_ENABLE_SLOT 9
+#define XHCI_TRB_ID_DISABLE_SLOT 10
+#define XHCI_TRB_ID_ADDRESS_DEVICE 11
+#define XHCI_TRB_ID_CONFIGURE_ENDPOINT 12
+
 typedef struct __attribute__((packed)) {
     uint8_t length;
     uint8_t reserved;
@@ -18,6 +26,15 @@ typedef struct __attribute__((packed)) {
 } xhci_caps_regs_t;
 
 typedef struct __attribute__((packed)) {
+    uint64_t ring_cycle_state:1;
+    uint64_t cmd_stop:1;
+    uint64_t cmd_abort:1;
+    uint64_t cmd_ring_running:1;
+    uint64_t rsvd2:2;
+    uint64_t cmd_ring_ptr:58;
+} xhci_cmd_ring_ctrl_t;
+
+typedef struct __attribute__((packed)) {
     uint32_t usb_cmd;
     uint32_t usb_status;
     uint32_t page_size;
@@ -25,15 +42,8 @@ typedef struct __attribute__((packed)) {
     uint32_t notification_ctrl;
 
     union {
-        uint64_t cmd_ring_ctrl;
-        struct __attribute__((packed)) {
-            uint64_t ring_cycle_state:1;
-            uint64_t cmd_stop:1;
-            uint64_t cmd_abort:1;
-            uint64_t cmd_ring_running:1;
-            uint64_t rsvd2:2;
-            uint64_t cmd_ring_ptr:58;
-        };
+        uint64_t cmd_ring_ctrl_raw;
+        xhci_cmd_ring_ctrl_t cmd_ring_ctrl;
     };
 
     uint64_t rsvd3[2];
@@ -116,6 +126,20 @@ typedef struct __attribute__((packed)) {
     xhci_endpoint_ctx_t ep_ctx_arr[];
 } xhci_dev_ctx_t;
 
+typedef struct __attribute__((packed)) {
+    uint64_t parameter;
+    uint32_t status;
+
+    uint32_t cycle:1;
+    uint32_t ent:1;
+    uint32_t avl:8;
+    uint32_t trb_type:6;
+    uint32_t control:16;
+} xhci_trb_t;
+
 void* xhci_get_base_addr(uint8_t bus, uint8_t dev);
+
+void xhci_disable_controller();
+void xhci_enable_controller();
 
 void xhci_initialise(uint8_t bus, uint8_t dev);
