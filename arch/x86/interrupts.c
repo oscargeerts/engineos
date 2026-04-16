@@ -11,6 +11,7 @@
 
 __attribute__((aligned(0x10))) static idt_entry_t idt[256];
 
+// See idt.asm
 extern void* isr_stub_table[48];
 
 void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr) {
@@ -97,16 +98,6 @@ __attribute__((noreturn)) void exception_no_err_handler(uint64_t vector) {
 __attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
     kp_printf("\nFATAL: unhandled exception %d\nError code: %x\n", vector, err);
     kernel_log("FATAL: unhandled exception %d.  Error code: %x", vector, err);
-
-    die();
-}
-
-void page_fault_handler(uint64_t err) {
-    volatile uint64_t vaddress = 0;
-    __asm__ volatile("mov %0, cr2;":"=r"(vaddress));
-
-    kp_printf("\nERROR: Page fault at %x\nError code:   %x", vaddress, err);
-    kernel_log("ERROR: Page fault at %x.  Error code: %x", vaddress, err);
 
     die();
 }

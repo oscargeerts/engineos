@@ -48,8 +48,6 @@ void PIC_send_EOI(uint8_t IRQ_line);
 
 __attribute__((noreturn)) void exception_no_err_handler(uint64_t vector);
 __attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);
-
-void page_fault_handler(uint64_t err);
 __attribute__((noreturn)) void double_fault_handler(uint64_t err);
 
 void irq_placeholder_handler(uint8_t vector);

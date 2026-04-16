@@ -54,7 +54,10 @@ __attribute__ ((noreturn)) void shutdown() {
 }
 
 int main() {
-    kernel_log("Kernel: Initialising.");
+    static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t init_stack[PAGE_SIZE_2MB];
+    __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(init_stack + PAGE_SIZE_2MB));
+
+    kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);
 
     IDT_load();
 
@@ -62,8 +65,7 @@ int main() {
 
     GDT_load();
 
-    uint64_t phys_mem_limit = VMM_initialise();
-    __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(get_vaddr(phys_mem_limit)));
+    VMM_initialise();
 
     ACPI_initialise();
 

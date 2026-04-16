@@ -40,6 +40,19 @@ typedef enum {
 } page_size_t;
 
 typedef struct __attribute__((packed)) {
+    uint32_t present:1;
+    uint32_t write:1;
+    uint32_t user:1;
+    uint32_t reserved_write:1;
+    uint32_t instruction_fetch:1;
+    uint32_t protection_key:1;
+    uint32_t shadow_stack:1;
+    uint32_t rsvd1:8;
+    uint32_t sgx_violation:1;
+    uint32_t rsvd2:16;
+} pf_err_code_t;
+
+typedef struct __attribute__((packed)) {
     void* base;
     uint64_t len;
     uint32_t type;
@@ -79,6 +92,8 @@ typedef union {
 } vaddr_t;
 
 typedef uintptr_t paddr_t;
+
+void pf_exception_handler(pf_err_code_t err);
 
 void* get_vaddr_static(uint64_t paddr);
 paddr_t get_paddr_static(void* vaddr_ptr);

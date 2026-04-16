@@ -3,7 +3,7 @@
 [extern exception_no_err_handler]
 [extern irq_placeholder_handler]
 [extern double_fault_handler]
-[extern page_fault_handler]
+[extern pf_exception_handler]
 [extern keyboard_isr_handler]
 [extern PIT_isr_handler]
 
@@ -85,7 +85,7 @@ isr_err_stub    13 ; General Protection Fault
 
 isr_page_fault_stub: ; Page fault
     pop rdi
-    call page_fault_handler
+    call pf_exception_handler
     iretq
 
 isr_no_err_stub 15 ; Reserved

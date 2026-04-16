@@ -4,6 +4,29 @@
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
+#include "../../kernel/kernel.h"
+#include "../../kernel/memory.h"
+#include "../../kernel/print.h"
+
+void pf_exception_handler(pf_err_code_t err) {
+    volatile vaddr_t vaddr;
+    __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
+
+    static char code_buf[MAX_PRINTF_LEN];
+    memset(code_buf, 0, sizeof(code_buf));
+
+    sprintf(code_buf, "Error: Page fault at %x. (%s-mode %s %s page)",
+        vaddr.raw,
+        err.user ? "user" : "kernel",
+        err.write ? "write to" : (err.instruction_fetch ? "instruction fetch in" : "read from"),
+        err.present ? "protected" : "non-present"
+    );
+
+    kp_printf("%s\n", code_buf);
+    kernel_log("VMM: %s", code_buf);
+
+    die();
+}
 
 void* get_vaddr_static(uint64_t paddr) {
     return (void*)(paddr | VMM_KERNEL_BASE_ADDR);
