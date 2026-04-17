@@ -112,7 +112,7 @@ void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_si
 
     // Physical memory region
     for (uint64_t i = 0; i < phys_mem_size >> 30; i++) {
-        pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .size = 1};
+        pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .cache_disabled = 1, .size = 1};
     }
 
     // MMIO region; disable caching

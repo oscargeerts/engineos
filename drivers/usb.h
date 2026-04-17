@@ -2,7 +2,9 @@
 
 #include <stdint.h>
 
-#define XHCI_MAX_DEVS 64
+#include "../arch/x86/vmm.h"
+
+#define XHCI_MAX_DEVS 256
 
 #define XHCI_TRB_ID_NONE 0
 #define XHCI_TRB_ID_LINK 6
@@ -13,117 +15,132 @@
 #define XHCI_TRB_ID_CONFIGURE_ENDPOINT 12
 
 typedef struct __attribute__((packed)) {
-    uint8_t length;
-    uint8_t reserved;
-    uint16_t iversion;
-    uint32_t sparams_1;
-    uint32_t sparams_2;
-    uint32_t sparams_3;
-    uint32_t cparams_1;
-    uint32_t db_offset;
-    uint32_t rts_offset;
-    uint32_t cparams_2;
+    const uint8_t caplength;
+    const uint8_t rsvd;
+    const uint16_t hciversion;
+    const uint32_t hcsparams1;
+    const uint32_t hcsparams2;
+    const uint32_t hcsparams3;
+    const uint32_t hccparams1;
+    const uint32_t dboff;
+    const uint32_t rtsoff;
+    const uint32_t hccparams2;
 } xhci_caps_regs_t;
 
 typedef struct __attribute__((packed)) {
-    uint64_t ring_cycle_state:1;
-    uint64_t cmd_stop:1;
-    uint64_t cmd_abort:1;
-    uint64_t cmd_ring_running:1;
-    uint64_t rsvd2:2;
-    uint64_t cmd_ring_ptr:58;
-} xhci_cmd_ring_ctrl_t;
+    union {
+        paddr_t raw;
+        struct __attribute__((packed)) {
+            uint64_t rcs:1;
+            uint64_t cs:1;
+            uint64_t ca:1;
+            uint64_t crr:1;
+            uint64_t rsvdp:2;
+            uint64_t cmd_ring_ptr:58;
+        };
+    };
+} xhci_crcr_t;
 
 typedef struct __attribute__((packed)) {
-    uint32_t usb_cmd;
-    uint32_t usb_status;
-    uint32_t page_size;
+    uint32_t usbcmd;
+    uint32_t usbsts;
+    uint32_t pagesize;
     uint32_t rsvd1[2];
-    uint32_t notification_ctrl;
+    uint32_t dnctrl;
 
-    union {
-        uint64_t cmd_ring_ctrl_raw;
-        xhci_cmd_ring_ctrl_t cmd_ring_ctrl;
-    };
+    xhci_crcr_t crcr;
 
     uint64_t rsvd3[2];
-    uint64_t dev_ctx_arr_paddr;
+    paddr_t dcbaap;
     uint32_t config;
 } xhci_opp_regs_t;
 
 typedef struct __attribute__((packed)) {
-    uint32_t status_ctrl;
-    uint32_t power_status_ctrl;
-    uint32_t link_info;
+    uint32_t portsc;
+    uint32_t portpmsc;
+    uint32_t portli;
     uint32_t reserved;
 } xhci_port_regs_t;
 
 typedef struct __attribute__((packed)) {
-    uint32_t management;
-    uint32_t moderation;
-    uint32_t table_size;
-    void* base_addr;
-    void* dequeue_ptr;
+    uint32_t iman;
+    uint32_t imod;
+    uint32_t erstsz;
+    paddr_t* erstba;
+    paddr_t* erdp;
 } xhci_interupt_regs_t;
 
 typedef struct __attribute__((packed)) {
-    uint8_t microframe_idx[0x20];
-    xhci_interupt_regs_t reg_sets[];
+    uint8_t mfindex[0x20];
+    xhci_interupt_regs_t irs[];
 } xhci_runtime_regs_t;
 
 typedef struct __attribute__((packed)) {
-    uint64_t route_str:20;
+    uint32_t db_target:8;
+    uint32_t rsvdz:8;
+    uint32_t db_stream_id:16;
+} xhci_db_t;
+
+typedef struct __attribute__((packed)) {
+    uint64_t route_string:20;
     uint64_t speed:4;
-    uint64_t rsvd1:1;
+    uint64_t rsvdz:1;
     uint64_t mtt:1;
-    uint64_t is_hub:1;
-    uint64_t num_entries:5;
+    uint64_t hub:1;
+    uint64_t context_entries:5;
 
     uint64_t max_exit_latency:16;
-    uint64_t root_hub_port:8;
-    uint64_t num_ports:8;
+    uint64_t root_hub_port_number:8;
+    uint64_t number_of_ports:8;
 
-    uint64_t parent_hub_slot:8;
-    uint64_t parent_port:8;
+    uint64_t parent_hub_slot_id:8;
+    uint64_t parent_port_number:8;
     uint64_t tt_think_time:2;
-    uint64_t rsvd2:4;
+    uint64_t rsvdz2:4;
     uint64_t interrupter_target:10;
 
-    uint64_t dev_address:8;
-    uint64_t rsvd3:19;
+    uint64_t usb_device_address:8;
+    uint64_t rsvdz3:19;
     uint64_t slot_state:5;
 
-    uint64_t rsvd4[2];
+    uint64_t rsvdo[2];
 } xhci_slot_ctx_t;
 
 typedef struct __attribute__((packed)) {
     uint64_t ep_state:3;
-    uint64_t rsvd1:5;
+    uint64_t rsvdz:5;
     uint64_t mult:2;
     uint64_t max_primary_streams:5;
     uint64_t linear_stream_array:1;
     uint64_t interval:8;
-    uint64_t max_esit_payload_high:8;
+    uint64_t max_esit_payload_hi:8;
 
-    uint64_t rsvd2:1;
-    uint64_t err_count:2;
+    uint64_t rsvdz2:1;
+    uint64_t error_count:2;
     uint64_t ep_type:3;
-    uint64_t rsvd3:1;
-    uint64_t host_init_disable:1;
+    uint64_t rsvdz3:1;
+    uint64_t host_initiate_disable:1;
     uint64_t max_burst_size:8;
     uint64_t max_packet_size:16;
 
-    uint64_t tr_dequeue_paddr;
+    union {
+        paddr_t tr_dequeue_paddr;
+        struct __attribute__((packed)) {
+            uint64_t dequeue_cycle_state:1;
+            uint64_t rsvdz4:3;
+            uint64_t tr_dequeue_ptr_hi:60;
+        };
+    };
 
-    uint64_t avg_trb_len:16;
-    uint64_t max_esit_payload_low:16;
+    uint64_t average_trb_length:16;
+    uint64_t max_esit_payload_lo:16;
 
-    uint32_t rsvd4[3];
+    uint32_t rsvdo[3];
 } xhci_endpoint_ctx_t;
 
 typedef struct __attribute__((packed)) {
-    xhci_slot_ctx_t slot_ctx;
-    xhci_endpoint_ctx_t ep_ctx_arr[];
+    xhci_slot_ctx_t slot_context;
+    xhci_endpoint_ctx_t ep_ctxs[];
 } xhci_dev_ctx_t;
 
 typedef struct __attribute__((packed)) {
@@ -141,5 +158,7 @@ void* xhci_get_base_addr(uint8_t bus, uint8_t dev);
 
 void xhci_disable_controller();
 void xhci_enable_controller();
+
+void xhci_set_cmd_ring(xhci_trb_t* new);
 
 void xhci_initialise(uint8_t bus, uint8_t dev);

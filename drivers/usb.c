@@ -12,6 +12,7 @@ static volatile void* xhci_base_addr = NULL;
 volatile xhci_caps_regs_t* xhci_cap_regs = NULL;
 volatile xhci_opp_regs_t* xhci_opp_regs = NULL;
 volatile xhci_runtime_regs_t* xhci_runtime_regs = NULL;
+volatile xhci_db_t* xhci_doorbells = NULL;
 
 volatile msi_x_table_entry_t* xhci_msi_x_table = NULL;
 
@@ -31,15 +32,25 @@ void* xhci_get_base_addr(uint8_t bus, uint8_t dev) {
 }
 
 void xhci_disable_controller() {
-    xhci_opp_regs->usb_cmd &= ~(0x1);
-    while (!(xhci_opp_regs->usb_status & 0x1)) __asm__ volatile("pause":::"memory");
+    xhci_opp_regs->usbcmd &= ~(0x1);
+    while (!(xhci_opp_regs->usbsts & 0x1)) __asm__ volatile("pause":::"memory");
     kernel_log("XHCI: Controller disabled.");
 }
 
 void xhci_enable_controller() {
-    xhci_opp_regs->usb_cmd |= 0x1;
-    while (xhci_opp_regs->usb_status & 0x1) __asm__ volatile("pause":::"memory");
+    xhci_opp_regs->usbcmd |= 0x1;
+    while (xhci_opp_regs->usbsts & 0x1) __asm__ volatile("pause":::"memory");
     kernel_log("XHCI: Controller enabled.");
+}
+
+void xhci_set_cmd_ring(xhci_trb_t* new) {
+    kernel_log("XHCI: Initialising command ring at %x", new);
+
+    xhci_opp_regs->crcr.cs = 1;
+    xhci_opp_regs->crcr.cmd_ring_ptr = get_paddr(new) >> 6;
+    xhci_opp_regs->crcr.rcs = 0;
+    xhci_opp_regs->crcr.cs = 0;
+    xhci_opp_regs->crcr.crr = 1;
 }
 
 void xhci_initialise(uint8_t bus, uint8_t dev) {
@@ -47,22 +58,27 @@ void xhci_initialise(uint8_t bus, uint8_t dev) {
 
     xhci_base_addr = xhci_get_base_addr(bus, dev);
     xhci_cap_regs = xhci_base_addr;
-    xhci_opp_regs = (void*)xhci_base_addr + xhci_cap_regs->length;
-    xhci_runtime_regs = (void*)xhci_base_addr + xhci_cap_regs->rts_offset;
+    xhci_opp_regs = xhci_base_addr + xhci_cap_regs->caplength;
+    xhci_runtime_regs = xhci_base_addr + xhci_cap_regs->rtsoff;
+    xhci_doorbells = xhci_base_addr + xhci_cap_regs->dboff;
     xhci_msi_x_table = PCI_get_MSI_table(bus, dev, 0);
 
     xhci_disable_controller();
+    xhci_enable_controller();
 
-    volatile uint64_t* dev_ctx_paddrs = get_vaddr(xhci_opp_regs->dev_ctx_arr_paddr);
+    volatile uint64_t* dev_ctx_paddrs = get_vaddr(xhci_opp_regs->dcbaap);
     for (int i = 1; dev_ctx_paddrs[i]; i++) {
         xhci_dev_ctx_arr[i] = get_vaddr(dev_ctx_paddrs[i]);
     }
 
-    xhci_opp_regs->cmd_ring_ctrl.cmd_ring_ptr = (uint64_t)command_ring >> 6;
-
-    xhci_enable_controller();
+    xhci_set_cmd_ring((void*)command_ring);
 
     command_ring[0].trb_type = XHCI_TRB_ID_NOP;
+    command_ring[0].cycle = 1;
+
+    xhci_doorbells[0] = (xhci_db_t){};
 
     kernel_log("XHCI: Initialisation incomplete. TODO.");
+
+    for (;;) __asm__ volatile("hlt");
 }
