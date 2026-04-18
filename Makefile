@@ -29,7 +29,7 @@ WARNINGS := -Wall -Wextra -Wshadow -Wcast-align -Wwrite-strings \
 			-Wno-pointer-arith
 CFLAGS := -Werror -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -fno-strict-aliasing -fwrapv -masm=intel \
-		  -mno-red-zone $(WARNINGS)
+		  -fstrict-volatile-bitfields -mno-red-zone $(WARNINGS)
 
 LDFLAGS := -T $(LDSCRIPT) -nostdlib
 

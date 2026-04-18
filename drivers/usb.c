@@ -14,8 +14,6 @@ volatile xhci_opp_regs_t* xhci_opp_regs = NULL;
 volatile xhci_runtime_regs_t* xhci_runtime_regs = NULL;
 volatile xhci_db_t* xhci_doorbells = NULL;
 
-volatile msi_x_table_entry_t* xhci_msi_x_table = NULL;
-
 static volatile xhci_dev_ctx_t * volatile xhci_dev_ctx_arr[XHCI_MAX_DEVS];
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhci_trb_t command_ring[0x100];
@@ -31,16 +29,15 @@ void* xhci_get_base_addr(uint8_t bus, uint8_t dev) {
     return get_vaddr(addr);
 }
 
-void xhci_disable_controller() {
-    xhci_opp_regs->usbcmd &= ~(0x1);
-    while (!(xhci_opp_regs->usbsts & 0x1)) __asm__ volatile("pause":::"memory");
-    kernel_log("XHCI: Controller disabled.");
-}
+void xhci_reset_controller() {
+    xhci_opp_regs->usbcmd.rs = 0;
+    while (!xhci_opp_regs->usbsts.hch) __asm__ volatile("pause":::"memory");
 
-void xhci_enable_controller() {
-    xhci_opp_regs->usbcmd |= 0x1;
-    while (xhci_opp_regs->usbsts & 0x1) __asm__ volatile("pause":::"memory");
-    kernel_log("XHCI: Controller enabled.");
+    xhci_opp_regs->usbcmd.hcrst = 1;
+
+    while (xhci_opp_regs->usbcmd.hcrst || xhci_opp_regs->usbsts.cnr) __asm__ volatile("pause":::"memory");
+
+    kernel_log("XHCI: Controller reset.");
 }
 
 void xhci_set_cmd_ring(xhci_trb_t* new) {
@@ -61,10 +58,8 @@ void xhci_initialise(uint8_t bus, uint8_t dev) {
     xhci_opp_regs = xhci_base_addr + xhci_cap_regs->caplength;
     xhci_runtime_regs = xhci_base_addr + xhci_cap_regs->rtsoff;
     xhci_doorbells = xhci_base_addr + xhci_cap_regs->dboff;
-    xhci_msi_x_table = PCI_get_MSI_table(bus, dev, 0);
 
-    xhci_disable_controller();
-    xhci_enable_controller();
+    xhci_reset_controller();
 
     volatile uint64_t* dev_ctx_paddrs = get_vaddr(xhci_opp_regs->dcbaap);
     for (int i = 1; dev_ctx_paddrs[i]; i++) {

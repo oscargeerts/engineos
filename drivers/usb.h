@@ -14,7 +14,7 @@
 #define XHCI_TRB_ID_ADDRESS_DEVICE 11
 #define XHCI_TRB_ID_CONFIGURE_ENDPOINT 12
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     const uint8_t caplength;
     const uint8_t rsvd;
     const uint16_t hciversion;
@@ -27,10 +27,50 @@ typedef struct __attribute__((packed)) {
     const uint32_t hccparams2;
 } xhci_caps_regs_t;
 
-typedef struct __attribute__((packed)) {
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t rs:1;
+        uint32_t hcrst:1;
+        uint32_t inte:1;
+        uint32_t hsee:1;
+        uint32_t rsvdp:3;
+        uint32_t lchcrst:1;
+        uint32_t css:1;
+        uint32_t crs:1;
+        uint32_t ewe:1;
+        uint32_t eu3s:1;
+        uint32_t rsvdp2:1;
+        uint32_t cme:1;
+        uint32_t ete:1;
+        uint32_t tsc_en:1;
+        uint32_t vtioe:1;
+        uint32_t rsvdp3:15;
+    };
+} xhci_usbcmd_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t hch:1;
+        uint32_t rsvdz:1;
+        uint32_t hse:1;
+        uint32_t eint:1;
+        uint32_t pcd:1;
+        uint32_t rsvdz2:3;
+        uint32_t sss:1;
+        uint32_t rss:1;
+        uint32_t sre:1;
+        uint32_t cnr:1;
+        uint32_t hce:1;
+        uint32_t rsvdz3:19;
+    };
+} xhci_usbsts_t;
+
+typedef struct {
     union {
         paddr_t raw;
-        struct __attribute__((packed)) {
+        struct {
             uint64_t rcs:1;
             uint64_t cs:1;
             uint64_t ca:1;
@@ -41,9 +81,9 @@ typedef struct __attribute__((packed)) {
     };
 } xhci_crcr_t;
 
-typedef struct __attribute__((packed)) {
-    uint32_t usbcmd;
-    uint32_t usbsts;
+typedef struct {
+    xhci_usbcmd_t usbcmd;
+    xhci_usbsts_t usbsts;
     uint32_t pagesize;
     uint32_t rsvd1[2];
     uint32_t dnctrl;
@@ -55,14 +95,14 @@ typedef struct __attribute__((packed)) {
     uint32_t config;
 } xhci_opp_regs_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint32_t portsc;
     uint32_t portpmsc;
     uint32_t portli;
     uint32_t reserved;
 } xhci_port_regs_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint32_t iman;
     uint32_t imod;
     uint32_t erstsz;
@@ -70,18 +110,18 @@ typedef struct __attribute__((packed)) {
     paddr_t* erdp;
 } xhci_interupt_regs_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint8_t mfindex[0x20];
     xhci_interupt_regs_t irs[];
 } xhci_runtime_regs_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint32_t db_target:8;
     uint32_t rsvdz:8;
     uint32_t db_stream_id:16;
 } xhci_db_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint64_t route_string:20;
     uint64_t speed:4;
     uint64_t rsvdz:1;
@@ -106,7 +146,7 @@ typedef struct __attribute__((packed)) {
     uint64_t rsvdo[2];
 } xhci_slot_ctx_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint64_t ep_state:3;
     uint64_t rsvdz:5;
     uint64_t mult:2;
@@ -125,7 +165,7 @@ typedef struct __attribute__((packed)) {
 
     union {
         paddr_t tr_dequeue_paddr;
-        struct __attribute__((packed)) {
+        struct {
             uint64_t dequeue_cycle_state:1;
             uint64_t rsvdz4:3;
             uint64_t tr_dequeue_ptr_hi:60;
@@ -138,12 +178,12 @@ typedef struct __attribute__((packed)) {
     uint32_t rsvdo[3];
 } xhci_endpoint_ctx_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     xhci_slot_ctx_t slot_context;
     xhci_endpoint_ctx_t ep_ctxs[];
 } xhci_dev_ctx_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint64_t parameter;
     uint32_t status;
 
@@ -156,8 +196,7 @@ typedef struct __attribute__((packed)) {
 
 void* xhci_get_base_addr(uint8_t bus, uint8_t dev);
 
-void xhci_disable_controller();
-void xhci_enable_controller();
+void xhci_reset_controller();
 
 void xhci_set_cmd_ring(xhci_trb_t* new);
 
