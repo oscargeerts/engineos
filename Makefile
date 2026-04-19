@@ -1,6 +1,6 @@
 DIRS := kernel arch/x86 drivers fs shell
 BUILD_DIR := build
-BUILD_DIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(INIT_DIRS)) $(addprefix $(BUILD_DIR)/, $(DIRS))
+BUILD_DIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(DIRS))
 
 SRCS := $(shell find $(DIRS) -type f -name "*.c")
 HDRS := $(shell find $(DIRS) -type f -name "*.h")
@@ -37,8 +37,8 @@ ASMFLAGS := -f elf64
 
 QEMU := qemu-system-x86_64
 QEMUFLAGS := -machine q35 -bios ../seabios/out/bios.bin -boot strict=on \
-			 -debugcon stdio \
 			 -enable-kvm -cpu host \
+			 -debugcon file:qemu.out \
 			 -smp sockets=1,cores=8,threads=2 \
 			 -m 16g \
 			 -drive format=raw,file=engineos.bin,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
@@ -46,14 +46,14 @@ QEMUFLAGS := -machine q35 -bios ../seabios/out/bios.bin -boot strict=on \
 			 -display sdl -device VGA,vgamem_mb=1024 \
 			 -device qemu-xhci -device usb-storage,drive=usbdrive -device usb-mouse -device usb-kbd \
 			 -full-screen \
-			 -s > qemu.out
+			 -s
 
 all: engineos.bin
 
 run: engineos.bin
 	@$(QEMU) $(QEMUFLAGS)
 
-engineos.bin: mkdirs $(BUILD_DIR)/boot.bin $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img
+engineos.bin: $(BUILD_DIR)/boot.bin $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img | mkdirs
 	@cp build/kernel.elf build/kernel_stripped.elf
 	@strip build/kernel_stripped.elf
 	@objcopy -O binary build/kernel.elf build/kernel.bin
@@ -61,20 +61,20 @@ engineos.bin: mkdirs $(BUILD_DIR)/boot.bin $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/
 	@truncate build/bootpartition.bin -s %1048576
 	@cat build/bootpartition.bin build/root.img > $@
 
-$(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(ASM_OBJS_BUILT) $(OBJS_BUILT)
+$(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(ASM_OBJS_BUILT) $(OBJS_BUILT) | mkdirs
 	@$(LD) $(LDFLAGS) $(ASM_OBJS_BUILT) $(OBJS_BUILT) -o $@
 
-$(BUILD_DIR)/%.o: %.c $(HDRS)
+$(BUILD_DIR)/%.o: %.c $(HDRS) | mkdirs
 	@$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/%.o: %.asm
+$(BUILD_DIR)/%.o: %.asm | mkdirs
 	@$(ASM) $(ASMFLAGS) $< -o $@
 
-$(BUILD_DIR)/boot.bin: $(BOOTASM)
+$(BUILD_DIR)/boot.bin: $(BOOTASM) | mkdirs
 	@nasm -f bin $< -o $@
 
-$(BUILD_DIR)/root.img: $(FILESYSTEM_ROOT) $(FILESYSTEM_CONTENTS)
-	@dd if=/dev/zero of=$@ bs=512 count=262144
+$(BUILD_DIR)/root.img: $(FILESYSTEM_ROOT) $(FILESYSTEM_CONTENTS) | mkdirs
+	@dd if=/dev/zero of=$@ bs=512 count=131072
 	@mkfs.ext4 -d $< $@
 
 mkdirs:
