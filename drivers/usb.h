@@ -14,18 +14,86 @@
 #define XHCI_TRB_ID_ADDRESS_DEVICE 11
 #define XHCI_TRB_ID_CONFIGURE_ENDPOINT 12
 
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t maxslots:8;
+        uint32_t maxintrs:11;
+        uint32_t rsvd:5;
+        uint32_t maxports:8;
+    };
+} xhc_hcsparams1_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t ist:4;
+        uint32_t erst_max:4;
+        uint32_t rsvd:13;
+        uint32_t max_scratchpad_bufs_hi:5;
+        uint32_t spr:1;
+        uint32_t max_scratchpad_bufs_lo:5;
+    };
+} xhc_hcsparams2_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t u1_device_exit_latency:8;
+        uint32_t rsvd:8;
+        uint32_t u2_device_exit_latency:16;
+    };
+} xhc_hcsparams3_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t ac64:1;
+        uint32_t bnc:1;
+        uint32_t csz:1;
+        uint32_t ppc:1;
+        uint32_t pind:1;
+        uint32_t lhrc:1;
+        uint32_t ltc:1;
+        uint32_t nss:1;
+        uint32_t pae:1;
+        uint32_t spc:1;
+        uint32_t sec:1;
+        uint32_t cfc:1;
+        uint32_t maxpsasize:4;
+        uint32_t xecp:16;
+    };
+} xhc_hccparams1_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t u3c:1;
+        uint32_t cmc:1;
+        uint32_t fsc:1;
+        uint32_t ctc:1;
+        uint32_t lec:1;
+        uint32_t cic:1;
+        uint32_t etc:1;
+        uint32_t etc_tsc:1;
+        uint32_t gsc:1;
+        uint32_t vtc:1;
+        uint32_t rsvd:22;
+    };
+} xhc_hccparams2_t;
+
 typedef struct {
     const uint8_t caplength;
     const uint8_t rsvd;
     const uint16_t hciversion;
-    const uint32_t hcsparams1;
-    const uint32_t hcsparams2;
-    const uint32_t hcsparams3;
-    const uint32_t hccparams1;
+    const xhc_hcsparams1_t hcsparams1;
+    const xhc_hcsparams2_t hcsparams2;
+    const xhc_hcsparams3_t hcsparams3;
+    const xhc_hccparams1_t hccparams1;
     const uint32_t dboff;
     const uint32_t rtsoff;
-    const uint32_t hccparams2;
-} xhci_caps_regs_t;
+    const xhc_hccparams2_t hccparams2;
+} xhc_caps_regs_t;
 
 typedef union {
     uint32_t raw;
@@ -47,7 +115,7 @@ typedef union {
         uint32_t vtioe:1;
         uint32_t rsvdp3:15;
     };
-} xhci_usbcmd_t;
+} xhc_usbcmd_t;
 
 typedef union {
     uint32_t raw;
@@ -65,42 +133,66 @@ typedef union {
         uint32_t hce:1;
         uint32_t rsvdz3:19;
     };
-} xhci_usbsts_t;
+} xhc_usbsts_t;
 
-typedef struct {
-    union {
-        paddr_t raw;
-        struct {
-            uint64_t rcs:1;
-            uint64_t cs:1;
-            uint64_t ca:1;
-            uint64_t crr:1;
-            uint64_t rsvdp:2;
-            uint64_t cmd_ring_ptr:58;
-        };
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t page_size:16;
+        uint32_t rsvd:16;
     };
-} xhci_crcr_t;
+} xhc_pagesize_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t notification_enable:16;
+        uint32_t rsvdp:16;
+    };
+} xhc_dnctrl_t;
+
+typedef union {
+    paddr_t raw;
+    struct {
+        uint64_t rcs:1;
+        uint64_t cs:1;
+        uint64_t ca:1;
+        uint64_t crr:1;
+        uint64_t rsvdp:2;
+        uint64_t cmd_ring_ptr:58;
+    };
+} xhc_crcr_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t maxslotsen:8;
+        uint32_t u3e:1;
+        uint32_t cie:1;
+        uint32_t rsvdp:22;
+    };
+} xhc_config_t;
 
 typedef struct {
-    xhci_usbcmd_t usbcmd;
-    xhci_usbsts_t usbsts;
-    uint32_t pagesize;
-    uint32_t rsvd1[2];
-    uint32_t dnctrl;
+    xhc_usbcmd_t usbcmd;
+    xhc_usbsts_t usbsts;
+    xhc_pagesize_t pagesize;
+    uint32_t rsvdz[2];
+    xhc_dnctrl_t dnctrl;
 
-    xhci_crcr_t crcr;
+    xhc_crcr_t crcr;
 
-    uint64_t rsvd3[2];
+    uint64_t rsvdz2[2];
     paddr_t dcbaap;
-    uint32_t config;
-} xhci_opp_regs_t;
+    xhc_config_t config;
+} xhc_opp_regs_t;
 
 typedef struct {
     uint32_t portsc;
     uint32_t portpmsc;
     uint32_t portli;
     uint32_t reserved;
-} xhci_port_regs_t;
+} xhc_port_regs_t;
 
 typedef struct {
     uint32_t iman;
@@ -108,18 +200,18 @@ typedef struct {
     uint32_t erstsz;
     paddr_t* erstba;
     paddr_t* erdp;
-} xhci_interupt_regs_t;
+} xhc_interupt_regs_t;
 
 typedef struct {
     uint8_t mfindex[0x20];
-    xhci_interupt_regs_t irs[];
-} xhci_runtime_regs_t;
+    xhc_interupt_regs_t irs[];
+} xhc_runtime_regs_t;
 
 typedef struct {
     uint32_t db_target:8;
     uint32_t rsvdz:8;
     uint32_t db_stream_id:16;
-} xhci_db_t;
+} xhc_db_t;
 
 typedef struct {
     uint64_t route_string:20;
@@ -144,7 +236,7 @@ typedef struct {
     uint64_t slot_state:5;
 
     uint64_t rsvdo[2];
-} xhci_slot_ctx_t;
+} xhc_slot_ctx_t;
 
 typedef struct {
     uint64_t ep_state:3;
@@ -176,12 +268,12 @@ typedef struct {
     uint64_t max_esit_payload_lo:16;
 
     uint32_t rsvdo[3];
-} xhci_endpoint_ctx_t;
+} xhc_endpoint_ctx_t;
 
 typedef struct {
-    xhci_slot_ctx_t slot_context;
-    xhci_endpoint_ctx_t ep_ctxs[];
-} xhci_dev_ctx_t;
+    xhc_slot_ctx_t slot_context;
+    xhc_endpoint_ctx_t ep_ctxs[];
+} xhc_dev_ctx_t;
 
 typedef struct {
     uint64_t parameter;
@@ -192,12 +284,14 @@ typedef struct {
     uint32_t avl:8;
     uint32_t trb_type:6;
     uint32_t control:16;
-} xhci_trb_t;
+} xhc_trb_t;
 
-void* xhci_get_base_addr(uint8_t bus, uint8_t dev);
+void* xhc_get_base_addr(uint8_t bus, uint8_t dev);
 
-void xhci_reset_controller();
+void xhc_reset_controller();
 
-void xhci_set_cmd_ring(xhci_trb_t* new);
+void xhc_configure_opp_regs();
 
-void xhci_initialise(uint8_t bus, uint8_t dev);
+void xhc_set_cmd_ring(xhc_trb_t* new);
+
+void xhc_initialise(uint8_t bus, uint8_t dev);
