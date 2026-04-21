@@ -2,17 +2,27 @@
 
 #include <stdint.h>
 
+#include "../kernel/debug.h"
+
 #include "../arch/x86/vmm.h"
 
-#define XHCI_MAX_DEVS 256
+#define XHC_MAX_DEVS 256
 
-#define XHCI_TRB_ID_NONE 0
-#define XHCI_TRB_ID_LINK 6
-#define XHCI_TRB_ID_NOP 8
-#define XHCI_TRB_ID_ENABLE_SLOT 9
-#define XHCI_TRB_ID_DISABLE_SLOT 10
-#define XHCI_TRB_ID_ADDRESS_DEVICE 11
-#define XHCI_TRB_ID_CONFIGURE_ENDPOINT 12
+#define XHC_TRB_ID_NONE 0
+#define XHC_TRB_ID_LINK 6
+#define XHC_TRB_ID_NOP 8
+#define XHC_TRB_ID_ENABLE_SLOT 9
+#define XHC_TRB_ID_DISABLE_SLOT 10
+#define XHC_TRB_ID_ADDRESS_DEVICE 11
+#define XHC_TRB_ID_CONFIGURE_ENDPOINT 12
+
+// TODO write physical memory allocator and determine these at boot-time
+#define XHC_PAGE_SIZE 8192
+#if QEMU
+#define XHC_SCRATCHPAD_BUFS 0
+#else
+#define XHC_SCRATCHPAD_BUFS 34
+#endif
 
 typedef union {
     uint32_t raw;

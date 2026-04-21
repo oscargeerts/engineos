@@ -14,7 +14,7 @@ volatile xhc_opp_regs_t* xhc_opp_regs = NULL;
 volatile xhc_runtime_regs_t* xhc_runtime_regs = NULL;
 volatile xhc_db_t* xhc_doorbells = NULL;
 
-static volatile xhc_dev_ctx_t * volatile xhc_dev_ctx_arr[XHCI_MAX_DEVS];
+static volatile xhc_dev_ctx_t * volatile xhc_dev_ctx_arr[XHC_MAX_DEVS];
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t command_ring[0x100];
 
@@ -24,7 +24,7 @@ void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
 
     uint64_t addr = (bar1 << 32) | (bar0 & ~0xf);
 
-    kernel_log("XHCI: Found base address at %x.", addr);
+    kernel_log("USB: Found xHC base address at %x.", addr);
 
     return get_vaddr(addr);
 }
@@ -37,7 +37,7 @@ void xhc_reset_controller() {
 
     while (xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr) __asm__ volatile("pause":::"memory");
 
-    kernel_log("XHCI: Controller reset.");
+    kernel_log("USB: xHC reset.");
 }
 
 void xhc_configure_opp_regs() {
@@ -46,6 +46,22 @@ void xhc_configure_opp_regs() {
 
     // Enable all available device slots
     xhc_opp_regs->config.maxslotsen = xhc_cap_regs->hcsparams1.maxslots;
+
+    static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_dcbaa[XHC_MAX_DEVS + 1];
+
+    // TODO write physical memory allocator and determine this at boot-time
+#if XHC_SCRATCHPAD_BUFS
+    static __attribute__((aligned(XHC_PAGE_SIZE))) uint8_t xhc_scratchpad_bufs[XHC_SCRATCHPAD_BUFS * XHC_PAGE_SIZE];
+    static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_scratchpad_paddrs[XHC_SCRATCHPAD_BUFS];
+
+    for (int i = 0; i < XHC_SCRATCHPAD_BUFS; i++) {
+        xhc_scratchpad_paddrs[i] = get_paddr((void*)xhc_scratchpad_bufs + i*XHC_PAGE_SIZE);
+    }
+
+    xhc_dcbaa[0] = get_paddr(xhc_scratchpad_paddrs);
+#endif
+
+    xhc_opp_regs->dcbaap = get_paddr(xhc_dcbaa);
 }
 
 void xhc_set_cmd_ring(xhc_trb_t* new) {
@@ -55,11 +71,11 @@ void xhc_set_cmd_ring(xhc_trb_t* new) {
     xhc_opp_regs->crcr.cs = 0;
     xhc_opp_regs->crcr.crr = 1;
 
-    kernel_log("XHCI: Initialised new command ring at %x", new);
+    kernel_log("USB: Initialised new command ring at %x", new);
 }
 
 void xhc_initialise(uint8_t bus, uint8_t dev) {
-    kernel_log("XHCI: Initialising.");
+    kernel_log("USB: Initialising xHC.");
 
     xhc_base_addr = xhc_get_base_addr(bus, dev);
     xhc_cap_regs = xhc_base_addr;
@@ -78,12 +94,12 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     xhc_set_cmd_ring((void*)command_ring);
 
-    command_ring[0].trb_type = XHCI_TRB_ID_NOP;
+    command_ring[0].trb_type = XHC_TRB_ID_NOP;
     command_ring[0].cycle = 1;
 
     xhc_doorbells[0] = (xhc_db_t){};
 
-    kernel_log("XHCI: Initialisation incomplete. TODO.");
+    kernel_log("USB: xHC Initialisation incomplete. TODO.");
 
     //for (;;) __asm__ volatile("hlt");
 }
