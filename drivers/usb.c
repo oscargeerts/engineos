@@ -14,9 +14,8 @@ volatile xhc_opp_regs_t* xhc_opp_regs = NULL;
 volatile xhc_runtime_regs_t* xhc_runtime_regs = NULL;
 volatile xhc_db_t* xhc_doorbells = NULL;
 
-static volatile xhc_dev_ctx_t * volatile xhc_dev_ctx_arr[XHC_MAX_DEVS];
-
-static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t command_ring[0x100];
+static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_SIZE];
+static volatile xhc_cmd_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
 
 void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
@@ -64,14 +63,24 @@ void xhc_configure_opp_regs() {
     xhc_opp_regs->dcbaap = get_paddr(xhc_dcbaa);
 }
 
-void xhc_set_cmd_ring(xhc_trb_t* new) {
+void xhc_init_cmd_ring() {
+    paddr_t cmd_ring_paddr = get_paddr((void*)cmd_ring_buf); 
+
+    cmd_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
+        .ring_segment_pointer = cmd_ring_paddr,
+        .trb_type = XHC_TRB_ID_LINK,
+        .c = 1,
+        .tc = 1,
+    }.raw;
+
+    xhc_opp_regs->crcr.raw = cmd_ring_paddr;
+
     xhc_opp_regs->crcr.cs = 1;
-    xhc_opp_regs->crcr.cmd_ring_ptr = get_paddr(new) >> 6;
     xhc_opp_regs->crcr.rcs = 0;
     xhc_opp_regs->crcr.cs = 0;
     xhc_opp_regs->crcr.crr = 1;
 
-    kernel_log("USB: Initialised new command ring at %x", new);
+    kernel_log("USB: Initialised new command ring at %x", cmd_ring_buf);
 }
 
 void xhc_initialise(uint8_t bus, uint8_t dev) {
@@ -87,15 +96,7 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     xhc_configure_opp_regs();
 
-    volatile uint64_t* dev_ctx_paddrs = get_vaddr(xhc_opp_regs->dcbaap);
-    for (int i = 1; dev_ctx_paddrs[i]; i++) {
-        xhc_dev_ctx_arr[i] = get_vaddr(dev_ctx_paddrs[i]);
-    }
-
-    xhc_set_cmd_ring((void*)command_ring);
-
-    command_ring[0].trb_type = XHC_TRB_ID_NOP;
-    command_ring[0].cycle = 1;
+    xhc_init_cmd_ring();
 
     xhc_doorbells[0] = (xhc_db_t){};
 

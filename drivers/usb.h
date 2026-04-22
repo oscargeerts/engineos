@@ -8,6 +8,8 @@
 
 #define XHC_MAX_DEVS 256
 
+#define XHC_CMD_RING_SIZE 256
+
 #define XHC_TRB_ID_NONE 0
 #define XHC_TRB_ID_LINK 6
 #define XHC_TRB_ID_NOP 8
@@ -289,12 +291,49 @@ typedef struct {
     uint64_t parameter;
     uint32_t status;
 
-    uint32_t cycle:1;
-    uint32_t ent:1;
-    uint32_t avl:8;
-    uint32_t trb_type:6;
-    uint32_t control:16;
+    union {
+        uint32_t raw;
+        struct {
+            uint32_t c:1;
+            uint32_t ent:1;
+            uint32_t avl:8;
+            uint32_t trb_type:6;
+            uint32_t control:16;
+        };
+    } control;
 } xhc_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+
+    struct {
+        paddr_t ring_segment_pointer;
+
+        uint32_t rsvdz:22;
+        uint32_t interrupter_target:10;
+
+        uint32_t c:1;
+        uint32_t tc:1;
+        uint32_t rsvdz2:2;
+        uint32_t ch:1;
+        uint32_t ioc:1;
+        uint32_t rsvdz3:4;
+        uint32_t trb_type:6;
+        uint32_t rsvdz4:16;
+    };
+} xhc_link_trb_t;
+
+typedef struct {
+    xhc_trb_t* buf;
+
+    uint32_t size;
+    uint32_t tail;
+
+    struct {
+        uint32_t rcs:1;
+        uint32_t avl:31;
+    };
+} xhc_cmd_ring_t;
 
 void* xhc_get_base_addr(uint8_t bus, uint8_t dev);
 
@@ -302,6 +341,6 @@ void xhc_reset_controller();
 
 void xhc_configure_opp_regs();
 
-void xhc_set_cmd_ring(xhc_trb_t* new);
+void xhc_init_cmd_ring();
 
 void xhc_initialise(uint8_t bus, uint8_t dev);
