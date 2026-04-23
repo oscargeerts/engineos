@@ -40,6 +40,9 @@ void xhc_reset_controller() {
 }
 
 void xhc_configure_opp_regs() {
+    // Disable interrupts for now
+    xhc_opp_regs->usbsts.eint = 0;
+
     // Enable notifications of all types
     xhc_opp_regs->dnctrl.notification_enable = 0xffff;
 
@@ -63,7 +66,7 @@ void xhc_configure_opp_regs() {
     xhc_opp_regs->dcbaap = get_paddr(xhc_dcbaa);
 }
 
-void xhc_init_cmd_ring() {
+void xhc_initialise_cmd_ring() {
     paddr_t cmd_ring_paddr = get_paddr((void*)cmd_ring_buf); 
 
     cmd_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
@@ -96,11 +99,11 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     xhc_configure_opp_regs();
 
-    xhc_init_cmd_ring();
+    xhc_initialise_cmd_ring();
 
     xhc_doorbells[0] = (xhc_db_t){};
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
 
-    //for (;;) __asm__ volatile("hlt");
+    for (;;) __asm__ volatile("hlt");
 }

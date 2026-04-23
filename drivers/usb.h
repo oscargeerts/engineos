@@ -26,6 +26,8 @@
 #define XHC_SCRATCHPAD_BUFS 34
 #endif
 
+#define XHC_NUM_INTRS 1024
+
 typedef union {
     uint32_t raw;
     struct {
@@ -206,17 +208,55 @@ typedef struct {
     uint32_t reserved;
 } xhc_port_regs_t;
 
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t ip:1;
+        uint32_t ie:1;
+        uint32_t rsvdp:30;
+    };
+} xhc_iman_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t imodi:16;
+        uint32_t imodc:16;
+    };
+} xhc_imod_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t erstsz:16;
+        uint32_t rsbd:16;
+    };
+} xhc_erstsz_t;
+
+typedef union {
+    paddr_t raw;
+    struct {
+        uint64_t desi:3;
+        uint64_t ehb:1;
+        uint64_t event_ring_dequeue_pointer:60;
+    };
+} xhc_erdp_t;
+
 typedef struct {
-    uint32_t iman;
-    uint32_t imod;
-    uint32_t erstsz;
+    xhc_iman_t iman;
+    xhc_imod_t imod;
+    xhc_erstsz_t erstsz;
     paddr_t* erstba;
-    paddr_t* erdp;
+    xhc_erdp_t* erdp;
 } xhc_interupt_regs_t;
 
 typedef struct {
-    uint8_t mfindex[0x20];
-    xhc_interupt_regs_t irs[];
+    uint32_t mfindex:14;
+    uint32_t rsvdp:18;
+
+    uint32_t rsvdz[7];
+
+    xhc_interupt_regs_t irs[XHC_NUM_INTRS];
 } xhc_runtime_regs_t;
 
 typedef struct {
@@ -341,6 +381,6 @@ void xhc_reset_controller();
 
 void xhc_configure_opp_regs();
 
-void xhc_init_cmd_ring();
+void xhc_initialise_cmd_ring();
 
 void xhc_initialise(uint8_t bus, uint8_t dev);
