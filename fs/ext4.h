@@ -13,6 +13,8 @@
 #define EXT4_MAX_FILE_DEPTH 16
 #define EXT4_MAX_PATH_LEN 4096
 
+#define EXT4_MAX_INODES 2048
+
 #define EXT4_INODE_DIRECTORY_TYPE 0x4000
 
 #define EXT4_FILETYPE_UNKNOWN 0
@@ -241,11 +243,11 @@ typedef struct __attribute__((packed)) {
 } ext4_file_t;
 
 int ext4_set_partition(uint64_t partition_lba);
+int ext4_load_inode_table();
 
 uint64_t ext4_lba_from_block(uint64_t block);
 uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr);
 
-int ext4_load_inode_table_entry(ext4_inode_t* entry, uint64_t inode);
 uint64_t ext4_lba_from_inode(uint64_t inode);
 
 void ext4_split_path(char** split, char* path);

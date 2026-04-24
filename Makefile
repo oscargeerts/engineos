@@ -22,12 +22,13 @@ CC := x86_64-elf-gcc
 LD := x86_64-elf-ld
 ASM := nasm
 
-WARNINGS := -Wall -Wextra -Wshadow -Wcast-align -Wwrite-strings \
+WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
+			-Wall -Wextra -Wshadow -Wcast-align -Wwrite-strings \
 			-Wmissing-prototypes -Wmissing-declarations -Wredundant-decls \
 			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
 			-Wno-unused-parameter -Wno-unused-variable -Wno-unused-label \
 			-Wno-pointer-arith
-CFLAGS := -Werror -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
+CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -fno-strict-aliasing -fwrapv -masm=intel \
 		  -fstrict-volatile-bitfields -mno-red-zone $(WARNINGS)
 

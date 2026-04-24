@@ -132,7 +132,7 @@ uint8_t sh_read(int argc, char** argv) {
     uint64_t lba = atoi(argv[1]);
     uint64_t blocks = atoi(argv[2]);
 
-    uint8_t __attribute__((aligned(NVME_PAGE_SIZE))) buf[blocks*NVME_BLOCK_SIZE] = {};
+    uint8_t __attribute__((aligned(NVME_PAGE_SIZE))) buf[blocks*NVME_SECTOR_SIZE] = {};
     nvme_read(buf, lba, blocks);
 
     sh_x_parsed((uint64_t*)buf, 64*blocks, 4, SH_X_NO_PRINT_ADDRESSES);

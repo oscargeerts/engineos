@@ -13,6 +13,7 @@ static uint64_t partition_lba;
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_superblock_t superblock;
 static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_block_group_descriptor_t bg_desc;
+static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_inode_t inode_table[EXT4_MAX_INODES];
 
 int ext4_set_partition(uint64_t new_partition_lba) {
     kernel_log("EXT4: Setting active partition to LBA %d", new_partition_lba);
@@ -36,11 +37,28 @@ int ext4_set_partition(uint64_t new_partition_lba) {
     kernel_log("EXT4: Set active partition to LBA %d", new_partition_lba);
     partition_lba = new_partition_lba;
 
+    ext4_load_inode_table();
+
+    return 0;
+}
+
+int ext4_load_inode_table() {
+    kernel_log("EXT4: Loading inode table at %x", inode_table);
+
+    uint64_t lba = ext4_lba_from_block(bg_desc.inode_table_addr_low);
+    uint64_t sectors = (superblock.inode_size * superblock.num_inodes_per_group) / NVME_SECTOR_SIZE;
+
+    for (uint64_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
+        uint64_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
+        errorif(nvme_read((void*)inode_table + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1,
+                "EXT4: Failed to read inode table.");
+    }
+
     return 0;
 }
 
 uint64_t ext4_lba_from_block(uint64_t block) {
-    return partition_lba + ((1 << (superblock.block_size + 10)) / NVME_BLOCK_SIZE) * block;
+    return partition_lba + ((1 << (superblock.block_size + 10)) / NVME_SECTOR_SIZE) * block;
 }
 
 uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
@@ -51,34 +69,10 @@ uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
     return ext4_lba_from_block(start_block);
 }
 
-int ext4_load_inode_table_entry(ext4_inode_t* entry, uint64_t inode) {
-    __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t buf[NVME_BLOCK_SIZE];
-
-    kernel_log("EXT4: Reading inode table entry for inode %d", inode);
-
-    errorif(inode > superblock.num_inodes_per_group, "EXT4: Error: Inode number exceeds block group maximum.");
-    uint64_t idx = inode - 1 % superblock.num_inodes_per_group;
-
-    uint64_t inode_entry_lba = ext4_lba_from_block(bg_desc.inode_table_addr_low) + idx / 2;
-    errorif(nvme_read(buf, inode_entry_lba, 1) == -1, "EXT4: Error reading inode table.");
-
-    void* table_buf = (inode % 2) ? buf : buf + sizeof(ext4_inode_t);
-    memcpy(entry, table_buf, superblock.inode_size);
-    return 0;
-}
-
 uint64_t ext4_lba_from_inode(uint64_t inode) {
-    kernel_log("EXT4: Resolving LBA of inode %d", inode);
+    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, "EXT4: Error: volume does not support extent trees.");
 
-    ext4_inode_t inode_entry;
-    errorif(ext4_load_inode_table_entry(&inode_entry, inode) == -1,
-            "EXT4: Could not load inode table entry for inode %d", inode);
-
-    errorif((inode_entry.flags & EXT4_EXTENTS_FLAG) == 0,
-            "EXT4: Error: volume does not support extent trees.");
-
-    uint64_t lba = ext4_lba_from_extent_tree(&(inode_entry.extent_hdr));
-    kernel_log("EXT4: Inode %d located at LBA %d", inode, lba);
+    uint64_t lba = ext4_lba_from_extent_tree(&(inode_table[inode-1].extent_hdr));
     return lba;
 }
 
@@ -126,6 +120,7 @@ uint64_t ext4_inode_from_path(const char* path) {
     uint64_t curr_inode = EXT4_ROOT_INODE;
     for (int i = 0; path_split[i] && i < EXT4_MAX_FILE_DEPTH; i++) {
         uint64_t curr_directory_lba = ext4_lba_from_inode(curr_inode);
+        errorif(curr_directory_lba == -1ULL, "EXT4: Failed to resolve LBA of inode %d", curr_inode);
 
         errorif(nvme_read(directory_buf, curr_directory_lba, 8) == -1,
                 "EXT4: Failed to read directory contents at LBA %d.", curr_directory_lba);
@@ -142,44 +137,37 @@ uint64_t ext4_inode_from_path(const char* path) {
 int ext4_is_directory(const char* path) {
     uint64_t inode = ext4_inode_from_path(path);
 
-    ext4_inode_t inode_entry;
-    errorif(ext4_load_inode_table_entry(&inode_entry, inode) == -1, "EXT4: Could not load inode table entry for inode %d", inode);
-
-    return inode_entry.file_mode & EXT4_INODE_DIRECTORY_TYPE;
+    return inode_table[inode-1].file_mode & EXT4_INODE_DIRECTORY_TYPE;
 }
 
 int ext4_read_inode(uint8_t* buf, int inode) {
-    kernel_log("EXT4: Reading data of indoe %d to %x", inode, buf);
+    kernel_log("EXT4: Reading data of inode %d to %x", inode, buf);
 
-    ext4_inode_t inode_entry;
-    errorif(ext4_load_inode_table_entry(&inode_entry, inode) == -1,
-            "EXT4: Could not load inode table entry for inode %d", inode);
-
-    errorif((inode_entry.flags & EXT4_EXTENTS_FLAG) == 0,
+    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0,
             "EXT4: Error: volume does not support extent trees.");
 
-    ext4_extent_header_t* extent_header = &inode_entry.extent_hdr;
+    ext4_extent_header_t* extent_header = &inode_table[inode-1].extent_hdr;
     ext4_extent_t* extents = (void*)(extent_header + 1);
 
     kernel_log("EXT4: %d extents found for inode %d", extent_header->entries, inode);
     for (int i = 0; i < extent_header->entries; i++) {
         uint64_t lba = ext4_lba_from_block((uint64_t)extents[i].start_high << 32 | extents[i].start_low);
-        uint64_t sectors = extents[i].length * (1 << (superblock.block_size + 10)) / NVME_BLOCK_SIZE;
+        uint64_t sectors = extents[i].length * (1 << (superblock.block_size + 10)) / NVME_SECTOR_SIZE;
 
         // Ensure page-aligmnent of buffer for the larger reads.
         while((uint64_t)buf & 0xfff) {
             nvme_read(buf, lba++, 1);
-            buf += NVME_BLOCK_SIZE;
+            buf += NVME_SECTOR_SIZE;
             sectors--;
         }
 
-        for (uint64_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_BLOCKS) {
-            uint64_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_BLOCKS) ? sectors - j : NVME_MAX_TRANSFER_BLOCKS;
-            errorif(nvme_read(buf + j*NVME_BLOCK_SIZE, lba + j, read_blocks) == -1,
+        for (uint64_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
+            uint64_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
+            errorif(nvme_read(buf + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1,
                     "EXT4: Failed to read inode %d", inode);
         }
 
-        buf += sectors * NVME_BLOCK_SIZE;
+        buf += sectors * NVME_SECTOR_SIZE;
     }
 
     return 0;

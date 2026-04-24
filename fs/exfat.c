@@ -199,8 +199,8 @@ int ef_read_file(uint8_t* buf, const char* path) {
     uint64_t file_size = file.info.file_size;
     uint64_t file_blocks = file_size / EXFAT_SECTOR_SIZE + 1;
 
-    for (uint64_t i = 0; i < file_blocks; i += NVME_MAX_TRANSFER_BLOCKS) {
-        uint64_t read_blocks =  (file_blocks - i <= NVME_MAX_TRANSFER_BLOCKS) ? (file_blocks - i - 1) : NVME_MAX_TRANSFER_BLOCKS;
+    for (uint64_t i = 0; i < file_blocks; i += NVME_MAX_TRANSFER_SECTORS) {
+        uint64_t read_blocks =  (file_blocks - i <= NVME_MAX_TRANSFER_SECTORS) ? (file_blocks - i - 1) : NVME_MAX_TRANSFER_SECTORS;
         errorif(nvme_read(buf + i*EXFAT_SECTOR_SIZE, start_lba + i, read_blocks) == -1,
                 "ExFAT: Failed to read %s", path);
     }

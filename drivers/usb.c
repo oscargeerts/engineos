@@ -104,6 +104,4 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
     xhc_doorbells[0] = (xhc_db_t){};
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
-
-    for (;;) __asm__ volatile("hlt");
 }
