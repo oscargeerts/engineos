@@ -69,6 +69,7 @@ void xhc_configure_opp_regs() {
 void xhc_initialise_cmd_ring() {
     paddr_t cmd_ring_paddr = get_paddr((void*)cmd_ring_buf); 
 
+    // Set final slot in command ring to Link TRB pointing to start of command ring
     cmd_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
         .ring_segment_pointer = cmd_ring_paddr,
         .trb_type = XHC_TRB_ID_LINK,
@@ -78,12 +79,24 @@ void xhc_initialise_cmd_ring() {
 
     xhc_opp_regs->crcr.raw = cmd_ring_paddr;
 
-    xhc_opp_regs->crcr.cs = 1;
-    xhc_opp_regs->crcr.rcs = 0;
-    xhc_opp_regs->crcr.cs = 0;
-    xhc_opp_regs->crcr.crr = 1;
-
     kernel_log("USB: Initialised new command ring at %x", cmd_ring_buf);
+}
+
+void xhc_initialise_interrupts() {
+    xhc_opp_regs->usbsts.eint = 1;
+
+    // Clear all pending interrupts from BIOS
+    for (int i = 0; i < XHC_MAX_INTRS; i++) {
+        xhc_runtime_regs->irs[i].iman.ip = 0;
+    }
+
+    // Enable IRQs for interrupter 0
+    xhc_runtime_regs->irs[0].iman.ie = 1;
+}
+
+void xhc_eoi(uint16_t vector) {
+    xhc_opp_regs->usbsts.eint = 1;
+    xhc_runtime_regs->irs[vector].iman.ip = 0;
 }
 
 void xhc_initialise(uint8_t bus, uint8_t dev) {
@@ -101,7 +114,11 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     xhc_initialise_cmd_ring();
 
+    xhc_initialise_interrupts();
+
     xhc_doorbells[0] = (xhc_db_t){};
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
+
+    for (;;);
 }

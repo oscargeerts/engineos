@@ -26,7 +26,7 @@
 #define XHC_SCRATCHPAD_BUFS 34
 #endif
 
-#define XHC_NUM_INTRS 1024
+#define XHC_MAX_INTRS 1024
 
 typedef union {
     uint32_t raw;
@@ -256,7 +256,7 @@ typedef struct {
 
     uint32_t rsvdz[7];
 
-    xhc_interupt_regs_t irs[XHC_NUM_INTRS];
+    xhc_interupt_regs_t irs[XHC_MAX_INTRS];
 } xhc_runtime_regs_t;
 
 typedef struct {
@@ -382,5 +382,8 @@ void xhc_reset_controller();
 void xhc_configure_opp_regs();
 
 void xhc_initialise_cmd_ring();
+
+void xhc_initialise_interrupts();
+void xhc_eoi(uint16_t vector);
 
 void xhc_initialise(uint8_t bus, uint8_t dev);
