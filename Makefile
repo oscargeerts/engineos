@@ -23,7 +23,7 @@ LD := x86_64-elf-ld
 ASM := nasm
 
 WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
-			-Wall -Wextra -Wshadow -Wcast-align -Wwrite-strings \
+			-Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wwrite-strings \
 			-Wmissing-prototypes -Wmissing-declarations -Wredundant-decls \
 			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
 			-Wno-unused-parameter -Wno-unused-variable -Wno-unused-label \

@@ -19,18 +19,86 @@
 
 #define NVME_QUEUE_CONTIGUOUS 0x1
 
-typedef struct __attribute__((packed)) {
-    uint64_t CAP;
-    uint32_t VS;
-    uint32_t INTMS;
-    uint32_t INTMC;
-    uint32_t CC;
-    uint32_t reserved1;
-    uint32_t CSTS;
-    uint32_t reserved2;
-    uint32_t AQA;
-    paddr_t ASQ;
-    paddr_t ACQ;
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t mqes:16;
+        uint64_t cqr:1;
+        uint64_t cms:2;
+        uint64_t rsvd:5;
+        uint64_t to:8;
+        uint64_t dstrd:4;
+        uint64_t nssrs:1;
+        uint64_t css:8;
+        uint64_t bps:1;
+        uint64_t rsvd2:2;
+        uint64_t mpsmin:4;
+        uint64_t mpsmax:4;
+        uint64_t pmrs:1;
+        uint64_t cmbs:1;
+        uint64_t rsvd3:6;
+    };
+} nvme_cap_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t ter:8;
+        uint32_t mnr:8;
+        uint32_t mjr:16;
+    };
+} nvme_vs_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t en:1;
+        uint32_t rsvd:3;
+        uint32_t css:3;
+        uint32_t mps:4;
+        uint32_t ams:3;
+        uint32_t shn:2;
+        uint32_t iosqes:4;
+        uint32_t iocqes:4;
+        uint32_t rsvd2:8;
+    };
+} nvme_cc_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t rdy:1;
+        uint32_t cfs:1;
+        uint32_t shst:2;
+        uint32_t mps:4;
+        uint32_t nssro:1;
+        uint32_t pp:1;
+        uint32_t rsvd:22;
+    };
+} nvme_csts_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t asqs:12;
+        uint32_t rsvd:4;
+        uint32_t acqs:12;
+        uint32_t rsvd2:4;
+    };
+} nvme_aqa_t;
+
+typedef struct {
+    const nvme_cap_t cap;
+    const nvme_vs_t vs;
+    uint32_t intms;
+    uint32_t intmc;
+    nvme_cc_t cc;
+    const uint32_t rsvd;
+    nvme_csts_t csts;
+    uint32_t nssr;
+    nvme_aqa_t aqa;
+    paddr_t asq;
+    paddr_t acq;
 } nvme_regs_t;
 
 typedef struct __attribute__ ((packed)) {

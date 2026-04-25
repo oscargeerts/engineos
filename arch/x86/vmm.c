@@ -47,7 +47,7 @@ void* get_pml4t() {
 }
 
 paddr_t get_paddr(void* vaddr_ptr) {
-    vaddr_t vaddr = (vaddr_t)vaddr_ptr;
+    vaddr_t vaddr = {vaddr_ptr};
     pt_entry_t* pml4t = get_pml4t();
 
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -105,7 +105,7 @@ uint64_t VMM_parse_bios_mmap() {
 void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size) {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t pdpt[PT_ENTRIES];
 
-    vaddr_t vaddr = (vaddr_t)vaddr_ptr;
+    vaddr_t vaddr = {vaddr_ptr};
     kernel_log("VMM: Mapping physical memory starting at %x", vaddr);
 
     pml4t[vaddr.pml4] = (pt_entry_t){.addr = get_paddr_static(pdpt) >> 12, .present = 1, .writable = 1};

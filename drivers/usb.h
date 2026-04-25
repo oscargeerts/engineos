@@ -379,11 +379,11 @@ void* xhc_get_base_addr(uint8_t bus, uint8_t dev);
 
 void xhc_reset_controller();
 
-void xhc_configure_opp_regs();
-
+void xhc_initialise_opp_regs();
+void xhc_initialise_dcbaa();
 void xhc_initialise_cmd_ring();
-
 void xhc_initialise_interrupts();
+
 void xhc_eoi(uint16_t vector);
 
 void xhc_initialise(uint8_t bus, uint8_t dev);

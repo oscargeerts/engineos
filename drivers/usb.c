@@ -39,7 +39,7 @@ void xhc_reset_controller() {
     kernel_log("USB: xHC reset.");
 }
 
-void xhc_configure_opp_regs() {
+void xhc_initialise_opp_regs() {
     // Disable interrupts for now
     xhc_opp_regs->usbsts.eint = 0;
 
@@ -48,7 +48,9 @@ void xhc_configure_opp_regs() {
 
     // Enable all available device slots
     xhc_opp_regs->config.maxslotsen = xhc_cap_regs->hcsparams1.maxslots;
+}
 
+void xhc_initialise_dcbaa() {
     static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_dcbaa[XHC_MAX_DEVS + 1];
 
     // TODO write physical memory allocator and determine this at boot-time
@@ -86,6 +88,7 @@ void xhc_initialise_interrupts() {
     xhc_opp_regs->usbsts.eint = 1;
 
     // Clear all pending interrupts from BIOS
+    xhc_runtime_regs->irs[0].iman.ip = 0;
     for (int i = 0; i < XHC_MAX_INTRS; i++) {
         xhc_runtime_regs->irs[i].iman.ip = 0;
     }
@@ -110,7 +113,9 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     xhc_reset_controller();
 
-    xhc_configure_opp_regs();
+    xhc_initialise_opp_regs();
+
+    xhc_initialise_dcbaa();
 
     xhc_initialise_cmd_ring();
 
@@ -120,5 +125,5 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
 
-    for (;;);
+    //for (;;);
 }

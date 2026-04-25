@@ -12,10 +12,10 @@ static volatile nvme_regs_t* nvme_regs = NULL;
 static volatile nvme_doorbell_t* nvme_doorbells = NULL;
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) nvme_subm_queue_entry_t admin_subm_queue_buf[NVME_QUEUE_SIZE];
-static nvme_subm_queue_t admin_subm_queue = {admin_subm_queue_buf, 0, 0, NVME_QUEUE_SIZE - 1, 0};
+static nvme_subm_queue_t admin_subm_queue = {(void*)admin_subm_queue_buf, 0, 0, NVME_QUEUE_SIZE - 1, 0};
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) nvme_comp_queue_entry_t admin_comp_queue_buf[NVME_QUEUE_SIZE];
-static nvme_comp_queue_t admin_comp_queue = {admin_comp_queue_buf, 0, 0, NVME_QUEUE_SIZE - 1, 0};
+static nvme_comp_queue_t admin_comp_queue = {(void*)admin_comp_queue_buf, 0, 0, NVME_QUEUE_SIZE - 1, 0};
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) nvme_subm_queue_entry_t io_subm_queue_buf[NVME_QUEUE_SIZE];
 static nvme_subm_queue_t io_subm_queue = {io_subm_queue_buf, 1, 0, NVME_QUEUE_SIZE - 1, 0};
@@ -34,14 +34,14 @@ void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
 }
 
 void nvme_disable_controller() {
-    nvme_regs->CC &= ~(0x1);
-    while (nvme_regs->CSTS & 0x1) __asm__ volatile("pause":::"memory");
+    nvme_regs->cc.en = 0;
+    while (nvme_regs->csts.rdy) __asm__ volatile("pause":::"memory");
     kernel_log("NVMe: Controller disabled.");
 }
 
 void nvme_enable_controller() {
-    nvme_regs->CC |= 0x1;
-    while (!(nvme_regs->CSTS & 0x1)) __asm__ volatile("pause":::"memory");
+    nvme_regs->cc.en = 1;
+    while (!nvme_regs->csts.rdy) __asm__ volatile("pause":::"memory");
     kernel_log("NVMe: Controller enabled.");
 }
 
@@ -142,10 +142,10 @@ int nvme_initialise(uint8_t bus, uint8_t dev) {
 
     nvme_disable_controller();
 
-    nvme_regs->ASQ = get_paddr(admin_subm_queue.addr);
-    nvme_regs->ACQ = get_paddr(admin_comp_queue.addr);
-    nvme_regs->AQA = admin_comp_queue.size << 16 | admin_subm_queue.size;
-    nvme_regs->CC = 0x00460000;
+    nvme_regs->asq = get_paddr(admin_subm_queue.addr);
+    nvme_regs->acq = get_paddr(admin_comp_queue.addr);
+    nvme_regs->aqa = (nvme_aqa_t){.asqs = admin_subm_queue.size, .acqs = admin_comp_queue.size};
+    nvme_regs->cc = (nvme_cc_t){.iosqes = 6, .iocqes = 4}; // 2**6 == 64
 
     nvme_enable_controller();
 
