@@ -189,12 +189,6 @@ typedef struct __attribute__((packed)) {
     uint32_t acpi_id;
 } acpi_madt_lx2apic_t;
 
-
-int ACPI_get_RSDP();
-int ACPI_get_XSDT();
-
-int ACPI_load_table(void** table, const char* signature);
-
 void ACPI_reset();
 
 int ACPI_initialise();

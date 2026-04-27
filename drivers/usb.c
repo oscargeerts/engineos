@@ -8,16 +8,27 @@
 
 #include "../arch/x86/vmm.h"
 
+static void* xhc_get_base_addr(uint8_t bus, uint8_t dev);
+
+static void xhc_reset_controller();
+
+static void xhc_initialise_opp_regs();
+static void xhc_initialise_dcbaa();
+static void xhc_initialise_cmd_ring();
+static void xhc_initialise_interrupts();
+
+static void xhc_eoi(uint16_t vector);
+
 static volatile void* xhc_base_addr = NULL;
-volatile xhc_caps_regs_t* xhc_cap_regs = NULL;
-volatile xhc_opp_regs_t* xhc_opp_regs = NULL;
-volatile xhc_runtime_regs_t* xhc_runtime_regs = NULL;
-volatile xhc_db_t* xhc_doorbells = NULL;
+static volatile xhc_caps_regs_t* xhc_cap_regs = NULL;
+static volatile xhc_opp_regs_t* xhc_opp_regs = NULL;
+static volatile xhc_runtime_regs_t* xhc_runtime_regs = NULL;
+static volatile xhc_db_t* xhc_doorbells = NULL;
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_SIZE];
 static volatile xhc_cmd_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
 
-void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
+static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
 
@@ -28,7 +39,7 @@ void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
     return get_vaddr(addr);
 }
 
-void xhc_reset_controller() {
+static void xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
     while (!xhc_opp_regs->usbsts.hch) __asm__ volatile("pause":::"memory");
 
@@ -39,7 +50,7 @@ void xhc_reset_controller() {
     kernel_log("USB: xHC reset.");
 }
 
-void xhc_initialise_opp_regs() {
+static void xhc_initialise_opp_regs() {
     // Disable interrupts for now
     xhc_opp_regs->usbsts.eint = 0;
 
@@ -50,7 +61,7 @@ void xhc_initialise_opp_regs() {
     xhc_opp_regs->config.maxslotsen = xhc_cap_regs->hcsparams1.maxslots;
 }
 
-void xhc_initialise_dcbaa() {
+static void xhc_initialise_dcbaa() {
     static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_dcbaa[XHC_MAX_DEVS + 1];
 
     // TODO write physical memory allocator and determine this at boot-time
@@ -68,7 +79,7 @@ void xhc_initialise_dcbaa() {
     xhc_opp_regs->dcbaap = get_paddr(xhc_dcbaa);
 }
 
-void xhc_initialise_cmd_ring() {
+static void xhc_initialise_cmd_ring() {
     paddr_t cmd_ring_paddr = get_paddr((void*)cmd_ring_buf); 
 
     // Set final slot in command ring to Link TRB pointing to start of command ring
@@ -84,7 +95,7 @@ void xhc_initialise_cmd_ring() {
     kernel_log("USB: Initialised new command ring at %x", cmd_ring_buf);
 }
 
-void xhc_initialise_interrupts() {
+static void xhc_initialise_interrupts() {
     xhc_opp_regs->usbsts.eint = 1;
 
     // Clear all pending interrupts from BIOS
@@ -97,7 +108,7 @@ void xhc_initialise_interrupts() {
     xhc_runtime_regs->irs[0].iman.ie = 1;
 }
 
-void xhc_eoi(uint16_t vector) {
+static void xhc_eoi(uint16_t vector) {
     xhc_opp_regs->usbsts.eint = 1;
     xhc_runtime_regs->irs[vector].iman.ip = 0;
 }

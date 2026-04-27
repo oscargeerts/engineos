@@ -9,6 +9,21 @@
 
 #include "../shell/shell.h"
 
+static int ext4_load_inode_table();
+
+static uint64_t ext4_lba_from_block(uint64_t block);
+static uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr);
+
+static uint64_t ext4_lba_from_inode(uint64_t inode);
+
+static void ext4_split_path(char** split, char* path);
+
+static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* target_filename);
+
+static uint64_t ext4_inode_from_path(const char* path);
+
+static int ext4_read_inode(uint8_t* buf, int inode);
+
 static uint64_t partition_lba;
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_superblock_t superblock;
@@ -42,7 +57,7 @@ int ext4_set_partition(uint64_t new_partition_lba) {
     return 0;
 }
 
-int ext4_load_inode_table() {
+static int ext4_load_inode_table() {
     kernel_log("EXT4: Loading inode table at %x", inode_table);
 
     uint64_t lba = ext4_lba_from_block(bg_desc.inode_table_addr_low);
@@ -57,11 +72,11 @@ int ext4_load_inode_table() {
     return 0;
 }
 
-uint64_t ext4_lba_from_block(uint64_t block) {
+static uint64_t ext4_lba_from_block(uint64_t block) {
     return partition_lba + ((1 << (superblock.block_size + 10)) / NVME_SECTOR_SIZE) * block;
 }
 
-uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
+static uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
     errorif(extent_hdr->depth != 0, "EXT4: Non-leaf extent tree headers are currently unsupported.");
 
     ext4_extent_t* extent = (void*)(extent_hdr + 1);
@@ -69,14 +84,14 @@ uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
     return ext4_lba_from_block(start_block);
 }
 
-uint64_t ext4_lba_from_inode(uint64_t inode) {
+static uint64_t ext4_lba_from_inode(uint64_t inode) {
     errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, "EXT4: Error: volume does not support extent trees.");
 
     uint64_t lba = ext4_lba_from_extent_tree(&(inode_table[inode-1].extent_hdr));
     return lba;
 }
 
-void ext4_split_path(char** split, char* path) {
+static void ext4_split_path(char** split, char* path) {
     uint32_t depth = 0;
     for (int i = 0; path[i]; i++) {
         if (path[i] != '/') continue;
@@ -88,7 +103,7 @@ void ext4_split_path(char** split, char* path) {
     if (*split[depth-1] == '\0') split[depth-1] = NULL;
 }
 
-ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* target_filename) {
+static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* target_filename) {
     char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
 
     ext4_file_t* curr = directory;
@@ -104,7 +119,7 @@ ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* tar
     return NULL;
 }
 
-uint64_t ext4_inode_from_path(const char* path) {
+static uint64_t ext4_inode_from_path(const char* path) {
     static ext4_file_t directory_buf[256] = {};
 
     char path_copy[EXT4_MAX_PATH_LEN] = {};
@@ -140,7 +155,7 @@ int ext4_is_directory(const char* path) {
     return inode_table[inode-1].file_mode & EXT4_INODE_DIRECTORY_TYPE;
 }
 
-int ext4_read_inode(uint8_t* buf, int inode) {
+static int ext4_read_inode(uint8_t* buf, int inode) {
     kernel_log("EXT4: Reading data of inode %d to %x", inode, buf);
 
     errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0,

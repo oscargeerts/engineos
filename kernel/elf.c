@@ -6,7 +6,16 @@
 
 #include "../fs/ext4.h"
 
-int elf_check_header(elf_hdr_t* hdr) {
+static int elf_check_header(elf_hdr_t* hdr);
+
+static uint64_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs);
+
+static uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label);
+static uint64_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_sym_t* symtab, char* strtab, const char* label);
+
+static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
+
+static int elf_check_header(elf_hdr_t* hdr) {
     errorif(hdr->magic != ELF_MAGIC, "ELF: Not an ELF executable.");
     errorif(hdr->word_size != ELF_WS_64, "ELF: Unsupported word size.");
     errorif(hdr->endian != ELF_LITTLE_ENDIAN, "ELF: Unsupported endian-ness.");
@@ -17,7 +26,7 @@ int elf_check_header(elf_hdr_t* hdr) {
     return 0;
 }
 
-uint64_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+static uint64_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     uint64_t base = -1ULL;
 
     elf_phdr_t* curr_phdr;
@@ -32,7 +41,7 @@ uint64_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     return base;
 }
 
-uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label) {
+static uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label) {
     for (int i = 0; i < hdr->shdr_num_entries; i++) {
         elf_shdr_t* curr = shdrs + i;
         if (strcmp(string_table + curr->name_idx, label) == 0) return curr->offset;
@@ -41,7 +50,7 @@ uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t*
     return -1ULL;
 }
 
-uint64_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_sym_t* symtab, char* strtab, const char* label) {
+static uint64_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_sym_t* symtab, char* strtab, const char* label) {
     uint64_t base = elf_get_base_addr(hdr, phdrs);
 
     for (int i = 0; i < 64; i++) {
@@ -52,7 +61,7 @@ uint64_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_sym_t* sy
     return -1ULL;
 }
 
-int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     uint64_t base = elf_get_base_addr(hdr, phdrs);
 
     elf_phdr_t* curr_phdr;

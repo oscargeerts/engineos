@@ -13,6 +13,14 @@
 
 #include "../fs/ext4.h"
 
+static void kp_newline();
+static void kp_tab();
+static void kp_carriage_return();
+static void kp_backspace();
+
+static int sprint_hex(char* buf, uint64_t n);
+static int sprint_decimal(char* buf, int64_t n);
+
 static uint8_t frame_contents[KP_COLS * KP_ROWS];
 
 static uint32_t kp_curr_x_pos = 0;
@@ -78,23 +86,23 @@ uint64_t kp_get_curr_idx() {
     return kp_curr_y_pos*KP_COLS + kp_curr_x_pos;
 }
 
-void kp_newline() {
+static void kp_newline() {
     kp_curr_x_pos = 0;
     kp_curr_y_pos++;
 
     if (kp_curr_y_pos == KP_ROWS) kp_scroll();
 }
 
-void kp_tab() {
+static void kp_tab() {
     if (kp_curr_x_pos >= KP_COLS - 1) return;
     kp_curr_x_pos += 4-(kp_curr_x_pos % 4);
 }
 
-void kp_carriage_return() {
+static void kp_carriage_return() {
     kp_curr_x_pos = 0;
 }
 
-void kp_backspace() {
+static void kp_backspace() {
     if (kp_curr_x_pos == 0) return;
 
     kp_curr_x_pos--;
@@ -142,12 +150,6 @@ int kp_puts(char* str) {
     return i;
 }
 
-void kp_print_hex(uint64_t n) {
-    char buf[19];
-    sprint_hex(buf, n);
-    kp_puts(buf);
-}
-
 int kp_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
@@ -171,7 +173,7 @@ int sputs(char* buf, const char* str) {
     return strlen(str);
 }
 
-int sprint_hex(char* buf, uint64_t n) {
+static int sprint_hex(char* buf, uint64_t n) {
     static const char* chr = "0123456789abcdef";
 
     char strbuf[U64_MAX_HEX_DIGITS + 1];
@@ -187,7 +189,7 @@ int sprint_hex(char* buf, uint64_t n) {
     return strlen(strbuf);
 }
 
-int sprint_decimal(char* buf, int64_t n) {
+static int sprint_decimal(char* buf, int64_t n) {
     char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
     memset(strbuf, 0, U64_MAX_DECIMAL_DIGITS + 1);
     

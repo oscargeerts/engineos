@@ -48,6 +48,4 @@ uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id
 
 void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func);
 
-void PCI_probe_bridge(uint8_t bus, uint8_t dev);
-void PCI_probe_devices_on_bus(uint8_t bus);
 void PCI_probe_devices();

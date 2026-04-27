@@ -142,17 +142,6 @@ typedef struct __attribute__ ((packed)) {
     uint8_t tail;
 } nvme_comp_queue_t;
 
-void* nvme_get_base_addr(uint8_t bus, uint8_t dev);
-
-void nvme_disable_controller();
-void nvme_enable_controller();
-
-uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq);
-
-int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, uint64_t data[2], uint32_t cmd_specific[6]);
-
-int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp);
-
 int nvme_read(void* buf, uint64_t lba, uint16_t sectors);
 int nvme_write(void* buf, uint64_t lba, uint16_t sectors);
 

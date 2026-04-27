@@ -17,34 +17,12 @@
 
 #define SH_NOT_FOUND -2
 
-void sh_key_update(uint8_t key);
-void sh_handle_control_keys(uint8_t key);
-void sh_backspace();
 void sh_clear_current_line();
 
 void sh_set_wd(const char* new_wd);
 char* sh_get_wd();
 
-void sh_add_cmd_to_history(char* cmd_buf);
-void sh_history_access(uint64_t idx);
-void sh_history_prev();
-void sh_history_next();
-
-void sh_scroll_vterm_buffer();
-
 void sh_printf(const char* fmt, ...);
 void sh_printf_no_draw(const char* fmt, ...);
 
-uint64_t sh_find_frame_idx();
-void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y);
-void sh_draw_cursor();
-void sh_draw_frame();
-
-void sh_recieve_input();
-
-void sh_exit();
-void sh_clear();
-
-int sh_execute_command(char* cmd, int argc, char** argv);
-void sh_process_command(char* cmd);
 void sh_main();

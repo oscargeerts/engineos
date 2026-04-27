@@ -13,6 +13,9 @@
 #include "../drivers/usb.h"
 #include "../drivers/bga.h"
 
+static void PCI_probe_bridge(uint8_t bus, uint8_t dev);
+static void PCI_probe_devices_on_bus(uint8_t bus);
+
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
     uint32_t addr = 1 << 31 | bus << 16 | dev << 11 | func << 8 | offset;
     outd(SERIAL_CONFIG_ADDRESS, addr);
@@ -99,12 +102,12 @@ void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
     return get_vaddr(msi_table);
 }
 
-void PCI_probe_bridge(uint8_t bus, uint8_t dev) {
+static void PCI_probe_bridge(uint8_t bus, uint8_t dev) {
     uint8_t secondary_bus = PCI_read_at_offset(bus, dev, 0, PCI_BUSES_OFFSET) >> 8 & 0xff;
     PCI_probe_devices_on_bus(secondary_bus);
 }
 
-void PCI_probe_devices_on_bus(uint8_t bus) {
+static void PCI_probe_devices_on_bus(uint8_t bus) {
     kernel_log("PCI: Probing devices on bus %d.", bus);
 
     uint32_t device_type;

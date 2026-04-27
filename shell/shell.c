@@ -35,6 +35,22 @@
 #define sh_clear_screen() kp_clear()
 #endif
 
+static void sh_key_update(uint8_t key);
+static void sh_handle_control_keys(uint8_t key);
+static void sh_backspace();
+
+static void sh_add_cmd_to_history(char* cmd_buf);
+static void sh_history_access(uint64_t idx);
+static void sh_history_prev();
+static void sh_history_next();
+
+static void sh_scroll_vterm_buffer();
+
+static uint64_t sh_find_frame_idx();
+static void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y);
+static void sh_draw_cursor();
+static void sh_draw_frame();
+
 extern font_t* font;
 
 static char vterm_buf[VTERM_BUF_SIZE + VTERM_PADDING];
@@ -49,17 +65,17 @@ static char wd[MAX_CMD_LEN];
 
 static int scroll_lines = 0;
 
-volatile uint8_t sh_terminated = 0;
-volatile uint8_t sh_cmd_ready = 0;
-volatile uint8_t sh_cursor_on = 0;
+static volatile uint8_t sh_terminated = 0;
+static volatile uint8_t sh_cmd_ready = 0;
+static volatile uint8_t sh_cursor_on = 0;
 
-void sh_key_update(uint8_t key) {
+static void sh_key_update(uint8_t key) {
     if (key == KEY_NONE) return;
     if (key & KEY_RELEASED) return;
 
     if (sh_cursor_on) sh_draw_cursor();
     if (key & IS_CONTROL_KEY) {sh_handle_control_keys(key); return;}
-    
+
     scroll_lines = 0;
 
     if (key == KEY_BACKSPACE) {sh_backspace(); return;}
@@ -73,7 +89,7 @@ void sh_key_update(uint8_t key) {
     sh_draw_cursor();
 }
 
-void sh_handle_control_keys(uint8_t key) {
+static void sh_handle_control_keys(uint8_t key) {
     switch (key) {
         case CKEY_DELETE:
             if (vterm_buf[cursor_idx] == '\0') return;
@@ -99,12 +115,12 @@ void sh_handle_control_keys(uint8_t key) {
             if (sh_find_frame_idx() != 0) scroll_lines += 5;
             break;
     }
-    
+
     sh_draw_frame();
     sh_draw_cursor();
 }
 
-void sh_backspace() {
+static void sh_backspace() {
     if (cursor_idx == cmd_buf_idx) return;
 
     strmove(vterm_buf + cursor_idx - 1, vterm_buf + cursor_idx);
@@ -129,7 +145,7 @@ char* sh_get_wd() {
     return wd;
 }
 
-void sh_add_cmd_to_history(char* cmd_buf) {
+static void sh_add_cmd_to_history(char* cmd_buf) {
     if (cmd_history_size >= MAX_CMD_HISTORY) {
         memmove(cmd_history,
                 cmd_history + MAX_CMD_LEN,
@@ -143,7 +159,7 @@ void sh_add_cmd_to_history(char* cmd_buf) {
     history_idx = cmd_history_size;
 }
 
-void sh_history_access(uint64_t idx) {
+static void sh_history_access(uint64_t idx) {
     static char curr_cmd_buf[MAX_CMD_LEN];
 
     if (history_idx == cmd_history_size) {
@@ -161,19 +177,19 @@ void sh_history_access(uint64_t idx) {
     history_idx = idx;
 }
 
-void sh_history_prev() {
+static void sh_history_prev() {
     if (history_idx == 0) return;
 
     sh_history_access(history_idx - 1);
 }
 
-void sh_history_next() {
+static void sh_history_next() {
     if (history_idx == cmd_history_size) return;
 
     sh_history_access(history_idx + 1);
 }
 
-void sh_scroll_vterm_buffer() {
+static void sh_scroll_vterm_buffer() {
     uint64_t exceed_amount = cursor_idx - VTERM_BUF_SIZE;
 
     memmove(vterm_buf, vterm_buf + exceed_amount, VTERM_BUF_SIZE);
@@ -186,9 +202,9 @@ void sh_scroll_vterm_buffer() {
 void sh_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    
+
     cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
-    
+
     if (cursor_idx >= VTERM_BUF_SIZE) sh_scroll_vterm_buffer();
 
     sh_draw_frame();
@@ -197,13 +213,13 @@ void sh_printf(const char* fmt, ...) {
 void sh_printf_no_draw(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    
+
     cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
-    
+
     if (cursor_idx >= VTERM_BUF_SIZE) sh_scroll_vterm_buffer();
 }
 
-uint64_t sh_find_frame_idx() {
+static uint64_t sh_find_frame_idx() {
     int num_newlines = 0;
     uint64_t idx;
     for (idx = cursor_idx; idx > 0 && num_newlines < SHELL_ROWS + scroll_lines; idx--) {
@@ -214,7 +230,7 @@ uint64_t sh_find_frame_idx() {
     return idx;
 }
 
-void sh_get_cursor_draw_pos(uint64_t* pos_x, uint64_t* pos_y) {
+static void sh_get_cursor_draw_pos(uint64_t* pos_x, uint64_t* pos_y) {
     uint64_t x = 0, y = 0;
 
     for (uint64_t idx = sh_find_frame_idx(); idx < cursor_idx && vterm_buf[idx]; idx++) {
@@ -234,7 +250,7 @@ void sh_get_cursor_draw_pos(uint64_t* pos_x, uint64_t* pos_y) {
     *pos_y = y;
 }
 
-void sh_draw_cursor() {
+static void sh_draw_cursor() {
     if (scroll_lines != 0) return;
 
     uint64_t cursor_draw_x = 0, cursor_draw_y = 0;
@@ -255,7 +271,7 @@ void sh_draw_cursor() {
 #endif
 }
 
-void sh_draw_frame() {
+static void sh_draw_frame() {
     uint64_t idx = sh_find_frame_idx();
 
     for (int y = 0; y < SHELL_ROWS && vterm_buf[idx] != '\0'; y++, idx++) {
@@ -269,32 +285,33 @@ void sh_draw_frame() {
     }
 }
 
-void sh_recieve_input() {
+static void sh_recieve_input() {
     uint64_t last_blink_ms = 0;
-    
+
     sh_cmd_ready = 0;
     while (!sh_cmd_ready) {
         sh_key_update(keyboard_dequeue());
 
         if (system_clock_ms < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
-        
+
         last_blink_ms = system_clock_ms;
         sh_draw_cursor();
     }
 }
 
-void sh_exit() {
+static int sh_exit() {
     sh_terminated = 1;
+    return 0;
 }
 
-void sh_clear() {
+static void sh_clear() {
     sh_clear_screen();
     memset(vterm_buf, 0, sizeof(vterm_buf));
     cursor_idx = 0;
 }
 
-int sh_execute_command(char* cmd, int argc, char** argv) {
-    if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) shutdown();
+static int sh_execute_command(char* cmd, int argc, char** argv) {
+    if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) return sh_exit();
     if (strcmp(cmd, "reboot") == 0) reboot();
     if (strcmp(cmd, "c") == 0) sh_clear();
     if (strcmp(cmd, "cd") == 0) return sh_cd(argc, argv);
@@ -318,7 +335,7 @@ int sh_execute_command(char* cmd, int argc, char** argv) {
 #endif
 }
 
-void sh_process_command(char* cmd) {
+static void sh_process_command(char* cmd) {
     kernel_log("Shell: Recieved command \"%s\".", cmd);
 
     char cmd_buf[MAX_CMD_LEN + 1];
@@ -358,7 +375,7 @@ void sh_main() {
     kernel_log("Shell: Starting.");
 
 #if !DEBUG_SHELL
-    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
+    BGA_enable();
 #endif
     sh_clear_screen();
 
@@ -380,9 +397,11 @@ void sh_main() {
         sh_recieve_input();
         sh_process_command(vterm_buf + cmd_buf_idx);
     }
-    
+
+    kernel_log("Shell: Exiting.");
+
     keyboard_halt_input();
     sh_clear_screen();
 
-    kernel_log("Shell: Exiting.");
+    shutdown();
 }

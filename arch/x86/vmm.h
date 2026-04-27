@@ -95,14 +95,10 @@ typedef uintptr_t paddr_t;
 
 void pf_exception_handler(pf_err_code_t err);
 
-void* get_vaddr_static(uint64_t paddr);
-paddr_t get_paddr_static(void* vaddr_ptr);
 void* get_vaddr(uint64_t paddr);
 void* get_pml4t();
 paddr_t get_paddr(void* vaddr_ptr);
 
-uint64_t VMM_parse_bios_mmap();
-void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size);
 uint64_t VMM_initialise();
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);

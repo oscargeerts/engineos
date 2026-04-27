@@ -31,12 +31,6 @@ __attribute__ ((noreturn)) void die() {
     __builtin_unreachable();
 }
 
-__attribute__ ((noreturn)) void hang() {
-    kernel_log("SYSTEM: Hanging.");
-    hang: __asm__ volatile("hlt");
-    goto hang;
-}
-
 __attribute__ ((noreturn)) void reboot() {
     kernel_log("SYSTEM: Rebooting.");
 

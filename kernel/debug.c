@@ -7,9 +7,14 @@
 #include "../arch/x86/io.h"
 #include "../arch/x86/time.h"
 
+static void vga_set_position(uint8_t x, uint8_t y);
+static void vga_scroll();
+static void vga_newline();
+static void vga_puts(char* str);
+
 static uint16_t* curr_pos = VGA_VRAM;
 
-void vga_set_position(uint8_t x, uint8_t y) {
+static void vga_set_position(uint8_t x, uint8_t y) {
     curr_pos = VGA_VRAM + y*VGA_COLS + x;
 }
 
@@ -42,7 +47,7 @@ void vga_clear() {
     );
 }
 
-void vga_scroll() {
+static void vga_scroll() {
     __asm__ volatile(
         "push rdi; push rsi\n\t"
 
@@ -63,7 +68,7 @@ void vga_scroll() {
     );
 }
 
-void vga_newline() {
+static void vga_newline() {
     uint8_t y_pos = (curr_pos - VGA_VRAM) / VGA_COLS;
 
     if (y_pos == VGA_ROWS-1) {
@@ -79,7 +84,7 @@ void vga_putc_at_pos(char chr, int x, int y) {
     VGA_VRAM[VGA_COLS * y + x] = VGA_COLOUR << 8 | chr;
 }
 
-void vga_puts(char* str) {
+static void vga_puts(char* str) {
     for (int i = 0; str[i]; i++) {
         if (str[i] == '\n') {
             vga_newline();

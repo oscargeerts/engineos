@@ -8,6 +8,11 @@
 #include "../../kernel/memory.h"
 #include "../../kernel/print.h"
 
+static void* get_vaddr_static(uint64_t paddr);
+static paddr_t get_paddr_static(void* vaddr_ptr);
+static uint64_t VMM_parse_bios_mmap();
+static void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size);
+
 void pf_exception_handler(pf_err_code_t err) {
     volatile vaddr_t vaddr;
     __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
@@ -28,11 +33,11 @@ void pf_exception_handler(pf_err_code_t err) {
     die();
 }
 
-void* get_vaddr_static(uint64_t paddr) {
+static void* get_vaddr_static(uint64_t paddr) {
     return (void*)(paddr | VMM_KERNEL_BASE_ADDR);
 }
 
-paddr_t get_paddr_static(void* vaddr_ptr) {
+static paddr_t get_paddr_static(void* vaddr_ptr) {
     return (uint64_t)vaddr_ptr & ~VMM_KERNEL_BASE_ADDR;
 }
 
@@ -70,8 +75,8 @@ paddr_t get_paddr(void* vaddr_ptr) {
     return frame + offset; // 4KB page
 }
 
-uint64_t VMM_parse_bios_mmap() {
-    static const char* types[MMAP_NUM_TYPES+1] = {"", "Free", "Reserved", "ACPI reclaimable", "ACPI NVS", "Bad"};
+static uint64_t VMM_parse_bios_mmap() {
+    static const __attribute__((used)) char* types[MMAP_NUM_TYPES+1] = {"", "Free", "Reserved", "ACPI reclaimable", "ACPI NVS", "Bad"};
 
     kernel_log("VMM: Parsing physical memory map:");
 
@@ -102,7 +107,7 @@ uint64_t VMM_parse_bios_mmap() {
     return phys_mem_size;
 }
 
-void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size) {
+static void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size) {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t pdpt[PT_ENTRIES];
 
     vaddr_t vaddr = {vaddr_ptr};

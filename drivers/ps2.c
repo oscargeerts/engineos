@@ -12,7 +12,18 @@
 
 #include "../shell/shell.h"
 
-const uint8_t keys[NUM_CODES] = {
+static uint8_t PS2_send_command(uint8_t command);
+static void PS2_send_command_no_resp(uint8_t command);
+static void PS2_set_controller_configuration(uint8_t new_config);
+static void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length);
+
+static void print_keyboard_state();
+static uint8_t key_pressed(uint8_t key);
+static void update_keyboard_state(uint8_t key);
+
+static void keyboard_enqueue(uint8_t key);
+
+static const uint8_t keys[NUM_CODES] = {
     KEY_NONE, CKEY_ESC, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, 
     KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUALS, KEY_BACKSPACE, 
     KEY_TAB, KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_U, KEY_I,
@@ -27,7 +38,7 @@ const uint8_t keys[NUM_CODES] = {
     CKEY_F12
 };
 
-const uint8_t ext_keys[NUM_EXT_CODES] = {
+static const uint8_t ext_keys[NUM_EXT_CODES] = {
     KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, 
     KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, 
     KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, 
@@ -42,8 +53,8 @@ const uint8_t ext_keys[NUM_EXT_CODES] = {
     KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, KEY_NONE, CKEY_APPS
 };
 
-const char* key_idx_to_str[64] = {"KEY_BACKTICK \0", "KEY_1 \0", "KEY_2 \0", "KEY_3 \0", "KEY_4 \0", "KEY_5 \0", "KEY_6 \0", "KEY_7 \0", "KEY_8 \0", "KEY_9 \0", "KEY_0 \0", "KEY_MINUS \0", "KEY_EQUALS \0", "KEY_BACKSPACE \0", "KEY_TAB \0", "KEY_Q \0", "KEY_W \0", "KEY_E \0", "KEY_R \0", "KEY_T \0", "KEY_Y \0", "KEY_U \0", "KEY_I \0", "KEY_O \0", "KEY_P \0", "KEY_OPEN_SQUARE_BRACKET \0", "KEY_CLOSE_SQUARE_BRACKET \0", "KEY_BACKSLASH \0", "KEY_A \0", "KEY_S \0", "KEY_D \0", "KEY_F \0", "KEY_G \0", "KEY_H \0", "KEY_J \0", "KEY_K \0", "KEY_L \0", "KEY_SEMICOLON \0", "KEY_APOSTROPHE \0", "KEY_ENTER \0", "KEY_Z \0", "KEY_X \0", "KEY_C \0", "KEY_V \0", "KEY_B \0", "KEY_N \0", "KEY_M \0", "KEY_COMMA \0", "KEY_FULL_STOP \0", "KEY_FORWARDSLASH \0", "KEY_SPACEBAR \0", "KEY_FORWARDSLASH \0", "KEY_NP_ASTERISK \0", "KEY_NP_PLUS \0", "KEY_NP_0 \0", "KEY_NP_1 \0", "KEY_NP_2 \0", "KEY_NP_3 \0", "KEY_NP_4 \0", "KEY_NP_5 \0", "KEY_NP_6 \0", "KEY_NP_7 \0", "KEY_NP_8 \0", "KEY_NP_9 \0"};
-const char* ckey_idx_to_str[32] = {"CKEY_ESC \0", "CKEY_F1 \0", "CKEY_F2 \0", "CKEY_F3 \0", "CKEY_F4 \0", "CKEY_F5 \0", "CKEY_F6 \0", "CKEY_F7 \0", "CKEY_F8 \0", "CKEY_F9 \0", "CKEY_F10 \0", "CKEY_F11 \0", "CKEY_F12 \0", "CKEY_SCROLL_LOCK \0", "CKEY_INSERT \0", "CKEY_HOME \0", "CKEY_PAGE_UP \0", "CKEY_NUM_LOCK \0", "CKEY_DELETE \0", "CKEY_END \0", "CKEY_PAGE_DOWN \0", "CKEY_CAPS_LOCK \0", "CKEY_LSHIFT \0", "CKEY_RSHIFT \0", "CKEY_LCTRL \0", "CKEY_ALT \0", "CKEY_APPS \0", "CKEY_RCTRL \0", "CKEY_UP \0", "CKEY_DOWN \0", "CKEY_LEFT \0", "CKEY_RIGHT \0"};
+static const char* key_idx_to_str[64] = {"KEY_BACKTICK \0", "KEY_1 \0", "KEY_2 \0", "KEY_3 \0", "KEY_4 \0", "KEY_5 \0", "KEY_6 \0", "KEY_7 \0", "KEY_8 \0", "KEY_9 \0", "KEY_0 \0", "KEY_MINUS \0", "KEY_EQUALS \0", "KEY_BACKSPACE \0", "KEY_TAB \0", "KEY_Q \0", "KEY_W \0", "KEY_E \0", "KEY_R \0", "KEY_T \0", "KEY_Y \0", "KEY_U \0", "KEY_I \0", "KEY_O \0", "KEY_P \0", "KEY_OPEN_SQUARE_BRACKET \0", "KEY_CLOSE_SQUARE_BRACKET \0", "KEY_BACKSLASH \0", "KEY_A \0", "KEY_S \0", "KEY_D \0", "KEY_F \0", "KEY_G \0", "KEY_H \0", "KEY_J \0", "KEY_K \0", "KEY_L \0", "KEY_SEMICOLON \0", "KEY_APOSTROPHE \0", "KEY_ENTER \0", "KEY_Z \0", "KEY_X \0", "KEY_C \0", "KEY_V \0", "KEY_B \0", "KEY_N \0", "KEY_M \0", "KEY_COMMA \0", "KEY_FULL_STOP \0", "KEY_FORWARDSLASH \0", "KEY_SPACEBAR \0", "KEY_FORWARDSLASH \0", "KEY_NP_ASTERISK \0", "KEY_NP_PLUS \0", "KEY_NP_0 \0", "KEY_NP_1 \0", "KEY_NP_2 \0", "KEY_NP_3 \0", "KEY_NP_4 \0", "KEY_NP_5 \0", "KEY_NP_6 \0", "KEY_NP_7 \0", "KEY_NP_8 \0", "KEY_NP_9 \0"};
+static const char* ckey_idx_to_str[32] = {"CKEY_ESC \0", "CKEY_F1 \0", "CKEY_F2 \0", "CKEY_F3 \0", "CKEY_F4 \0", "CKEY_F5 \0", "CKEY_F6 \0", "CKEY_F7 \0", "CKEY_F8 \0", "CKEY_F9 \0", "CKEY_F10 \0", "CKEY_F11 \0", "CKEY_F12 \0", "CKEY_SCROLL_LOCK \0", "CKEY_INSERT \0", "CKEY_HOME \0", "CKEY_PAGE_UP \0", "CKEY_NUM_LOCK \0", "CKEY_DELETE \0", "CKEY_END \0", "CKEY_PAGE_DOWN \0", "CKEY_CAPS_LOCK \0", "CKEY_LSHIFT \0", "CKEY_RSHIFT \0", "CKEY_LCTRL \0", "CKEY_ALT \0", "CKEY_APPS \0", "CKEY_RCTRL \0", "CKEY_UP \0", "CKEY_DOWN \0", "CKEY_LEFT \0", "CKEY_RIGHT \0"};
 
 volatile keyboard_state_t keyboard_state = {0, 0};
 
@@ -83,24 +94,24 @@ int PS2_initialise() {
     return 0;
 }
 
-uint8_t PS2_send_command(uint8_t command) {
+static uint8_t PS2_send_command(uint8_t command) {
     outb(PS2_COMMAND, command);
     while (!(inb(PS2_COMMAND)&1)) __asm__ volatile("pause":::"memory");
     return inb(PS2_DATA);
 }
 
-void PS2_send_command_no_resp(uint8_t command) {
+static void PS2_send_command_no_resp(uint8_t command) {
     outb(PS2_COMMAND, command);
 }
 
-void PS2_set_controller_configuration(uint8_t new_config) {
+static void PS2_set_controller_configuration(uint8_t new_config) {
     PS2_send_command_no_resp(PS2_WRITE_CONFIGURATION);
     PS2_send_command_no_resp(new_config);
 
     kernel_log("PS2: Configuration set to %x.", new_config);
 }
 
-void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) {
+static void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) {
     if (dev == 2) PS2_send_command_no_resp(PS2_WRITE_SECOND_PORT);
 
     outb(PS2_DATA, command);
@@ -110,7 +121,7 @@ void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length) 
     }
 }
 
-void print_keyboard_state() {
+static void print_keyboard_state() {
     __asm__ volatile("cli");
 
     kp_printf("Chars: ");
@@ -123,12 +134,12 @@ void print_keyboard_state() {
         if (keyboard_state.control_state >> i & 1) kp_printf(ckey_idx_to_str[i]);
     }
 
-    kp_newline();
+    kp_printf("\n");
 
     __asm__ volatile("sti");
 }
 
-uint8_t key_pressed(uint8_t key) {
+static uint8_t key_pressed(uint8_t key) {
     uint8_t is_control_key = key & IS_CONTROL_KEY;
 
     if (is_control_key) return keyboard_state.control_state >> (key & 0x3f) & 1;
@@ -147,7 +158,7 @@ char key_get_char(uint8_t key) {
 }
 
 
-void update_keyboard_state(uint8_t key) {
+static void update_keyboard_state(uint8_t key) {
     uint8_t is_control_key = key & IS_CONTROL_KEY;
     uint8_t released = key & KEY_RELEASED;
 
@@ -182,7 +193,7 @@ void keyboard_halt_input() {
     kernel_log("PS2: Keyboard input halted.");
 }
 
-void keyboard_enqueue(uint8_t key) {
+static void keyboard_enqueue(uint8_t key) {
     static uint64_t key_enqueue_idx = 0;
 
     if (accept_keyboard_input == 0) return;

@@ -37,12 +37,8 @@
     } \
 } while (0)
 
-void vga_set_position(uint8_t x, uint8_t y);
 void vga_update_cursor(int x, int y);
 void vga_clear();
-void vga_scroll();
-void vga_newline();
 void vga_putc_at_pos(char chr, int x, int y);
-void vga_puts(char* str);
 
 void lprintf(const char* fmt, ...);

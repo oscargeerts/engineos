@@ -71,7 +71,4 @@ typedef struct __attribute__((packed)) {
     uint16_t iopb;
 } tss_t;
 
-void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags);
-void GDT_load_system_entry(gdt_system_entry_t* entry, void* base, uint32_t limit, uint8_t access, uint8_t flags);
-
 void GDT_load();

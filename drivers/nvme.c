@@ -8,6 +8,16 @@
 
 #include "../arch/x86/vmm.h"
 
+static void* nvme_get_base_addr(uint8_t bus, uint8_t dev);
+
+static void nvme_disable_controller();
+static void nvme_enable_controller();
+
+static uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq);
+
+static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, uint64_t data[2], uint32_t cmd_specific[6]);
+static int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp);
+
 static volatile nvme_regs_t* nvme_regs = NULL;
 static volatile nvme_doorbell_t* nvme_doorbells = NULL;
 
@@ -23,7 +33,7 @@ static nvme_subm_queue_t io_subm_queue = {io_subm_queue_buf, 1, 0, NVME_QUEUE_SI
 static __attribute__((aligned(NVME_PAGE_SIZE))) nvme_comp_queue_entry_t io_comp_queue_buf[NVME_QUEUE_SIZE];
 static nvme_comp_queue_t io_comp_queue = {io_comp_queue_buf, 1, 0, NVME_QUEUE_SIZE - 1, 0};
 
-void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
+static void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
 
@@ -33,23 +43,23 @@ void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
     return get_vaddr(addr);
 }
 
-void nvme_disable_controller() {
+static void nvme_disable_controller() {
     nvme_regs->cc.en = 0;
     while (nvme_regs->csts.rdy) __asm__ volatile("pause":::"memory");
     kernel_log("NVMe: Controller disabled.");
 }
 
-void nvme_enable_controller() {
+static void nvme_enable_controller() {
     nvme_regs->cc.en = 1;
     while (!nvme_regs->csts.rdy) __asm__ volatile("pause":::"memory");
     kernel_log("NVMe: Controller enabled.");
 }
 
-uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq) {
+static uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq) {
     return ((volatile nvme_comp_queue_entry_t*)compq->addr)[compq->tail].phase_status & 1;
 }
 
-int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, uint64_t data[2], uint32_t cmd_specific[6]) {
+static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, uint64_t data[2], uint32_t cmd_specific[6]) {
     submq->addr[submq->tail] = (nvme_subm_queue_entry_t) {
         .opcode = opcode,
         .misc_flags = 0,
@@ -82,7 +92,7 @@ int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16
     return 0;
 }
 
-int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp) {
+static int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp) {
     static uint32_t queue_id = 1;
 
     uint32_t irq_vector = 0, flags = NVME_QUEUE_CONTIGUOUS;

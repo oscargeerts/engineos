@@ -13,17 +13,24 @@ uint32_t* framebuffer = NULL;
 
 #if QEMU
 
-uint16_t BGA_read_register(uint8_t idx) {
+static uint16_t BGA_read_register(uint8_t idx);
+static void BGA_set_register(uint8_t idx, uint16_t value);
+
+static void BGA_set_res(uint64_t width, uint64_t height, uint8_t bpp);
+
+static void* BGA_get_framebuffer(uint8_t bus, uint8_t dev);
+
+static uint16_t BGA_read_register(uint8_t idx) {
     outw(BOCHS_INDEX_PORT, idx);
     return inw(BOCHS_DATA_PORT);
 }
 
-void BGA_set_register(uint8_t idx, uint16_t value) {
+static void BGA_set_register(uint8_t idx, uint16_t value) {
     outw(BOCHS_INDEX_PORT, idx);
     outw(BOCHS_DATA_PORT, value);
 }
 
-void BGA_set_res(uint64_t width, uint64_t height, uint8_t bpp) {
+static void BGA_set_res(uint64_t width, uint64_t height, uint8_t bpp) {
     BGA_set_register(VBE_DISPI_INDEX_ENABLE, 0);
     BGA_set_register(VBE_DISPI_INDEX_XRES, width);
     BGA_set_register(VBE_DISPI_INDEX_YRES, height);
@@ -32,7 +39,7 @@ void BGA_set_res(uint64_t width, uint64_t height, uint8_t bpp) {
     kernel_log("BGA: Resolution set to %dx%dx%d.", width, height, bpp);
 }
 
-void* BGA_get_framebuffer(uint8_t bus, uint8_t dev) {
+static void* BGA_get_framebuffer(uint8_t bus, uint8_t dev) {
     uint64_t fb = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & ~0xf;
 
     kernel_log("BGA: Framebuffer found at %x.", fb);
@@ -40,11 +47,14 @@ void* BGA_get_framebuffer(uint8_t bus, uint8_t dev) {
     return get_vaddr(fb);
 }
 
+void BGA_enable() {
+    BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
+}
+
 void BGA_initialise(uint8_t bus, uint8_t dev) {
     kernel_log("BGA: Initialising.");
 
     BGA_set_res(XRES, YRES, VBE_DISPI_BPP_32);
-    //BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
     framebuffer = BGA_get_framebuffer(bus, dev);
 
     kernel_log("BGA: Initialisation complete.");

@@ -149,19 +149,11 @@ typedef struct {
 } keyboard_state_t;
 
 int PS2_initialise();
-uint8_t PS2_send_command(uint8_t command);
-void PS2_send_command_no_resp(uint8_t command);
-void PS2_set_controller_configuration(uint8_t new_config);
-void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_length);
 
-void print_keyboard_state();
-uint8_t key_pressed(uint8_t key);
 char key_get_char(uint8_t key);
-void update_keyboard_state(uint8_t key);
 
 void keyboard_request_input();
 void keyboard_halt_input();
-void keyboard_enqueue(uint8_t key);
 uint8_t keyboard_dequeue();
 
 void keyboard_isr_handler();

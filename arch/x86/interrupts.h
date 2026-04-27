@@ -37,11 +37,8 @@ typedef struct __attribute__((packed)) {
 	void* base;
 } idtr_t;
 
-void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr);
 void IDT_load();
 
-void PIC_disable();
-void PIC_remap();
 void PIC_mask(uint8_t IRQ_line);
 void PIC_unmask(uint8_t IRQ_line);
 void PIC_send_EOI(uint8_t IRQ_line);

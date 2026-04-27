@@ -9,12 +9,16 @@
 #include "../../kernel/memory.h"
 #include "../../kernel/print.h"
 
+static void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr);
+static void PIC_disable();
+static void PIC_remap();
+
 __attribute__((aligned(0x10))) static idt_entry_t idt[256];
 
 // See idt.asm
 extern void* isr_stub_table[48];
 
-void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr) {
+static void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr) {
     uint64_t handler = (uint64_t)handler_ptr;
 
     *entry = (idt_entry_t){
@@ -44,14 +48,14 @@ void IDT_load() {
     kernel_log("IDT: Loaded.");
 }
 
-void PIC_disable() {
+static void PIC_disable() {
     outb(PIC1_DATA, 0xff);
     outb(PIC2_DATA, 0xff);
 
     kernel_log("PIC: Disabled.");
 }
 
-void PIC_remap() {
+static void PIC_remap() {
 	outb(PIC1_COMMAND, ICW1_INIT | ICW4_PRESENT);
 	outb(PIC2_COMMAND, ICW1_INIT | ICW4_PRESENT);
 

@@ -81,20 +81,3 @@ typedef struct __attribute__((packed)) {
 } ef_file_t;
 
 extern ef_file_t ef_root_dir_file;
-
-uint32_t ef_boot_checksum(uint8_t* boot_sectors);
-
-void ef_print_headers();
-
-int ef_set_partition(uint64_t partition_lba);
-uint64_t ef_lba_from_cluster(uint64_t cluster);
-void ef_split_path(char** split, char* path);
-int ef_get_file_name(char* buf, ef_file_entry_t* file_entry);
-uint16_t ef_is_directory(ef_file_t* file);
-int ef_list_directory_contents(ef_file_t* directory);
-
-int ef_find_file_in_directory(ef_file_entry_t* directory, const char* target_filename);
-int ef_get_file(ef_file_t* filebuf, const char* path);
-uint64_t ef_get_file_lba(const char* path);
-
-int ef_read_file(uint8_t* buf, const char* path);

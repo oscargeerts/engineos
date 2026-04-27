@@ -84,13 +84,4 @@ typedef struct __attribute__((packed)) {
     uint64_t size;
 } elf_sym_t;
 
-int elf_check_header(elf_hdr_t* hdr);
-
-uint64_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs);
-
-uint64_t elf_find_section_offset(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label);
-uint64_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_sym_t* symtab, char* strtab, const char* label);
-
-int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
-
 uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path);
