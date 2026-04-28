@@ -15,6 +15,7 @@ int64_t atoi_dec(char* str);
 int64_t atoi(char* str);
 
 uint8_t sh_x(int argc, char** argv);
+uint8_t sh_xp(int argc, char** argv);
 uint8_t sh_x_parsed(uint64_t* addr, uint64_t num, uint64_t cols, uint8_t print_addresses);
 
 uint8_t sh_sleep(int argc, char** argv);
@@ -31,5 +32,3 @@ uint8_t sh_cmp(int argc, char** argv);
 uint8_t sh_pciprobe(int argc, char** argv);
 uint8_t sh_pci_list_devices();
 uint8_t sh_pci_list_device_registers(uint8_t bus, uint8_t dev, uint8_t func);
-
-uint8_t sh_wheel_of_names(int argc, char** argv);

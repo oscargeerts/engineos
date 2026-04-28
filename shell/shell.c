@@ -317,6 +317,7 @@ static int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "cd") == 0) return sh_cd(argc, argv);
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
     if (strcmp(cmd, "x") == 0) return sh_x(argc, argv);
+    if (strcmp(cmd, "xp") == 0) return sh_xp(argc, argv);
     if (strcmp(cmd, "sleep") == 0) return sh_sleep(argc, argv);
     if (strcmp(cmd, "read") == 0) return sh_read(argc, argv);
     if (strcmp(cmd, "ls") == 0) return sh_ls(argc, argv);

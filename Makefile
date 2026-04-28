@@ -45,7 +45,7 @@ QEMUFLAGS := -machine q35 -bios ../seabios/out/bios.bin -boot strict=on \
 			 -drive format=raw,file=engineos.bin,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
 			 -drive format=raw,file=build/root.img,id=usbdrive,if=none \
 			 -display sdl -device VGA,vgamem_mb=1024 \
-			 -device qemu-xhci -device usb-storage,drive=usbdrive -device usb-mouse -device usb-kbd \
+			 -device qemu-xhci -device usb-storage,drive=usbdrive -device usb-mouse \
 			 -full-screen \
 			 -s
 

@@ -102,6 +102,16 @@ uint8_t sh_x(int argc, char** argv) {
     return sh_x_parsed((uint64_t*)addr, num, cols, SH_X_PRINT_ADDRESSES);
 }
 
+uint8_t sh_xp(int argc, char** argv) {
+    if (argc < 3) return -1;
+
+    void* addr = get_vaddr(atoi(argv[1]));
+    uint64_t num = atoi(argv[2]);
+    uint64_t cols = (argc == 4) ? atoi(argv[3]) : 2;
+
+    return sh_x_parsed(addr, num, cols, SH_X_PRINT_ADDRESSES);
+}
+
 uint8_t sh_x_parsed(uint64_t* addr, uint64_t num, uint64_t cols, uint8_t print_addresses) {
     for (uint64_t i = 0; i < num; i += cols) {
         if (print_addresses) sh_printf_no_draw("%x: ", addr);
@@ -234,10 +244,10 @@ uint8_t sh_pci_list_devices() {
 }
 
 uint8_t sh_pci_list_device_registers(uint8_t bus, uint8_t dev, uint8_t func) {
-    static const char* reg_names[0x10] = {"Device|Vendor", "Status|Command", "Class|Subclass|PIB|Revision", "BIST|Header Type|Latency Timer|Cache Line Size", "BAR0", "BAR1", "BAR2", "BAR3", "BAR4", "BAR5", "Cardbus CIS Pointer", "Subsystem|Vendor Subsystem", "Expansion ROM Base Address", "Reserved|Capabilities", "Reserved", "Max Latency|Min Grant|Interupt Pin|Interupt Line"};
+    static const char* PCI_reg_names[0x10] = {"Device|Vendor", "Status|Command", "Class|Subclass|PIB|Revision", "BIST|Header Type|Latency Timer|Cache Line Size", "BAR0", "BAR1", "BAR2", "BAR3", "BAR4", "BAR5", "Cardbus CIS Pointer", "Subsystem|Vendor Subsystem", "Expansion ROM Base Address", "Reserved|Capabilities", "Reserved", "Max Latency|Min Grant|Interupt Pin|Interupt Line"};
 
     for (int i = 0; i < 0x10; i++) {
-        sh_printf("%s: %x\n", reg_names[i], PCI_read_at_offset(bus, dev, func, i*4));
+        sh_printf("%s: %x\n", PCI_reg_names[i], PCI_read_at_offset(bus, dev, func, i*4));
     }
 
     return 0;

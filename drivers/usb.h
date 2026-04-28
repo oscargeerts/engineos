@@ -9,6 +9,7 @@
 #define XHC_MAX_DEVS 256
 
 #define XHC_CMD_RING_SIZE 256
+#define XHC_EVENT_RING_SIZE 256
 
 #define XHC_TRB_ID_NONE 0
 #define XHC_TRB_ID_LINK 6
@@ -226,14 +227,6 @@ typedef union {
 } xhc_imod_t;
 
 typedef union {
-    uint32_t raw;
-    struct {
-        uint32_t erstsz:16;
-        uint32_t rsbd:16;
-    };
-} xhc_erstsz_t;
-
-typedef union {
     paddr_t raw;
     struct {
         uint64_t desi:3;
@@ -245,8 +238,13 @@ typedef union {
 typedef struct {
     xhc_iman_t iman;
     xhc_imod_t imod;
-    xhc_erstsz_t erstsz;
-    paddr_t* erstba;
+
+    struct {
+        uint32_t erstsz:16;
+        uint32_t rsvd:16;
+    };
+
+    paddr_t erstba;
     xhc_erdp_t* erdp;
 } xhc_interupt_regs_t;
 
@@ -258,6 +256,15 @@ typedef struct {
 
     xhc_interupt_regs_t irs[XHC_MAX_INTRS];
 } xhc_runtime_regs_t;
+
+typedef struct {
+    paddr_t segment_base_address;
+    struct {
+        uint32_t ring_segment_size:16;
+        uint32_t rsvdz:16;
+        uint32_t rsvdz2:32;
+    };
+} xhc_erst_entry_t;
 
 typedef struct {
     uint32_t db_target:8;
@@ -373,6 +380,8 @@ typedef struct {
         uint32_t rcs:1;
         uint32_t avl:31;
     };
-} xhc_cmd_ring_t;
+} xhc_trb_ring_t;
+
+int xhc_send_command(xhc_trb_t* trb);
 
 void xhc_initialise(uint8_t bus, uint8_t dev);

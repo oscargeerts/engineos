@@ -16,6 +16,7 @@ static void xhc_initialise_opp_regs();
 static void xhc_initialise_dcbaa();
 static void xhc_initialise_cmd_ring();
 static void xhc_initialise_interrupts();
+static void xhc_initialise_event_ring();
 
 static void xhc_eoi(uint16_t vector);
 
@@ -25,8 +26,21 @@ static volatile xhc_opp_regs_t* xhc_opp_regs = NULL;
 static volatile xhc_runtime_regs_t* xhc_runtime_regs = NULL;
 static volatile xhc_db_t* xhc_doorbells = NULL;
 
+static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_dcbaa[XHC_MAX_DEVS + 1];
+
+// TODO write physical memory allocator and determine this at boot-time
+#if XHC_SCRATCHPAD_BUFS
+static __attribute__((aligned(XHC_PAGE_SIZE))) uint8_t xhc_scratchpad_bufs[XHC_SCRATCHPAD_BUFS * XHC_PAGE_SIZE];
+static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_scratchpad_paddrs[XHC_SCRATCHPAD_BUFS];
+#endif
+
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_SIZE];
-static volatile xhc_cmd_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
+static xhc_trb_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
+
+static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_SIZE];
+static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
+
+static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_erst_entry_t event_ring_segment_table;
 
 static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
@@ -62,13 +76,8 @@ static void xhc_initialise_opp_regs() {
 }
 
 static void xhc_initialise_dcbaa() {
-    static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_dcbaa[XHC_MAX_DEVS + 1];
-
     // TODO write physical memory allocator and determine this at boot-time
 #if XHC_SCRATCHPAD_BUFS
-    static __attribute__((aligned(XHC_PAGE_SIZE))) uint8_t xhc_scratchpad_bufs[XHC_SCRATCHPAD_BUFS * XHC_PAGE_SIZE];
-    static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_scratchpad_paddrs[XHC_SCRATCHPAD_BUFS];
-
     for (int i = 0; i < XHC_SCRATCHPAD_BUFS; i++) {
         xhc_scratchpad_paddrs[i] = get_paddr((void*)xhc_scratchpad_bufs + i*XHC_PAGE_SIZE);
     }
@@ -91,6 +100,7 @@ static void xhc_initialise_cmd_ring() {
     }.raw;
 
     xhc_opp_regs->crcr.raw = cmd_ring_paddr;
+    xhc_opp_regs->crcr.rcs = cmd_ring.rcs;
 
     kernel_log("USB: Initialised new command ring at %x", cmd_ring_buf);
 }
@@ -109,9 +119,32 @@ static void xhc_initialise_interrupts() {
     xhc_runtime_regs->irs[0].iman.ie = 1;
 }
 
+static void xhc_initialise_event_ring() {
+    event_ring_segment_table.segment_base_address = get_paddr(event_ring.buf);
+    event_ring_segment_table.ring_segment_size = XHC_EVENT_RING_SIZE;
+
+    xhc_runtime_regs->irs[0].erstsz = 1;
+    xhc_runtime_regs->irs[0].erstba = get_paddr((void*)&event_ring_segment_table);
+}
+
 static void xhc_eoi(uint16_t vector) {
     xhc_opp_regs->usbsts.eint = 1;
     xhc_runtime_regs->irs[vector].iman.ip = 0;
+}
+
+int xhc_send_command(xhc_trb_t* trb) {
+    trb->control.c = cmd_ring.rcs;
+
+    cmd_ring_buf[cmd_ring.tail++] = *trb;
+
+    if (cmd_ring.tail == XHC_CMD_RING_SIZE - 1) {
+        cmd_ring.rcs ^= 1;
+
+        cmd_ring.buf[cmd_ring.tail].control.c ^= 1;
+        cmd_ring.tail = 0;
+    }
+
+    return 0;
 }
 
 void xhc_initialise(uint8_t bus, uint8_t dev) {
@@ -132,6 +165,8 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
     xhc_initialise_cmd_ring();
 
     xhc_initialise_interrupts();
+
+    xhc_initialise_event_ring();
 
     xhc_doorbells[0] = (xhc_db_t){};
 
