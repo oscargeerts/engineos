@@ -140,6 +140,10 @@ int nvme_write(void* buf, uint64_t lba, uint16_t sectors) {
             "NVMe: Failed to write %d sectors at LBA %d from %x", sectors, lba, buf);
 
     kernel_log("NVMe: Wrote %d sectors at LBA %d from %x", sectors, lba, buf);
+#else
+    (void)buf;
+    (void)lba;
+    (void)sectors;
 #endif
     return 0;
 }

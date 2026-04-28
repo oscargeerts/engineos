@@ -145,7 +145,7 @@
 
 typedef struct {
   uint64_t chars_state;
-  uint32_t control_state;
+  uint64_t control_state;
 } keyboard_state_t;
 
 int PS2_initialise();

@@ -26,8 +26,8 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 			-Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wwrite-strings \
 			-Wmissing-prototypes -Wmissing-declarations -Wredundant-decls \
 			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
-			-Wno-unused-parameter -Wno-unused-variable -Wno-unused-label \
 			-Wno-unused-function -Wno-pointer-arith
+
 CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -fno-strict-aliasing -fwrapv -masm=intel \
 		  -fstrict-volatile-bitfields -mno-red-zone $(WARNINGS)
@@ -75,7 +75,7 @@ $(BUILD_DIR)/boot.bin: $(BOOTASM) | mkdirs
 	@nasm -f bin $< -o $@
 
 $(BUILD_DIR)/root.img: $(FILESYSTEM_ROOT) $(FILESYSTEM_CONTENTS) | mkdirs
-	@dd if=/dev/zero of=$@ bs=512 count=131072
+	@truncate -s 64M $@
 	@mkfs.ext4 -d $< $@
 
 mkdirs:

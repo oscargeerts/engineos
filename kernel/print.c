@@ -184,7 +184,7 @@ static int sprint_hex(char* buf, uint64_t n) {
     for (int i = 0; i < U64_MAX_HEX_DIGITS - 2; i++) {
         strbuf[i+2] = chr[n >> (4*(15-i)) & 0xf];
     }
-  
+
     sputs(buf, strbuf);
     return strlen(strbuf);
 }
@@ -192,7 +192,7 @@ static int sprint_hex(char* buf, uint64_t n) {
 static int sprint_decimal(char* buf, int64_t n) {
     char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
     memset(strbuf, 0, U64_MAX_DECIMAL_DIGITS + 1);
-    
+
     uint8_t is_negative = (n < 0);
     int64_t magnitude = is_negative ? -n : n;
 
@@ -202,7 +202,7 @@ static int sprint_decimal(char* buf, int64_t n) {
         magnitude /= 10;
         idx--;
     } while (magnitude);
-    
+
     if (is_negative) {
         strbuf[idx] = '-';
         idx--;
@@ -215,7 +215,7 @@ static int sprint_decimal(char* buf, int64_t n) {
 int sprintf(char* buf, const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    
+
     return vsprintf(buf, fmt, args);
 }
 

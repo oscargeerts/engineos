@@ -99,8 +99,9 @@ static void xhc_initialise_interrupts() {
     xhc_opp_regs->usbsts.eint = 1;
 
     // Clear all pending interrupts from BIOS
-    xhc_runtime_regs->irs[0].iman.ip = 0;
     for (int i = 0; i < XHC_MAX_INTRS; i++) {
+        if (xhc_runtime_regs->irs[i].iman.ip == 0) continue;
+
         xhc_runtime_regs->irs[i].iman.ip = 0;
     }
 

@@ -60,6 +60,11 @@ uint64_t __attribute__((sysv_abi)) syscall(uint64_t rdi, uint64_t rsi, uint64_t 
         case SYS_CLEAR_LINE: return sys_clear_line();
     }
 
+    (void)rdx;
+    (void)rcx;
+    (void)r8;
+    (void)r9;
+
     return -1ULL;
 }
 

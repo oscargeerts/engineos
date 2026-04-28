@@ -21,11 +21,13 @@ int nv_initialise(uint8_t bus, uint8_t dev) {
 
     kernel_log("NVIDIA: PMC status == %x", *(uint32_t*)(nv_bar0_addr + 0x200));
 
+    /*
     uint32_t* addr = nv_bar0_addr + 0x1700;
     kernel_log("%x", addr);
     for (int i = 0; i < 17; i++) {
         kernel_log("%x %x %x %x", addr[4*i], addr[4*i+1], addr[4*i+2], addr[4*i+3]);
     }
+    */
 
     return 0;
 }

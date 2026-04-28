@@ -114,7 +114,7 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
     for (uint16_t dev = 0; dev < PCI_MAX_DEVICES_PER_BUS; dev++) {
         switch ((device_type = PCI_get_device_type(bus, dev))) {
             case PCI_DEVICE_NONE:
-                break;
+                goto done;
             case PCI_DEVICE_BRIDGE:
                 kernel_log("PCI: Found PCI-to-PCI bridge at bus = %d, device = %d", bus, dev);
                 PCI_probe_bridge(bus, dev);
