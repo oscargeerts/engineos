@@ -64,6 +64,15 @@ static void xhc_reset_controller() {
     kernel_log("USB: xHC reset.");
 }
 
+static void xhc_start_controller() {
+    xhc_opp_regs->usbcmd.rs = 1;
+    xhc_opp_regs->usbcmd.inte = 1;
+
+    while (xhc_opp_regs->usbsts.hch) __asm__ volatile("pause":::"memory");
+
+    kernel_log("USB: xHC started.");
+}
+
 static void xhc_initialise_opp_regs() {
     // Disable interrupts for now
     xhc_opp_regs->usbsts.eint = 0;
@@ -73,6 +82,8 @@ static void xhc_initialise_opp_regs() {
 
     // Enable all available device slots
     xhc_opp_regs->config.maxslotsen = xhc_cap_regs->hcsparams1.maxslots;
+
+    kernel_log("USB: xHC operational registers configured.");
 }
 
 static void xhc_initialise_dcbaa() {
@@ -86,6 +97,8 @@ static void xhc_initialise_dcbaa() {
 #endif
 
     xhc_opp_regs->dcbaap = get_paddr(xhc_dcbaa);
+
+    kernel_log("USB: Initialised DCBAA at %x", xhc_dcbaa);
 }
 
 static void xhc_initialise_cmd_ring() {
@@ -117,6 +130,8 @@ static void xhc_initialise_interrupts() {
 
     // Enable IRQs for interrupter 0
     xhc_runtime_regs->irs[0].iman.ie = 1;
+
+    kernel_log("USB: xHC interrupter 0 enabled.");
 }
 
 static void xhc_initialise_event_ring() {
@@ -124,7 +139,10 @@ static void xhc_initialise_event_ring() {
     event_ring_segment_table.ring_segment_size = XHC_EVENT_RING_SIZE;
 
     xhc_runtime_regs->irs[0].erstsz = 1;
+    xhc_runtime_regs->irs[0].erdp.raw = get_paddr(event_ring.buf);
     xhc_runtime_regs->irs[0].erstba = get_paddr((void*)&event_ring_segment_table);
+
+    kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
 }
 
 static void xhc_eoi(uint16_t vector) {
@@ -132,10 +150,18 @@ static void xhc_eoi(uint16_t vector) {
     xhc_runtime_regs->irs[vector].iman.ip = 0;
 }
 
-int xhc_send_command(xhc_trb_t* trb) {
+int xhc_send_controller_command(xhc_trb_t* trb) {
     trb->control.c = cmd_ring.rcs;
 
     cmd_ring_buf[cmd_ring.tail++] = *trb;
+
+    xhc_doorbells[0] = (xhc_db_t){};
+
+    kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
+    while (!event_ring_buf[0].control.trb_type) __asm__ volatile("pause":::"memory");
+
+    uint8_t cc = ((xhc_command_completion_event_trb*)event_ring_buf)[0].completion_code;
+    errorif(cc != XHC_EVENT_CC_SUCCESS, "USB: xHC command failed with completion code %d", cc);
 
     if (cmd_ring.tail == XHC_CMD_RING_SIZE - 1) {
         cmd_ring.rcs ^= 1;
@@ -168,9 +194,13 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     xhc_initialise_event_ring();
 
-    xhc_doorbells[0] = (xhc_db_t){};
+    xhc_start_controller();
+
+    xhc_trb_t trb = {.control.trb_type = XHC_TRB_ID_ENABLE_SLOT};
+    xhc_send_controller_command(&trb);
+    kernel_log("%d %x %x", event_ring_buf[0].control.trb_type, event_ring_buf[0].parameter, event_ring_buf[0].status);
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
 
-    //for (;;);
+    for (;;);
 }

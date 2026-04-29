@@ -7,17 +7,10 @@
 #include "../arch/x86/vmm.h"
 
 #define XHC_MAX_DEVS 256
+#define XHC_MAX_INTRS 1024
 
 #define XHC_CMD_RING_SIZE 256
 #define XHC_EVENT_RING_SIZE 256
-
-#define XHC_TRB_ID_NONE 0
-#define XHC_TRB_ID_LINK 6
-#define XHC_TRB_ID_NOP 8
-#define XHC_TRB_ID_ENABLE_SLOT 9
-#define XHC_TRB_ID_DISABLE_SLOT 10
-#define XHC_TRB_ID_ADDRESS_DEVICE 11
-#define XHC_TRB_ID_CONFIGURE_ENDPOINT 12
 
 // TODO write physical memory allocator and determine these at boot-time
 #define XHC_PAGE_SIZE 8192
@@ -27,7 +20,15 @@
 #define XHC_SCRATCHPAD_BUFS 34
 #endif
 
-#define XHC_MAX_INTRS 1024
+#define XHC_TRB_ID_NONE 0
+#define XHC_TRB_ID_LINK 6
+#define XHC_TRB_ID_NOP 8
+#define XHC_TRB_ID_ENABLE_SLOT 9
+#define XHC_TRB_ID_DISABLE_SLOT 10
+#define XHC_TRB_ID_ADDRESS_DEVICE 11
+#define XHC_TRB_ID_CONFIGURE_ENDPOINT 12
+
+#define XHC_EVENT_CC_SUCCESS 1
 
 typedef union {
     uint32_t raw;
@@ -245,7 +246,7 @@ typedef struct {
     };
 
     paddr_t erstba;
-    xhc_erdp_t* erdp;
+    xhc_erdp_t erdp;
 } xhc_interupt_regs_t;
 
 typedef struct {
@@ -370,6 +371,23 @@ typedef union {
     };
 } xhc_link_trb_t;
 
+typedef union {
+    xhc_trb_t raw;
+
+    struct {
+        paddr_t command_trb_pointer;
+
+        uint32_t command_completion_parameter:24;
+        uint32_t completion_code:8;
+
+        uint32_t c:1;
+        uint32_t rsvdz:9;
+        uint32_t trb_type:6;
+        uint32_t vf_id:8;
+        uint32_t slot_id:8;
+    };
+} xhc_command_completion_event_trb;
+
 typedef struct {
     xhc_trb_t* buf;
 
@@ -382,6 +400,6 @@ typedef struct {
     };
 } xhc_trb_ring_t;
 
-int xhc_send_command(xhc_trb_t* trb);
+int xhc_send_controller_command(xhc_trb_t* trb);
 
 void xhc_initialise(uint8_t bus, uint8_t dev);
