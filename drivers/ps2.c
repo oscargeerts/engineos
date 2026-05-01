@@ -218,7 +218,7 @@ uint8_t keyboard_dequeue() {
     return key;
 }
 
-void keyboard_isr_handler() {
+void keyboard_ISR() {
     static volatile uint8_t is_multibyte_scancode = 0;
 
     uint8_t scancode = inb(PS2_DATA);

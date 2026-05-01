@@ -2,41 +2,40 @@
 #include <stdint.h>
 
 #include "interrupts.h"
+#include "gdt.h"
 #include "io.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/kernel.h"
-#include "../../kernel/memory.h"
 #include "../../kernel/print.h"
 
-static void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr);
 static void PIC_disable();
 static void PIC_remap();
 
-__attribute__((aligned(0x10))) static idt_entry_t idt[256];
+// arch/x86/idt.asm
+extern void (*ISR_table[IDT_MAX_INTERUPTS])();
 
-// See idt.asm
-extern void* isr_stub_table[48];
+__attribute__((aligned(IDT_ALIGNMENT))) static idt_entry_t idt[IDT_MAX_INTERUPTS];
 
-static void IDT_set_handler(idt_entry_t* entry, void* handler_ptr, uint8_t attr) {
-    uint64_t handler = (uint64_t)handler_ptr;
+void IDT_set_ISR(uint8_t vector, void (*handler)()) {
+    uint64_t offset = (uint64_t)handler;
 
-    *entry = (idt_entry_t){
-        .isr_low = handler & 0xffff,
-        .kernel_cs = GDT_CS_OFFSET,
-        .ist = 0,
-        .attributes = attr,
-        .isr_mid = handler >> 16 & 0xffff,
-        .isr_high = handler >> 32,
-        .reserved = 0,
+    idt[vector] = (idt_entry_t){
+        .segment_selector = GDT_KERNEL_CS_SEGMENT,
+        .gate_type = IDT_GATE_TYPE_INTERRUPT,
+        .p = 1,
+
+        .offset_low = offset & 0xffff,
+        .offset_mid = offset >> 16 & 0xffff,
+        .offset_high = offset >> 32,
     };
 }
 
-void IDT_load() {
-    kernel_log("IDT: Loading.");
+void IDT_initialise() {
+    kernel_log("IDT: Initialising with placeholder ISRs.");
 
     for (int v = 0; v < 48; v++) {
-        IDT_set_handler(idt + v, isr_stub_table[v], 0x8e);
+        IDT_set_ISR(v, ISR_table[v]);
     }
 
     PIC_remap();
@@ -45,7 +44,7 @@ void IDT_load() {
     idtr_t idtr = {sizeof(idt) - 1, &idt};
     __asm__ volatile("lidt %0; sti"::"m"(idtr));
 
-    kernel_log("IDT: Loaded.");
+    kernel_log("IDT: Initialised.");
 }
 
 static void PIC_disable() {
@@ -92,30 +91,30 @@ void PIC_send_EOI(uint8_t IRQ_line) {
     outb(PIC1_COMMAND, PIC_EOI);
 }
 
-__attribute__((noreturn)) void exception_no_err_handler(uint64_t vector) {
-    kp_printf("\nFATAL: unhandled exception %d\n", vector);
-    kernel_log("FATAL: unhandled exception %d", vector);
+__attribute__((noreturn)) void placeholder_handler(uint64_t vector, uint64_t err) {
+    kp_printf("\nFATAL: Unhandled exception %d\nError code: %x\n", vector, err);
+    kernel_log("FATAL: Unhandled exception %d.  Error code: %x", vector, err);
 
     die();
 }
 
-__attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err) {
-    kp_printf("\nFATAL: unhandled exception %d\nError code: %x\n", vector, err);
-    kernel_log("FATAL: unhandled exception %d.  Error code: %x", vector, err);
+__attribute__((noreturn)) void placeholder_handler_no_error_code(uint64_t vector) {
+    kp_printf("\nFATAL: Unhandled exception %d\n", vector);
+    kernel_log("FATAL: Unhandled exception %d", vector);
 
     die();
 }
 
-__attribute__((noreturn)) void double_fault_handler(uint64_t err) {
+void IRQ_placeholder_handler(uint8_t vector) {
+    kp_printf("WARNING: Unhandled IRQ %d\n", vector);
+    kernel_log("WARNING: Unhandled IRQ %d", vector);
+
+    PIC_send_EOI(vector - PIC1_OFFSET);
+}
+
+__attribute__((noreturn)) void DF_handler(uint64_t err) {
     kp_printf("\nFATAL: Double fault.\nError code: %x", err);
     kernel_log("FATAL: Double fault.  Error code: %x", err);
 
     die();
-}
-
-void irq_placeholder_handler(uint8_t vector) {
-    kp_printf("WARNING: unhandled IRQ %d\n", vector);
-    kernel_log("WARNING: unhandled IRQ %d", vector);
-
-    PIC_send_EOI(vector - PIC1_OFFSET);
 }

@@ -202,5 +202,5 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
 
-    for (;;);
+    //for (;;);
 }

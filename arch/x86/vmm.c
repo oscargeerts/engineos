@@ -13,7 +13,7 @@ static paddr_t get_paddr_static(void* vaddr_ptr);
 static uint64_t VMM_parse_bios_mmap();
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size);
 
-void pf_exception_handler(pf_err_code_t err) {
+void PF_handler(pf_err_code_t err) {
     volatile vaddr_t vaddr;
     __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
 

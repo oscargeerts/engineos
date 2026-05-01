@@ -4,6 +4,14 @@
 
 #define GDT_NUM_ENTRIES 7
 
+#define GDT_ALIGNMENT 0x10
+#define TSS_ALIGNMENT 0x10
+
+#define GDT_KERNEL_CS_SEGMENT 0x8
+#define GDT_KERNEL_DS_SEGMENT 0x10
+#define GDT_USER_DS_SEGMENT 0x18
+#define GDT_USER_CS_SEGMENT 0x20
+
 #define GDT_ACCESS_ACCESSED (1<<0)
 #define GDT_ACCESS_READABLE (1<<1)
 #define GDT_ACCESS_WRITEABLE (1<<1)
@@ -71,4 +79,4 @@ typedef struct __attribute__((packed)) {
     uint16_t iopb;
 } tss_t;
 
-void GDT_load();
+void GDT_initialise();

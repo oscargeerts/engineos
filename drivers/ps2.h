@@ -156,4 +156,4 @@ void keyboard_request_input();
 void keyboard_halt_input();
 uint8_t keyboard_dequeue();
 
-void keyboard_isr_handler();
+void keyboard_ISR();

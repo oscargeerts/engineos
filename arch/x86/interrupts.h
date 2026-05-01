@@ -4,7 +4,10 @@
 #include <stdint.h>
 
 #define IDT_MAX_INTERUPTS 0x100
-#define GDT_CS_OFFSET 0x8
+#define IDT_ALIGNMENT 0x10
+
+#define IDT_GATE_TYPE_INTERRUPT 0xe
+#define IDT_GATE_TYPE_TRAP 0xf
 
 #define PIC1_COMMAND 0x20
 #define PIC1_DATA 0x21
@@ -22,14 +25,22 @@
 
 #define CASCADE_IRQ 2
 
-typedef struct __attribute__((packed)) {
-	uint16_t isr_low;
-	uint16_t kernel_cs;
-	uint8_t ist;
-	uint8_t attributes;
-	uint16_t isr_mid;
-	uint32_t isr_high;
-	uint32_t reserved;
+typedef union {
+    uint64_t raw[2];
+    struct {
+        uint64_t offset_low:16;
+        uint64_t segment_selector:16;
+        uint64_t ist:3;
+        uint64_t rsvd:5;
+        uint64_t gate_type:4;
+        uint64_t zero:1;
+        uint64_t dpl:2;
+        uint64_t p:1;
+        uint64_t offset_mid:16;
+
+        uint64_t offset_high:32;
+        uint64_t rsvd2:32;
+    };
 } idt_entry_t;
 
 typedef struct __attribute__((packed)) {
@@ -37,14 +48,16 @@ typedef struct __attribute__((packed)) {
 	void* base;
 } idtr_t;
 
-void IDT_load();
+void IDT_set_ISR(uint8_t vector, void (*handler_ptr)(void));
+
+void IDT_initialise();
 
 void PIC_mask(uint8_t IRQ_line);
 void PIC_unmask(uint8_t IRQ_line);
 void PIC_send_EOI(uint8_t IRQ_line);
 
-__attribute__((noreturn)) void exception_no_err_handler(uint64_t vector);
-__attribute__((noreturn)) void exception_err_handler(uint64_t vector, uint64_t err);
-__attribute__((noreturn)) void double_fault_handler(uint64_t err);
+__attribute__((noreturn)) void placeholder_handler(uint64_t vector, uint64_t err);
+__attribute__((noreturn)) void placeholder_handler_no_error_code(uint64_t vector);
+void IRQ_placeholder_handler(uint8_t vector);
 
-void irq_placeholder_handler(uint8_t vector);
+__attribute__((noreturn)) void DF_handler(uint64_t err);

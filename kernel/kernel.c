@@ -1,5 +1,4 @@
 #include <stdint.h>
-
 #include "kernel.h"
 #include "debug.h"
 #include "elf.h"
@@ -53,11 +52,11 @@ int main() {
 
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);
 
-    IDT_load();
+    GDT_initialise();
+
+    IDT_initialise();
 
     PIT_initialise();
-
-    GDT_load();
 
     VMM_initialise();
 

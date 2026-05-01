@@ -28,14 +28,23 @@ void sleep_ms(uint64_t ms) {
     while (system_clock_ms < start + ms) __asm__ volatile("pause":::"memory");
 }
 
-__attribute__((naked)) void PIT_isr_handler() {
+void __attribute__((naked)) PIT_ISR() {
     __asm__ volatile(
-        "add qword ptr %0, %2\n\t"
+        "push rax\n\t"
+
+        // Increment system clock
+        "mov rax, %2\n\t"
+        "add qword ptr %0, rax\n\t"
         "adc qword ptr %1, 0\n\t"
+
+        // Send EOI
         "mov al, %3\n\t"
         "out %4, al\n\t"
-        "ret"
+
+        "pop rax\n\t"
+        "iretq"
+
         : "=m"(system_clock_frac_ms), "=m"(system_clock_ms)
-        : "r"(PIT_MS_FRAC), "i"(PIC_EOI), "i"(PIC1_COMMAND)
+        : "i"(PIT_MS_FRAC), "i"(PIC_EOI), "i"(PIC1_COMMAND)
     );
 }

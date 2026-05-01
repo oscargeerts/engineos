@@ -93,7 +93,7 @@ typedef union {
 
 typedef uintptr_t paddr_t;
 
-void pf_exception_handler(pf_err_code_t err);
+void PF_handler(pf_err_code_t err);
 
 void* get_vaddr(uint64_t paddr);
 void* get_pml4t();
