@@ -5,9 +5,7 @@
 #include "print.h"
 #include "debug.h"
 #include "memory.h"
-
-#include "../arch/x86/io.h"
-#include "../arch/x86/time.h"
+#include "tty.h"
 
 #include "../drivers/bga.h"
 
@@ -21,80 +19,28 @@ static void kp_backspace();
 static int sprint_hex(char* buf, uint64_t n);
 static int sprint_decimal(char* buf, int64_t n);
 
-static uint8_t frame_contents[KP_COLS * KP_ROWS];
-
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
-
-static uint8_t __attribute__((aligned(0x1000))) font_buf[KP_FONT_DATA_SIZE];
-font_t* font = (void*)font_buf;
-
-int kp_load_font(const char* font_path) {
-    kernel_log("PRINT: Loading font from %s to %x.", font_path, font_buf);
-
-    errorif(ext4_read_file(font_buf, font_path) == -1, "PRINT: Font could not be loaded.");
-
-    return 0;
-}
-
-void draw_font_image() {
-    uint32_t font_image_width = PRINTABLE_CHARS * font->glyph_width;
-
-    for (uint32_t i = 0; i < font->glyph_height; i++) {
-        for (uint32_t j = 0; j < font_image_width; j++) {
-            framebuffer[XRES * i + j] = font->font_data[font_image_width * i + j];
-        }
-    }
-}
-
-int is_printable_char(char chr) {
-    return (chr >= 32 && chr <= 126);
-}
-
-uint64_t kp_get_position_fb_offset(uint32_t x, uint32_t y) {
-    uint32_t px = KP_PADDING + x * font->glyph_width;
-    uint32_t py = KP_PADDING + y * font->glyph_height;
-
-    return XRES*py + px;
-}
-
-void kp_clear() {
-    memset((void*)framebuffer, 0, XRES*YRES*sizeof(uint32_t));
-    memset(frame_contents, 0, KP_COLS*KP_ROWS);
-}
 
 void kp_set_pos(uint32_t x, uint32_t y) {
     kp_curr_x_pos = x;
     kp_curr_y_pos = y;
 }
 
-void kp_scroll() {
-    memmove((void*)(framebuffer + kp_get_position_fb_offset(0, 0)),
-            (void*)(framebuffer + kp_get_position_fb_offset(0, 1)),
-            kp_get_position_fb_offset(0, KP_ROWS - 1) * sizeof(uint32_t));
-    memset((void*)(framebuffer + kp_get_position_fb_offset(0, KP_ROWS-1)),
-            0,
-            kp_get_position_fb_offset(0, 1) * sizeof(uint32_t));
-
-    memmove(frame_contents, frame_contents + KP_COLS, (KP_ROWS - 1) * KP_COLS);
-    memset(frame_contents + (KP_ROWS - 1) * KP_COLS, 0, KP_COLS);
-
-    kp_curr_y_pos--;
-}
-
 uint64_t kp_get_curr_idx() {
-    return kp_curr_y_pos*KP_COLS + kp_curr_x_pos;
+    return kp_curr_y_pos*tty_cols() + kp_curr_x_pos;
 }
 
 static void kp_newline() {
     kp_curr_x_pos = 0;
-    kp_curr_y_pos++;
 
-    if (kp_curr_y_pos == KP_ROWS) kp_scroll();
+    if (kp_curr_y_pos == tty_rows() - 1) return tty_scroll();
+
+    kp_curr_y_pos++;
 }
 
 static void kp_tab() {
-    if (kp_curr_x_pos >= KP_COLS - 1) return;
+    if (kp_curr_x_pos >= tty_cols() - 1) return;
     kp_curr_x_pos += 4-(kp_curr_x_pos % 4);
 }
 
@@ -106,42 +52,23 @@ static void kp_backspace() {
     if (kp_curr_x_pos == 0) return;
 
     kp_curr_x_pos--;
-    kp_putc_at_pos(' ', kp_curr_x_pos, kp_curr_y_pos);
+    tty_putc_at_pos(' ', kp_curr_x_pos, kp_curr_y_pos);
 }
 
-void kp_putc_at_pos(char chr, uint32_t x, uint32_t y) {
-    if (!is_printable_char(chr)) return;
-    if (frame_contents[y * KP_COLS + x] == chr) return;
-
-    uint32_t fb_offset = kp_get_position_fb_offset(x, y);
-    uint32_t font_offset = (chr-32) * font->glyph_width;
-    uint32_t font_image_width = PRINTABLE_CHARS * font->glyph_width;
-
-    for (uint32_t i = 0; i < font->glyph_height; i++) {
-        for (uint32_t j = 0; j < font->glyph_width; j++) {
-            framebuffer[fb_offset + XRES * i + j] = font->font_data[font_image_width * i + font_offset + j];
-        }
-    }
-
-    frame_contents[y * KP_COLS + x] = chr;
-}
-
-void kp_putc(char chr) {
+void kp_putc(const char chr) {
     switch (chr) {
     case '\n': {kp_newline(); return;}
     case '\t': {kp_tab(); return;}
     case '\r': {kp_carriage_return(); return;}
     case '\b': {kp_backspace(); return;}
     default:
-        if (!is_printable_char(chr)) return;
+        tty_putc_at_pos(chr, kp_curr_x_pos++, kp_curr_y_pos);
 
-        kp_putc_at_pos(chr, kp_curr_x_pos++, kp_curr_y_pos);
-
-        if (kp_curr_x_pos == KP_COLS) kp_newline();
+        if (kp_curr_x_pos == tty_cols()) kp_newline();
     }
 }
 
-int kp_puts(char* str) {
+int kp_puts(const char* str) {
     if (str == NULL) return 0;
 
     int i = 0;
@@ -163,7 +90,7 @@ int kp_printf(const char* fmt, ...) {
     return len;
 }
 
-int sputc(char* buf, char chr) {
+int sputc(char* buf, const char chr) {
     *buf = chr;
     return 1;
 }

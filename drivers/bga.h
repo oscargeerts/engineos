@@ -32,4 +32,6 @@
 extern uint32_t* framebuffer;
 
 void BGA_enable();
+uint8_t BGA_is_enabled();
+
 void BGA_initialise(uint8_t bus, uint8_t dev);

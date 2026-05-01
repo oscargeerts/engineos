@@ -5,6 +5,8 @@
 #include "../kernel/debug.h"
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
+#include "../kernel/print.h"
+#include "../kernel/tty.h"
 
 #include "../arch/x86/io.h"
 #include "../arch/x86/vmm.h"
@@ -49,6 +51,8 @@ static void* BGA_get_framebuffer(uint8_t bus, uint8_t dev) {
 
 void BGA_enable() {
     BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
+    tty_set_framebuffer(framebuffer);
+    kp_set_pos(0, 0);
 }
 
 void BGA_initialise(uint8_t bus, uint8_t dev) {

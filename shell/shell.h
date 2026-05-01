@@ -3,14 +3,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CURSOR_HEIGHT 11
+#include "../kernel/tty.h"
+
 #define CURSOR_BLINK_DURATION_MS 400
 
 #define MAX_CMD_LEN 256
 #define MAX_CMD_HISTORY 256
 
 #define MAX_VTERM_ROWS 800
-#define VTERM_BUF_SIZE (MAX_VTERM_ROWS*KP_COLS)
+#define VTERM_BUF_SIZE (MAX_VTERM_ROWS*TTY_COLS)
 #define VTERM_PADDING 0x1000
 
 #define MAX_ARGS 16

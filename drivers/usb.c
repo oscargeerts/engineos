@@ -198,7 +198,6 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     xhc_trb_t trb = {.control.trb_type = XHC_TRB_ID_ENABLE_SLOT};
     xhc_send_controller_command(&trb);
-    kernel_log("%d %x %x", event_ring_buf[0].control.trb_type, event_ring_buf[0].parameter, event_ring_buf[0].status);
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
 

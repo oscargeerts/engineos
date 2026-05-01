@@ -27,7 +27,9 @@ void PF_handler(pf_err_code_t err) {
         err.present ? "protected" : "non-present"
     );
 
+#if QEMU
     kp_printf("%s\n", code_buf);
+#endif
     kernel_log("VMM: %s", code_buf);
 
     die();
@@ -100,7 +102,7 @@ static uint64_t VMM_parse_bios_mmap() {
         }
 
         phys_mem_size = (uint64_t)limit;
-        kernel_log("%x-%x (%s)", base, limit - 1, types[type]);
+        kernel_log("VMM: %x-%x (%s)", base, limit - 1, types[type]);
     }
 
     kernel_log("VMM: Total memory: %d bytes free (%d bytes reserved)", total_free, total_reserved);

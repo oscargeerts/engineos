@@ -9,31 +9,12 @@
 #include "../kernel/kernel.h"
 #include "../kernel/memory.h"
 #include "../kernel/print.h"
+#include "../kernel/tty.h"
 
 #include "../arch/x86/time.h"
 #include "../arch/x86/syscall.h"
 
-#include "../drivers/bga.h"
 #include "../drivers/ps2.h"
-
-#define DEBUG_SHELL 0
-
-#if !QEMU
-#undef DEBUG_SHELL
-#define DEBUG_SHELL 1
-#endif
-
-#if DEBUG_SHELL
-#define SHELL_ROWS VGA_ROWS
-#define SHELL_COLS VGA_COLS
-#define sh_putc_at_pos(chr, x, y) vga_putc_at_pos(chr, x, y);
-#define sh_clear_screen() vga_clear()
-#else
-#define SHELL_ROWS KP_ROWS
-#define SHELL_COLS KP_COLS
-#define sh_putc_at_pos(chr, x, y) kp_putc_at_pos(chr, x, y);
-#define sh_clear_screen() kp_clear()
-#endif
 
 static void sh_key_update(uint8_t key);
 static void sh_handle_control_keys(uint8_t key);
@@ -48,7 +29,6 @@ static void sh_scroll_vterm_buffer();
 
 static uint64_t sh_find_frame_idx();
 static void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y);
-static void sh_draw_cursor();
 static void sh_draw_frame();
 
 extern font_t* font;
@@ -67,26 +47,27 @@ static int scroll_lines = 0;
 
 static volatile uint8_t sh_terminated = 0;
 static volatile uint8_t sh_cmd_ready = 0;
-static volatile uint8_t sh_cursor_on = 0;
 
 static void sh_key_update(uint8_t key) {
     if (key == KEY_NONE) return;
     if (key & KEY_RELEASED) return;
 
-    if (sh_cursor_on) sh_draw_cursor();
-    if (key & IS_CONTROL_KEY) {sh_handle_control_keys(key); return;}
+    tty_disable_cursor();
+
+    if (key & IS_CONTROL_KEY) {sh_handle_control_keys(key); goto done;}
 
     scroll_lines = 0;
 
-    if (key == KEY_BACKSPACE) {sh_backspace(); return;}
-    if (key == KEY_ENTER && !sh_cmd_ready) {sh_cmd_ready = 1; return;}
+    if (key == KEY_BACKSPACE) {sh_backspace(); goto done;}
+    if (key == KEY_ENTER && !sh_cmd_ready) {sh_cmd_ready = 1; goto done;}
 
     if (vterm_buf[cursor_idx] != '\0') strmove(vterm_buf + cursor_idx + 1, vterm_buf + cursor_idx);
     vterm_buf[cursor_idx] = key_get_char(key);
 
     cursor_idx++;
+done:
     sh_draw_frame();
-    sh_draw_cursor();
+    tty_enable_cursor();
 }
 
 static void sh_handle_control_keys(uint8_t key) {
@@ -115,9 +96,6 @@ static void sh_handle_control_keys(uint8_t key) {
             if (sh_find_frame_idx() != 0) scroll_lines += 5;
             break;
     }
-
-    sh_draw_frame();
-    sh_draw_cursor();
 }
 
 static void sh_backspace() {
@@ -125,7 +103,6 @@ static void sh_backspace() {
 
     strmove(vterm_buf + cursor_idx - 1, vterm_buf + cursor_idx);
 
-    sh_draw_frame();
     cursor_idx--;
 }
 
@@ -222,15 +199,15 @@ void sh_printf_no_draw(const char* fmt, ...) {
 static uint64_t sh_find_frame_idx() {
     int num_newlines = 0;
     uint64_t idx;
-    for (idx = cursor_idx; idx > 0 && num_newlines < SHELL_ROWS + scroll_lines; idx--) {
+    for (idx = cursor_idx; idx > 0 && num_newlines < TTY_ROWS + scroll_lines; idx--) {
         if (vterm_buf[idx] == '\n') num_newlines++;
     }
 
-    if (num_newlines == SHELL_ROWS + scroll_lines) idx += 2;
+    if (num_newlines == TTY_ROWS + scroll_lines) idx += 2;
     return idx;
 }
 
-static void sh_get_cursor_draw_pos(uint64_t* pos_x, uint64_t* pos_y) {
+static void sh_update_cursor() {
     uint64_t x = 0, y = 0;
 
     for (uint64_t idx = sh_find_frame_idx(); idx < cursor_idx && vterm_buf[idx]; idx++) {
@@ -240,49 +217,29 @@ static void sh_get_cursor_draw_pos(uint64_t* pos_x, uint64_t* pos_y) {
             default: x++;
         }
 
-        if (x == SHELL_COLS) {
+        if (x == TTY_COLS) {
             x = 0;
             y++;
         }
     }
 
-    *pos_x = x;
-    *pos_y = y;
-}
-
-static void sh_draw_cursor() {
-    if (scroll_lines != 0) return;
-
-    uint64_t cursor_draw_x = 0, cursor_draw_y = 0;
-    sh_get_cursor_draw_pos(&cursor_draw_x, &cursor_draw_y);
-
-#if DEBUG_SHELL
-    vga_update_cursor(cursor_draw_x, cursor_draw_y);
-#else
-    uint64_t fb_offset = kp_get_position_fb_offset(cursor_draw_x, cursor_draw_y);
-
-    for (uint32_t i = font->glyph_height - CURSOR_HEIGHT; i < font->glyph_height; i++) {
-        for (uint32_t j = 0; j < font->glyph_width; j++) {
-            framebuffer[XRES * i + fb_offset + j] = ~framebuffer[XRES * i + fb_offset + j];
-        }
-    }
-
-    sh_cursor_on ^= 1;
-#endif
+    tty_set_cursor_draw_pos(x, y);
 }
 
 static void sh_draw_frame() {
     uint64_t idx = sh_find_frame_idx();
 
-    for (int y = 0; y < SHELL_ROWS && vterm_buf[idx] != '\0'; y++, idx++) {
+    for (int y = 0; y < TTY_ROWS && vterm_buf[idx] != '\0'; y++, idx++) {
         int x;
-        for (x = 0; x < SHELL_COLS && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
-            sh_putc_at_pos(vterm_buf[idx], x, y);
+        for (x = 0; x < TTY_COLS && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
+            tty_putc_at_pos(vterm_buf[idx], x, y);
         }
-        for (; x < SHELL_COLS; x++) {
-            sh_putc_at_pos(' ', x, y);
+        for (; x < TTY_COLS; x++) {
+            tty_putc_at_pos(' ', x, y);
         }
     }
+
+    sh_update_cursor();
 }
 
 static void sh_recieve_input() {
@@ -295,7 +252,7 @@ static void sh_recieve_input() {
         if (system_clock_ms < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
 
         last_blink_ms = system_clock_ms;
-        sh_draw_cursor();
+        tty_toggle_cursor();
     }
 }
 
@@ -305,7 +262,7 @@ static int sh_exit() {
 }
 
 static void sh_clear() {
-    sh_clear_screen();
+    tty_clear();
     memset(vterm_buf, 0, sizeof(vterm_buf));
     cursor_idx = 0;
 }
@@ -375,10 +332,7 @@ static void sh_process_command(char* cmd) {
 void sh_main() {
     kernel_log("Shell: Starting.");
 
-#if !DEBUG_SHELL
-    BGA_enable();
-#endif
-    sh_clear_screen();
+    tty_clear();
 
     keyboard_request_input();
 
@@ -396,13 +350,14 @@ void sh_main() {
 
         sh_draw_frame();
         sh_recieve_input();
+        tty_disable_cursor();
         sh_process_command(vterm_buf + cmd_buf_idx);
     }
 
     kernel_log("Shell: Exiting.");
 
     keyboard_halt_input();
-    sh_clear_screen();
+    tty_clear();
 
     shutdown();
 }
