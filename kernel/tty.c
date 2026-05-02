@@ -144,7 +144,7 @@ static void vga_clear() {
         "mov ecx, 0x1e3\n\t"
         "rep stosq\n\t"
 
-        "pop rdi;"
+        "pop rdi"
         :
         : "i"(VGA_VRAM + 4)
     );
@@ -152,7 +152,8 @@ static void vga_clear() {
 
 static void vga_scroll() {
     __asm__ volatile(
-        "push rdi; push rsi\n\t"
+        "push rdi\n\t"
+        "push rsi\n\t"
 
         // memmove(VGA_VRAM, VGA_VRAM + VGA_COLS, 2*(VGA_ROWS-1)*VGA_COLS);
         "mov rdi, %0\n\t"
@@ -165,7 +166,8 @@ static void vga_scroll() {
         "mov ecx, 0x14\n\t"
         "rep stosq\n\t"
 
-        "pop rsi; pop rdi;"
+        "pop rsi\n\t"
+        "pop rdi"
         :
         : "i"(VGA_VRAM), "i"(VGA_VRAM + VGA_COLS)
     );

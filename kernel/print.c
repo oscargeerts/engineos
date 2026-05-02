@@ -34,9 +34,8 @@ uint64_t kp_get_curr_idx() {
 static void kp_newline() {
     kp_curr_x_pos = 0;
 
-    if (kp_curr_y_pos == tty_rows() - 1) return tty_scroll();
-
-    kp_curr_y_pos++;
+    if (kp_curr_y_pos == tty_rows() - 1) tty_scroll();
+    else kp_curr_y_pos++;
 }
 
 static void kp_tab() {
