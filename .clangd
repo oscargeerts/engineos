@@ -1,4 +1,4 @@
-If:
-  PathMatch: .*\.h
 CompileFlags:
-  Add: [-xc]
+  Add: [-xc, -I/home/oscar/source/gnu-efi/inc, -I/home/oscar/source/gnu-efi/inc/x86_64, -I/home/oscar/source/gnu-efi/inc/protocol]
+Index:
+  StandardLibrary: No

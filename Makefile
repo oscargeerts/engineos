@@ -50,7 +50,7 @@ LDFLAGS := -T $(LDSCRIPT) -nostdlib
 
 ASMFLAGS := -f elf64
 
-UEFI_CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -nostdlib -masm=intel \
+UEFI_CFLAGS := -O2 -march=native -ffreestanding -nostdlib -mno-stack-arg-probe \
 			   -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 			   $(WARNINGS) -Wno-redundant-decls
 UEFI_LDFLAGS := -nostdlib -Wl,-dll -shared -Wl,--subsystem,10 -e efi_main
@@ -61,29 +61,36 @@ QEMUFLAGS := -machine q35 -bios /usr/share/ovmf/x64/OVMF.4m.fd -boot strict=on \
 			 -debugcon file:qemu.out \
 			 -smp sockets=1,cores=8,threads=2 \
 			 -m 16g \
-			 -drive format=raw,file=build/efi.img,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
+			 -drive format=raw,file=engineos.bin,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
 			 -drive format=raw,file=build/root.img,id=usbdrive,if=none \
 			 -display sdl -device VGA,vgamem_mb=1024 \
 			 -device qemu-xhci -device usb-storage,drive=usbdrive -device usb-mouse \
 			 -full-screen \
 			 -s
 
-# qemu-system-x86_64 -bios /usr/share/ovmf/x64/OVMF.4m.fd -drive format=raw,file=efi.img
-# QEMUFLAGS := -machine q35 -bios ../seabios/out/bios.bin -boot strict=on \
 
-all: engineos.bin $(BUILD_DIR)/efi.img
+all: engineos.bin
 
 run: engineos.bin
 	@$(QEMU) $(QEMUFLAGS)
 
-engineos.bin: $(BUILD_DIR)/boot.bin $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img | mkdirs
-	@cp build/kernel.elf build/kernel_stripped.elf
-	@strip build/kernel_stripped.elf
-	@objcopy -O binary build/kernel.elf build/kernel.bin
-	@cat build/boot.bin build/kernel_stripped.elf > build/bootpartition.bin
-	@truncate build/bootpartition.bin -s %1048576
-	@cat build/bootpartition.bin build/root.img > $@
+# Final disk image
+engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img | mkdirs
+	@cp $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel_stripped.elf
+	@strip $(BUILD_DIR)/kernel_stripped.elf
+	@objcopy -O binary $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel.bin
+	@truncate -s 131M $@
+	@parted -s $@ \
+		mklabel gpt \
+		mkpart ESP 1MiB 65MiB \
+		set 1 esp on \
+		mkpart kernel 65MiB 66MiB \
+		mkpart root 66MiB 130MiB
+	@dd status=none if=$(BUILD_DIR)/efi.img of=$@ bs=1M seek=1 conv=notrunc
+	@dd status=none if=$(BUILD_DIR)/kernel_stripped.elf of=$@ bs=65M seek=1 conv=notrunc
+	@dd status=none if=$(BUILD_DIR)/root.img of=$@ bs=66M seek=1 conv=notrunc
 
+# Kernel binary
 $(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(ASM_OBJS_BUILT) $(OBJS_BUILT) | mkdirs
 	@$(LD) $(LDFLAGS) $(ASM_OBJS_BUILT) $(OBJS_BUILT) -o $@
 
@@ -96,10 +103,10 @@ $(BUILD_DIR)/%.o: %.asm | mkdirs
 $(BUILD_DIR)/boot.bin: $(BOOTASM) | mkdirs
 	@nasm -f bin $< -o $@
 
-
+# Bootloader EFI application
 $(BUILD_DIR)/efi.img: $(UEFI_BUILD_DIR)/BOOTX64.EFI | mkdirs
 	@truncate -s 64M $@
-	@mkfs.vfat -F 32 $@
+	@mkfs.vfat -F 32 $@ > /dev/null
 	@mmd -i $@ ::/EFI
 	@mmd -i $@ ::/EFI/BOOT
 	@mcopy -i $@ $< ::/EFI/BOOT
@@ -110,10 +117,11 @@ $(UEFI_BUILD_DIR)/BOOTX64.EFI: $(UEFI_OBJS_BUILT) | mkdirs
 $(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c | mkdirs
 	@$(UEFI_CC) $(UEFI_CFLAGS) -c $< -o $@
 
-
+# Root filesystem
 $(BUILD_DIR)/root.img: $(FILESYSTEM_ROOT) $(FILESYSTEM_CONTENTS) | mkdirs
 	@truncate -s 64M $@
-	@mkfs.ext4 -d $< $@
+	@mkfs.ext4 -q -d $< $@
 
+# Other
 mkdirs:
 	@mkdir -p $(BUILD_DIRS) $(UEFI_BUILD_DIR)
