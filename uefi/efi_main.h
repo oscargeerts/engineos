@@ -8,7 +8,7 @@
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable);
 
-void* memset(void* s, uint8_t c, size_t n);
+volatile void* memset(volatile void* s, uint8_t c, size_t n);
 int strlen(const CHAR16* str);
 
 int uputs(const CHAR16* str);

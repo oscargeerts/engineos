@@ -50,7 +50,9 @@ LDFLAGS := -T $(LDSCRIPT) -nostdlib
 
 ASMFLAGS := -f elf64
 
-UEFI_CFLAGS := -O2 -march=native -ffreestanding -nostdlib -mno-stack-arg-probe \
+UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
+			   -fno-common -fno-strict-aliasing -fwrapv -fstrict-volatile-bitfields \
+			   -fshort-wchar -mno-red-zone \
 			   -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 			   $(WARNINGS) -Wno-redundant-decls
 UEFI_LDFLAGS := -nostdlib -Wl,-dll -shared -Wl,--subsystem,10 -e efi_main
