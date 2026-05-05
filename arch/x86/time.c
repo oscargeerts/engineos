@@ -18,7 +18,7 @@ void PIT_initialise() {
     outb(PIT_CH0_DATA, divisor & 0xff);
     outb(PIT_CH0_DATA, divisor >> 8);
 
-    PIC_unmask(PIT_IRQ_LINE);
+    //PIC_unmask(PIT_IRQ_LINE);
 
     kernel_log("PIT: System clock initialised.");
 }

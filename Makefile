@@ -52,7 +52,7 @@ ASMFLAGS := -f elf64
 
 UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 			   -fno-common -fno-strict-aliasing -fwrapv -fstrict-volatile-bitfields \
-			   -fshort-wchar -mno-red-zone \
+			   -fshort-wchar -mno-red-zone -masm=intel \
 			   -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 			   $(WARNINGS) -Wno-redundant-decls
 UEFI_LDFLAGS := -nostdlib -Wl,-dll -shared -Wl,--subsystem,10 -e efi_main
@@ -81,16 +81,15 @@ engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img
 	@cp $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel_stripped.elf
 	@strip $(BUILD_DIR)/kernel_stripped.elf
 	@objcopy -O binary $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel.bin
-	@truncate -s 131M $@
+	@truncate -s 130M $@
 	@parted -s $@ \
 		mklabel gpt \
 		mkpart ESP 1MiB 65MiB \
 		set 1 esp on \
-		mkpart kernel 65MiB 66MiB \
-		mkpart root 66MiB 130MiB
+		mkpart root 65MiB 129MiB
+	@mcopy -o -i $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel_stripped.elf ::/engineos
 	@dd status=none if=$(BUILD_DIR)/efi.img of=$@ bs=1M seek=1 conv=notrunc
-	@dd status=none if=$(BUILD_DIR)/kernel_stripped.elf of=$@ bs=65M seek=1 conv=notrunc
-	@dd status=none if=$(BUILD_DIR)/root.img of=$@ bs=66M seek=1 conv=notrunc
+	@dd status=none if=$(BUILD_DIR)/root.img of=$@ bs=65M seek=1 conv=notrunc
 
 # Kernel binary
 $(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(ASM_OBJS_BUILT) $(OBJS_BUILT) | mkdirs
@@ -106,14 +105,15 @@ $(BUILD_DIR)/boot.bin: $(BOOTASM) | mkdirs
 	@nasm -f bin $< -o $@
 
 # Bootloader EFI application
-$(BUILD_DIR)/efi.img: $(UEFI_BUILD_DIR)/BOOTX64.EFI | mkdirs
+$(BUILD_DIR)/efi.img: $(UEFI_BUILD_DIR)/bootx64.efi | mkdirs
 	@truncate -s 64M $@
 	@mkfs.vfat -F 32 $@ > /dev/null
-	@mmd -i $@ ::/EFI
-	@mmd -i $@ ::/EFI/BOOT
-	@mcopy -i $@ $< ::/EFI/BOOT
+	@mmd -i $@ ::/efi
+	@mmd -i $@ ::/efi/boot
+	@mcopy -i $@ $< ::/efi/boot
+	@mmd -i $@ ::/engineos
 
-$(UEFI_BUILD_DIR)/BOOTX64.EFI: $(UEFI_OBJS_BUILT) | mkdirs
+$(UEFI_BUILD_DIR)/bootx64.efi: $(UEFI_OBJS_BUILT) | mkdirs
 	@$(UEFI_CC) $(UEFI_LDFLAGS) $(UEFI_OBJS_BUILT) -o $@ 
 
 $(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c | mkdirs

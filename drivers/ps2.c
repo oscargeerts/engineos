@@ -87,7 +87,7 @@ int PS2_initialise() {
     PS2_send_device_command(1, KEYBOARD_SET_RATE_DELAY, 1);
     PS2_send_device_command(1, KEYBOARD_RATE_30HZ | KEYBOARD_DELAY_250MS, 1);
 
-    PIC_unmask(KEYBOARD_IRQ_LINE);
+    //PIC_unmask(KEYBOARD_IRQ_LINE);
     kernel_log("PS2: Keyboard initialised.");
     //PIC_unmask(MOUSE_IRQ_LINE);
 

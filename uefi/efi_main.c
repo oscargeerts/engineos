@@ -1,43 +1,103 @@
 #include <efi.h>
-#include <efilib.h>
 
 #include <stdint.h>
 #include <stdarg.h>
 
 #include "efi_main.h"
 
-EFI_SYSTEM_TABLE* st = NULL;
-EFI_BOOT_SERVICES* bs = NULL;
+static void* kernel_main_ptr = NULL;
 
 EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
-    st = system_table;
-    bs = st->BootServices;
+    efi_set_ctrl_registers();
 
-    EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
-    EFI_LOADED_IMAGE_PROTOCOL* loaded_image;
-    bs->HandleProtocol(image_handle, &li_guid, (void**)&loaded_image);
+    uint8_t buf[65536];
+    size_t size = sizeof(buf);
+    efi_read_bsp_file(image_handle, system_table, buf, &size, L"\\engineos\\kernel_stripped.elf");
 
-    EFI_GUID bio_guid = BLOCK_IO_PROTOCOL;
-    EFI_BLOCK_IO_PROTOCOL* block_io;
-    bs->HandleProtocol(loaded_image->DeviceHandle, &bio_guid, (void**)&block_io);
+    efi_handoff(image_handle, system_table);
 
-    volatile uint8_t buf[512];
-    memset(buf, 0, sizeof(buf));
-    block_io->ReadBlocks(block_io, block_io->Media->MediaId, 0, 512, (void*)buf);
+    efi_initialise_hm_pdpt();
 
-    for (int i = 0; i < 64; i++) {
-        uprintf(L"%d %x\r\n", i, ((uint64_t*)buf)[i]);
-    }
+    kernel_main_ptr = elf_load_kernel(buf);
 
-    for (;;);
+    kernel_jump();
+
+    __builtin_unreachable();
 }
 
-volatile void* memset(volatile void* s, uint8_t c, size_t n){
+__attribute__((naked)) void kernel_jump() {
+    __asm__ volatile(
+        "mov rax, %0\n\t"
+        "jmp rax" :: "m"(kernel_main_ptr)
+    );
+}
+
+__attribute__((naked)) void efi_set_ctrl_registers() {
+    __asm__ volatile(
+        "push rax\n\t"
+
+        // Enable PSE, PAE, PGE, OSXSAVE, FXSAVE/FXRSTOR, and SSE/AVX exceptions
+        "mov rax, cr4\n\t"
+        "or eax, 0x406b0\n\t"
+        "mov cr4, rax\n\t"
+
+        // Enable syscall/sysret, long mode, and NX-pages
+        "mov ecx, 0xc0000080\n\t"
+        "rdmsr\n\t"
+        "or eax, 0x901\n\t"
+        "wrmsr\n\t"
+
+        // Enable paging, compatibility mode and SSE
+        "mov rax, cr0\n\t"
+        "or eax, 0x80010013\n\t"
+        "mov cr0, rax\n\t"
+
+        // Enable x87/SSE/AVX
+        "xor ecx, ecx\n\t"
+        "xgetbv\n\t"
+        "or al, 7\n\t"
+        "xsetbv\n\t"
+
+        "pop rax\n\t"
+        "ret"
+    );
+}
+
+void efi_initialise_hm_pdpt() {
+    static volatile uint64_t pml4t[512];
+    static volatile uint64_t pdpt_hm[512];
+
+    volatile uint64_t* cr3 = NULL;
+    __asm__ volatile("mov %0, cr3" : "+r"(cr3));
+
+    pdpt_hm[510] = 0x183;
+    pdpt_hm[511] = 0x40000183;
+    pml4t[0] = cr3[0];
+    pml4t[511] = (uint64_t)pdpt_hm | 0x3;
+
+    __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
+}
+
+void* memset(void* s, uint8_t c, size_t n){
     for (size_t i = 0; i < n; i++) {
-        ((volatile uint8_t*)s)[i] = c;
+        ((uint8_t*)s)[i] = c;
     }
 
     return s;
+}
+
+void* memmove(void* dst, const void* src, size_t n) {
+    if ((uint64_t)src > (uint64_t)dst) {
+        for (size_t i = 0; i < n; i++) {
+            ((uint8_t*)dst)[i] = ((uint8_t*)src)[i];
+        }
+    } else {
+        for (size_t i = n; i > 0; i--) {
+            ((uint8_t*)dst)[i-1] = ((uint8_t*)src)[i-1];
+        }
+    }
+
+    return dst;
 }
 
 int strlen(const CHAR16* str) {
@@ -46,7 +106,7 @@ int strlen(const CHAR16* str) {
     return i;
 }
 
-int uputs(const CHAR16* str) {
+int uputs(EFI_SYSTEM_TABLE* st, const CHAR16* str) {
     if (str == NULL) return 0;
 
     st->ConOut->OutputString(st->ConOut, (CHAR16*)str);
@@ -54,7 +114,7 @@ int uputs(const CHAR16* str) {
     return strlen(str);
 }
 
-int uprintf(const CHAR16* fmt, ...) {
+int uprintf(EFI_SYSTEM_TABLE* st, const CHAR16* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
@@ -62,7 +122,7 @@ int uprintf(const CHAR16* fmt, ...) {
     memset(buf, 0, sizeof(buf));
 
     int len = vsprintf(buf, fmt, args);
-    uputs(buf);
+    uputs(st, buf);
 
     return len;
 }
@@ -146,4 +206,65 @@ int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
     va_end(args);
 
     return len;
+}
+
+int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, size_t* size, const CHAR16* path) {
+    EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
+    EFI_LOADED_IMAGE_PROTOCOL* loaded_image;
+    st->BootServices->HandleProtocol(ih, &li_guid, (void**)&loaded_image);
+
+    EFI_GUID sfs_guid = SIMPLE_FILE_SYSTEM_PROTOCOL;
+    EFI_FILE_IO_INTERFACE* file_volume;
+    st->BootServices->HandleProtocol(loaded_image->DeviceHandle, &sfs_guid, (void**)&file_volume);
+
+    EFI_FILE_HANDLE esp_root;
+    file_volume->OpenVolume(file_volume, &esp_root);
+
+    EFI_FILE_HANDLE file;
+    esp_root->Open(
+        esp_root,
+        &file,
+        (CHAR16*)path,
+        EFI_FILE_MODE_READ,
+        EFI_FILE_READ_ONLY | EFI_FILE_HIDDEN | EFI_FILE_SYSTEM
+    );
+
+    file->Read(file, size, buf);
+
+    file->Close(file);
+
+    return 0;
+}
+
+void efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st) {
+    volatile uint8_t mm_buf[1024];
+    uint64_t mm_buf_size = sizeof(mm_buf);
+    uint64_t map_key, descriptor_size, descriptor_version;
+    st->BootServices->GetMemoryMap(&mm_buf_size, (void*)mm_buf, &map_key, &descriptor_size, (uint32_t*)&descriptor_version);
+
+    st->BootServices->ExitBootServices(ih, map_key);
+}
+
+int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+    elf_phdr_t* curr_phdr;
+    for (int i = 0; i < hdr->phdr_num_entries; i++) {
+        curr_phdr = phdrs + i;
+        if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
+
+        void* load_addr = curr_phdr->vaddr;
+        void* file_addr = kernelbuf + curr_phdr->offset;
+        memset(load_addr, 0, curr_phdr->memsz);
+        memmove(load_addr, file_addr, curr_phdr->filesz);
+    }
+
+    return 0;
+}
+
+void* elf_load_kernel(void* kernelbuf) {
+    elf_hdr_t* hdr = (elf_hdr_t*)kernelbuf;
+    elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
+
+    elf_load_psegments(kernelbuf, hdr, phdrs);
+
+    return (void*)hdr->pentry_offset;
 }

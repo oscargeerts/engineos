@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-#define ROOTFS_PARTITION_LBA 0x800
+#define ROOTFS_PARTITION_LBA 0x20800
 
 #define EXT4_MAGIC 0xef53
 
