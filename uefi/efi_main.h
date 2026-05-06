@@ -42,31 +42,3 @@ typedef struct __attribute__((packed)) {
 } elf_phdr_t;
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable);
-__attribute__((naked)) void kernel_jump();
-
-__attribute__((naked)) void efi_set_ctrl_registers();
-void efi_initialise_hm_pdpt();
-
-void* memset(void* s, uint8_t c, size_t n);
-void* memmove(void* dst, const void* src, size_t n);
-
-int strlen(const CHAR16* str);
-
-int uputs(EFI_SYSTEM_TABLE* st, const CHAR16* str);
-int uprintf(EFI_SYSTEM_TABLE* st, const CHAR16* fmt, ...);
-
-int sputc(CHAR16* buf, const CHAR16 chr);
-int sputs(CHAR16* buf, const CHAR16* str);
-
-int sprint_hex(CHAR16* buf, uint64_t n);
-int sprint_decimal(CHAR16* buf, int64_t n);
-
-int sprintf(CHAR16* buf, const CHAR16* fmt, ...);
-
-int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args);
-
-int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, size_t* size, const CHAR16* path);
-void efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st);
-
-int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
-void* elf_load_kernel(void* kernelbuf);

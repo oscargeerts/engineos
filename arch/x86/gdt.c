@@ -5,6 +5,9 @@
 
 #include "../../kernel/debug.h"
 
+// arch/x86/gdt_load_segments.asm
+extern void GDT_load_segments();
+
 static void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags);
 static void GDT_load_system_entry(gdt_system_entry_t* entry, void* base, uint32_t limit, uint8_t access, uint8_t flags);
 
@@ -43,6 +46,8 @@ void GDT_initialise() {
     tss.rsp0 = interrupt_stack + PAGE_SIZE_2MB;
 
     __asm__ volatile("lgdt %0; ltr %w1" :: "m"(gdtr), "a"(5*0x8));
+
+    GDT_load_segments();
 
     kernel_log("GDT: Loaded.");
 }

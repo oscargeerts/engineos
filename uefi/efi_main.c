@@ -5,6 +5,40 @@
 
 #include "efi_main.h"
 
+#include "../kernel/debug.h"
+
+static __attribute__((naked)) void kernel_jump();
+
+static __attribute__((naked)) void efi_set_ctrl_registers();
+static void efi_initialise_hm_pdpt();
+
+static void* memset(void* s, uint8_t c, size_t n);
+static void* memmove(void* dst, const void* src, size_t n);
+
+static int strlen(const CHAR16* str);
+
+static int uputs(EFI_SYSTEM_TABLE* st, const CHAR16* str);
+static int uprintf(EFI_SYSTEM_TABLE* st, const CHAR16* fmt, ...);
+
+static int sputc(CHAR16* buf, const CHAR16 chr);
+static int sputs(CHAR16* buf, const CHAR16* str);
+
+static int sprint_hex(CHAR16* buf, uint64_t n);
+static int sprint_decimal(CHAR16* buf, int64_t n);
+
+static int sprintf(CHAR16* buf, const CHAR16* fmt, ...);
+
+static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args);
+
+static int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, size_t* size, const CHAR16* path);
+static uint32_t* efi_get_fb(EFI_SYSTEM_TABLE* st);
+static void efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st);
+
+static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
+static void* elf_load_kernel(void* kernelbuf);
+
+static volatile uint32_t* fb = NULL;
+
 static void* kernel_main_ptr = NULL;
 
 EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
@@ -13,6 +47,10 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
     uint8_t buf[65536];
     size_t size = sizeof(buf);
     efi_read_bsp_file(image_handle, system_table, buf, &size, L"\\engineos\\kernel_stripped.elf");
+
+#if !QEMU
+    fb = efi_get_fb(system_table);
+#endif
 
     efi_handoff(image_handle, system_table);
 
@@ -25,14 +63,16 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
     __builtin_unreachable();
 }
 
-__attribute__((naked)) void kernel_jump() {
+static __attribute__((naked)) void kernel_jump() {
     __asm__ volatile(
-        "mov rax, %0\n\t"
-        "jmp rax" :: "m"(kernel_main_ptr)
+        "cli\n\t"
+        "mov rdi, %0\n\t"
+        "mov rax, %1\n\t"
+        "jmp rax" :: "m"(fb), "m"(kernel_main_ptr)
     );
 }
 
-__attribute__((naked)) void efi_set_ctrl_registers() {
+static __attribute__((naked)) void efi_set_ctrl_registers() {
     __asm__ volatile(
         "push rax\n\t"
 
@@ -63,7 +103,7 @@ __attribute__((naked)) void efi_set_ctrl_registers() {
     );
 }
 
-void efi_initialise_hm_pdpt() {
+static void efi_initialise_hm_pdpt() {
     static volatile uint64_t pml4t[512];
     static volatile uint64_t pdpt_hm[512];
 
@@ -78,7 +118,7 @@ void efi_initialise_hm_pdpt() {
     __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
 }
 
-void* memset(void* s, uint8_t c, size_t n){
+static void* memset(void* s, uint8_t c, size_t n){
     for (size_t i = 0; i < n; i++) {
         ((uint8_t*)s)[i] = c;
     }
@@ -86,7 +126,7 @@ void* memset(void* s, uint8_t c, size_t n){
     return s;
 }
 
-void* memmove(void* dst, const void* src, size_t n) {
+static void* memmove(void* dst, const void* src, size_t n) {
     if ((uint64_t)src > (uint64_t)dst) {
         for (size_t i = 0; i < n; i++) {
             ((uint8_t*)dst)[i] = ((uint8_t*)src)[i];
@@ -100,13 +140,13 @@ void* memmove(void* dst, const void* src, size_t n) {
     return dst;
 }
 
-int strlen(const CHAR16* str) {
+static int strlen(const CHAR16* str) {
     uint64_t i;
     for (i = 0; str[i]; i++);
     return i;
 }
 
-int uputs(EFI_SYSTEM_TABLE* st, const CHAR16* str) {
+static int uputs(EFI_SYSTEM_TABLE* st, const CHAR16* str) {
     if (str == NULL) return 0;
 
     st->ConOut->OutputString(st->ConOut, (CHAR16*)str);
@@ -114,7 +154,7 @@ int uputs(EFI_SYSTEM_TABLE* st, const CHAR16* str) {
     return strlen(str);
 }
 
-int uprintf(EFI_SYSTEM_TABLE* st, const CHAR16* fmt, ...) {
+static int uprintf(EFI_SYSTEM_TABLE* st, const CHAR16* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
@@ -127,19 +167,19 @@ int uprintf(EFI_SYSTEM_TABLE* st, const CHAR16* fmt, ...) {
     return len;
 }
 
-int sputc(CHAR16* buf, const CHAR16 chr) {
+static int sputc(CHAR16* buf, const CHAR16 chr) {
     *buf = chr;
     return 1;
 }
 
-int sputs(CHAR16* buf, const CHAR16* str) {
+static int sputs(CHAR16* buf, const CHAR16* str) {
     for (int i = 0; str[i]; i++) {
         buf[i] = str[i];
     }
     return strlen(str);
 }
 
-int sprint_hex(CHAR16* buf, uint64_t n) {
+static int sprint_hex(CHAR16* buf, uint64_t n) {
     static const CHAR16* chr = (CHAR16*)L"0123456789abcdef";
 
     CHAR16 strbuf[U64_MAX_HEX_DIGITS + 1];
@@ -155,7 +195,7 @@ int sprint_hex(CHAR16* buf, uint64_t n) {
     return strlen(strbuf);
 }
 
-int sprint_decimal(CHAR16* buf, int64_t n) {
+static int sprint_decimal(CHAR16* buf, int64_t n) {
     CHAR16 strbuf[U64_MAX_DECIMAL_DIGITS + 1];
     memset(strbuf, 0, sizeof(strbuf));
 
@@ -178,14 +218,14 @@ int sprint_decimal(CHAR16* buf, int64_t n) {
     return strlen(strbuf + idx + 1);
 }
 
-int sprintf(CHAR16* buf, const CHAR16* fmt, ...) {
+static int sprintf(CHAR16* buf, const CHAR16* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
     return vsprintf(buf, fmt, args);
 }
 
-int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
+static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
     if (fmt == NULL) return 0;
 
     int len = 0;
@@ -208,7 +248,7 @@ int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
     return len;
 }
 
-int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, size_t* size, const CHAR16* path) {
+static int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, size_t* size, const CHAR16* path) {
     EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
     EFI_LOADED_IMAGE_PROTOCOL* loaded_image;
     st->BootServices->HandleProtocol(ih, &li_guid, (void**)&loaded_image);
@@ -236,7 +276,36 @@ int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, size_t* si
     return 0;
 }
 
-void efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st) {
+static void efi_print_video_modes(EFI_SYSTEM_TABLE* st, EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
+    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
+    size_t mode_info_size = sizeof(*mode_info);
+    int num_modes = gop->Mode->MaxMode;
+
+    for (int i = 0; i < num_modes; i++) {
+        gop->QueryMode(gop, i, &mode_info_size, &mode_info);
+        uprintf(st, L"[%d %dx%d (%d %d)] ",
+            i,
+            mode_info->HorizontalResolution,
+            mode_info->VerticalResolution,
+            mode_info->PixelFormat,
+            mode_info->PixelsPerScanLine
+        );
+    }
+    for(;;);
+}
+
+static uint32_t* efi_get_fb(EFI_SYSTEM_TABLE* st) {
+    EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
+    EFI_GRAPHICS_OUTPUT_PROTOCOL* gop;
+    st->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
+
+    uint64_t mode = 0; // 3440x1440
+    gop->SetMode(gop, mode);
+
+    return (uint32_t*)gop->Mode->FrameBufferBase;
+}
+
+static void efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st) {
     volatile uint8_t mm_buf[1024];
     uint64_t mm_buf_size = sizeof(mm_buf);
     uint64_t map_key, descriptor_size, descriptor_version;
@@ -245,7 +314,7 @@ void efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st) {
     st->BootServices->ExitBootServices(ih, map_key);
 }
 
-int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     elf_phdr_t* curr_phdr;
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
         curr_phdr = phdrs + i;
@@ -260,7 +329,7 @@ int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     return 0;
 }
 
-void* elf_load_kernel(void* kernelbuf) {
+static void* elf_load_kernel(void* kernelbuf) {
     elf_hdr_t* hdr = (elf_hdr_t*)kernelbuf;
     elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
 

@@ -48,7 +48,7 @@ __attribute__ ((noreturn)) void shutdown() {
     die();
 }
 
-int main() {
+int kernel_main(paddr_t fb) {
     static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t init_stack[PAGE_SIZE_2MB];
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(init_stack + PAGE_SIZE_2MB));
 
@@ -61,6 +61,8 @@ int main() {
     PIT_initialise();
 
     VMM_initialise();
+
+    if (fb != (paddr_t)NULL) framebuffer = get_vaddr((uint64_t)fb);
 
     ACPI_initialise();
 

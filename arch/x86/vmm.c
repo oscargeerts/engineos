@@ -131,7 +131,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys
 uint64_t VMM_initialise() {
     kernel_log("VMM: Initialising...");
 
-    uint64_t phys_mem_size = VMM_parse_bios_mmap();
+    uint64_t phys_mem_size = 0;//VMM_parse_bios_mmap();
 
     pt_entry_t* pml4t = NULL;
     __asm__ volatile("mov %0, cr3" : "+r"(pml4t));
