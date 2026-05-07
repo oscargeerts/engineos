@@ -6,6 +6,7 @@
 #include "efi_main.h"
 
 #include "../kernel/debug.h"
+#include "../kernel/elf.h"
 
 static __attribute__((naked)) void kernel_jump();
 
@@ -30,33 +31,36 @@ static int sprintf(CHAR16* buf, const CHAR16* fmt, ...);
 
 static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args);
 
-static int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, size_t* size, const CHAR16* path);
-static uint32_t* efi_get_fb(EFI_SYSTEM_TABLE* st);
-static void efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st);
+static void* efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, const CHAR16* path);
+static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(EFI_SYSTEM_TABLE* st);
+static EFI_MEMORY_DESCRIPTOR* efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st);
 
 static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
 static void* elf_load_kernel(void* kernelbuf);
 
-static volatile uint32_t* fb = NULL;
-
-static void* kernel_main_ptr = NULL;
+static void* kernel_entry;
+static boot_info_t* boot_info = NULL;
 
 EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
     efi_set_ctrl_registers();
 
-    uint8_t buf[65536];
-    size_t size = sizeof(buf);
-    efi_read_bsp_file(image_handle, system_table, buf, &size, L"\\engineos\\kernel_stripped.elf");
+    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
 
-#if !QEMU
-    fb = efi_get_fb(system_table);
+    void* kernel_buf = efi_read_bsp_file(image_handle, system_table, L"\\engineos\\kernel_stripped.elf");
+
+#if QEMU
+    EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode = NULL;
+#else
+    EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode = efi_get_gop_mode(system_table);
 #endif
 
-    efi_handoff(image_handle, system_table);
+    EFI_MEMORY_DESCRIPTOR* memory_map = efi_handoff(image_handle, system_table);
 
     efi_initialise_hm_pdpt();
 
-    kernel_main_ptr = elf_load_kernel(buf);
+    kernel_entry = elf_load_kernel(kernel_buf);
+
+    *boot_info = (boot_info_t){system_table, memory_map, gop_mode};
 
     kernel_jump();
 
@@ -68,7 +72,7 @@ static __attribute__((naked)) void kernel_jump() {
         "cli\n\t"
         "mov rdi, %0\n\t"
         "mov rax, %1\n\t"
-        "jmp rax" :: "m"(fb), "m"(kernel_main_ptr)
+        "jmp rax" :: "m"(boot_info), "m"(kernel_entry)
     );
 }
 
@@ -248,7 +252,7 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
     return len;
 }
 
-static int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, size_t* size, const CHAR16* path) {
+static void* efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, const CHAR16* path) {
     EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
     EFI_LOADED_IMAGE_PROTOCOL* loaded_image;
     st->BootServices->HandleProtocol(ih, &li_guid, (void**)&loaded_image);
@@ -269,14 +273,26 @@ static int efi_read_bsp_file(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st, void* buf, siz
         EFI_FILE_READ_ONLY | EFI_FILE_HIDDEN | EFI_FILE_SYSTEM
     );
 
-    file->Read(file, size, buf);
+    EFI_GUID fi_guid = EFI_FILE_INFO_ID;
+    size_t file_info_size;
+    file->GetInfo(file, &fi_guid, &file_info_size, NULL);
 
+    EFI_FILE_INFO* file_info;
+    st->BootServices->AllocatePool(EfiRuntimeServicesData, file_info_size, (void**)&file_info);
+    file->GetInfo(file, &fi_guid, &file_info_size, file_info);
+
+    void* file_buf = NULL;
+    st->BootServices->AllocatePool(EfiRuntimeServicesData, file_info->FileSize, &file_buf);
+
+    file->Read(file, &file_info->FileSize, file_buf);
+
+    st->BootServices->FreePool(&file_info);
     file->Close(file);
 
-    return 0;
+    return file_buf;
 }
 
-static void efi_print_video_modes(EFI_SYSTEM_TABLE* st, EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
+static void efi_print_gop_modes(EFI_SYSTEM_TABLE* st, EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
     size_t mode_info_size = sizeof(*mode_info);
     int num_modes = gop->Mode->MaxMode;
@@ -294,7 +310,7 @@ static void efi_print_video_modes(EFI_SYSTEM_TABLE* st, EFI_GRAPHICS_OUTPUT_PROT
     for(;;);
 }
 
-static uint32_t* efi_get_fb(EFI_SYSTEM_TABLE* st) {
+static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(EFI_SYSTEM_TABLE* st) {
     EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
     EFI_GRAPHICS_OUTPUT_PROTOCOL* gop;
     st->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
@@ -302,16 +318,23 @@ static uint32_t* efi_get_fb(EFI_SYSTEM_TABLE* st) {
     uint64_t mode = 0; // 3440x1440
     gop->SetMode(gop, mode);
 
-    return (uint32_t*)gop->Mode->FrameBufferBase;
+    return gop->Mode;
 }
 
-static void efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st) {
-    volatile uint8_t mm_buf[1024];
-    uint64_t mm_buf_size = sizeof(mm_buf);
-    uint64_t map_key, descriptor_size, descriptor_version;
-    st->BootServices->GetMemoryMap(&mm_buf_size, (void*)mm_buf, &map_key, &descriptor_size, (uint32_t*)&descriptor_version);
+static EFI_MEMORY_DESCRIPTOR* efi_handoff(EFI_HANDLE ih, EFI_SYSTEM_TABLE* st) {
+    EFI_MEMORY_DESCRIPTOR* memory_map;
+    size_t memory_map_size;
+    uint64_t map_key, descriptor_size;
+    uint32_t descriptor_version;
+    st->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
+
+    st->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map);
+
+    st->BootServices->GetMemoryMap(&memory_map_size, memory_map, &map_key, &descriptor_size, &descriptor_version);
 
     st->BootServices->ExitBootServices(ih, map_key);
+
+    return memory_map;
 }
 
 static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {

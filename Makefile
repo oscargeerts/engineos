@@ -44,7 +44,9 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 
 CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -fno-strict-aliasing -fwrapv -masm=intel \
-		  -fstrict-volatile-bitfields -mno-red-zone $(WARNINGS)
+		  -fstrict-volatile-bitfields -mno-red-zone \
+		  -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
+		  $(WARNINGS)
 
 LDFLAGS := -T $(LDSCRIPT) -nostdlib
 

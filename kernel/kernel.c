@@ -1,5 +1,7 @@
 #include <stdint.h>
 
+#include "../uefi/efi_main.h"
+
 #include "kernel.h"
 #include "debug.h"
 #include "elf.h"
@@ -48,7 +50,7 @@ __attribute__ ((noreturn)) void shutdown() {
     die();
 }
 
-int kernel_main(paddr_t fb) {
+int kernel_main(boot_info_t* boot_info) {
     static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t init_stack[PAGE_SIZE_2MB];
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(init_stack + PAGE_SIZE_2MB));
 
@@ -60,9 +62,9 @@ int kernel_main(paddr_t fb) {
 
     PIT_initialise();
 
-    VMM_initialise();
+    VMM_initialise(boot_info->memory_map);
 
-    if (fb != (paddr_t)NULL) framebuffer = get_vaddr((uint64_t)fb);
+    if (boot_info->gop_mode != NULL) framebuffer = get_vaddr(boot_info->gop_mode->FrameBufferBase);
 
     ACPI_initialise();
 
