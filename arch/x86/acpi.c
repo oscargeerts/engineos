@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <efi.h>
 
 #include "acpi.h"
 #include "io.h"
@@ -19,8 +20,8 @@ typedef uint32_t xsdt_hdr_t;
 typedef uint64_t xsdt_hdr_t;
 #endif
 
-static int ACPI_get_RSDP();
-static int ACPI_get_XSDT();
+static int ACPI_get_RSDP(EFI_SYSTEM_TABLE* system_table);
+static int ACPI_get_XSDT(EFI_SYSTEM_TABLE* system_table);
 static int ACPI_load_table(void** table, const char* signature);
 
 static rsdp_t* rsdp = NULL;
@@ -31,16 +32,16 @@ static sdt_hdr_t* hpet = NULL;
 static sdt_hdr_t* dsdt = NULL;
 static sdt_hdr_t* ssdt = NULL;
 
-static int ACPI_get_RSDP() {
+static int ACPI_get_RSDP(EFI_SYSTEM_TABLE* system_table) {
     kernel_log("ACPI: Locating Root System Descriptor Pointer.");
 
-    uint64_t* base = get_vaddr(BIOS_EXT_DATA_BASE);
-    uint64_t* limit = get_vaddr(BIOS_EXT_DATA_LIMIT);
-    for (uint64_t* i = base; i < limit; i++) {
-        if (*i != ACPI_RSDP_SIGNATURE) continue;
+    EFI_GUID acpi_guid = ACPI_20_TABLE_GUID;
+    for (size_t i = 0; i < system_table->NumberOfTableEntries; i++) {
+        EFI_GUID entry_guid = system_table->ConfigurationTable[i].VendorGuid;
+        if (memcmp(&acpi_guid, &entry_guid, sizeof(EFI_GUID))) continue;
 
-        kernel_log("ACPI: Root System Descriptor Pointer found at %x", i);
-        rsdp = (rsdp_t*)i;
+        rsdp = get_vaddr((paddr_t)system_table->ConfigurationTable[i].VendorTable);
+        kernel_log("ACPI: Root System Descriptor Pointer found at %x", rsdp);
         return 0;
     }
 
@@ -48,10 +49,10 @@ static int ACPI_get_RSDP() {
     return -1;
 }
 
-static int ACPI_get_XSDT() {
+static int ACPI_get_XSDT(EFI_SYSTEM_TABLE* system_table) {
     kernel_log("ACPI: Locating Extended System Descriptor Table.");
 
-    errorif(ACPI_get_RSDP() == -1, "ACPI: Could not locate RSDP.");
+    errorif(ACPI_get_RSDP(system_table) == -1, "ACPI: Could not locate RSDP.");
 
     xsdt = get_vaddr(rsdp->xsdt_paddr);
     if ((void*)rsdp->xsdt_paddr == NULL) xsdt = get_vaddr(rsdp->rsdt_paddr);
@@ -80,32 +81,10 @@ static int ACPI_load_table(void** table, const char* signature) {
     return -1;
 }
 
-void ACPI_reset() {
-    switch (fadt->reset_reg.addr_space) {
-        case ACPI_ADDRSPACE_SYSTEM_MEMORY:
-            *(uint8_t*)get_vaddr(fadt->reset_reg.paddr) = fadt->reset_val;
-            break;
-        case ACPI_ADDRSPACE_SYSTEM_IO:
-            outb(fadt->reset_reg.paddr, fadt->reset_val);
-            break;
-        case ACPI_ADDRSPACE_PCI_CONFIG:
-            PCI_write_at_offset(
-                0,
-                fadt->reset_reg.paddr >> 32 & 0xffff,
-                fadt->reset_reg.paddr >> 16 & 0xffff,
-                fadt->reset_reg.paddr & 0xffff,
-                fadt->reset_val
-            );
-            break;
-    }
-
-    kernel_log("ACPI: Reset failed (Address space %d unsupported)", fadt->reset_reg.addr_space);
-}
-
-int ACPI_initialise() {
+int ACPI_initialise(EFI_SYSTEM_TABLE* system_table) {
     kernel_log("ACPI: Initialising.");
 
-    errorif(ACPI_get_XSDT() == -1, "ACPI: Could not locate XSDT.");
+    errorif(ACPI_get_XSDT(system_table) == -1, "ACPI: Could not locate XSDT.");
 
     ACPI_load_table((void**)&fadt, "FACP");
 

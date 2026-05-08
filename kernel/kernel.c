@@ -28,6 +28,8 @@
 #include "../shell/shell.h"
 #include "../shell/shutils.h"
 
+static EFI_SYSTEM_TABLE* system_table;
+
 __attribute__ ((noreturn)) void die() {
     kernel_log("SYSTEM: Dead.");
     __asm__ volatile("cli; hlt");
@@ -37,7 +39,7 @@ __attribute__ ((noreturn)) void die() {
 __attribute__ ((noreturn)) void reboot() {
     kernel_log("SYSTEM: Rebooting.");
 
-    ACPI_reset();
+    system_table->RuntimeServices->ResetSystem(EfiResetCold, EFI_SUCCESS, 0, NULL);
 
     die();
 }
@@ -64,9 +66,10 @@ int kernel_main(boot_info_t* boot_info) {
 
     VMM_initialise(boot_info->memory_map);
 
+    system_table = boot_info->systen_table;
     if (boot_info->gop_mode != NULL) framebuffer = get_vaddr(boot_info->gop_mode->FrameBufferBase);
 
-    ACPI_initialise();
+    ACPI_initialise(boot_info->systen_table);
 
     syscalls_initialise();
 

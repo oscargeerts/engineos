@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <efi.h>
 
 #define BIOS_EXT_DATA_BASE 0xe0000
 #define BIOS_EXT_DATA_LIMIT 0x100000
@@ -189,6 +190,4 @@ typedef struct __attribute__((packed)) {
     uint32_t acpi_id;
 } acpi_madt_lx2apic_t;
 
-void ACPI_reset();
-
-int ACPI_initialise();
+int ACPI_initialise(EFI_SYSTEM_TABLE* system_table);
