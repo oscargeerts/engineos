@@ -12,6 +12,7 @@ typedef struct __attribute__((packed)) {
     EFI_SYSTEM_TABLE* systen_table;
     EFI_MEMORY_DESCRIPTOR* memory_map;
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode;
+    void* font;
 } boot_info_t;
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable);

@@ -90,6 +90,7 @@ engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img
 		set 1 esp on \
 		mkpart root 65MiB 129MiB
 	@mcopy -o -i $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel_stripped.elf ::/engineos
+	@mcopy -o -i $(BUILD_DIR)/efi.img $(FILESYSTEM_ROOT)/font/inconsolata.bin ::/engineos/font
 	@dd status=none if=$(BUILD_DIR)/efi.img of=$@ bs=1M seek=1 conv=notrunc
 	@dd status=none if=$(BUILD_DIR)/root.img of=$@ bs=65M seek=1 conv=notrunc
 
@@ -114,11 +115,12 @@ $(BUILD_DIR)/efi.img: $(UEFI_BUILD_DIR)/bootx64.efi | mkdirs
 	@mmd -i $@ ::/efi/boot
 	@mcopy -i $@ $< ::/efi/boot
 	@mmd -i $@ ::/engineos
+	@mmd -i $(BUILD_DIR)/efi.img ::/engineos/font
 
 $(UEFI_BUILD_DIR)/bootx64.efi: $(UEFI_OBJS_BUILT) | mkdirs
 	@$(UEFI_CC) $(UEFI_LDFLAGS) $(UEFI_OBJS_BUILT) -o $@ 
 
-$(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c | mkdirs
+$(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c $(UEFI_HDRS) $(HDRS) | mkdirs
 	@$(UEFI_CC) $(UEFI_CFLAGS) -c $< -o $@
 
 # Root filesystem

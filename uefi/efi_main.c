@@ -47,6 +47,7 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
     system_table->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
 
     void* kernel_buf = efi_read_bsp_file(image_handle, system_table, L"\\engineos\\kernel_stripped.elf");
+    void* font = efi_read_bsp_file(image_handle, system_table, L"\\engineos\\font\\inconsolata.bin");
 
 #if QEMU
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode = NULL;
@@ -60,7 +61,7 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
 
     kernel_entry = elf_load_kernel(kernel_buf);
 
-    *boot_info = (boot_info_t){system_table, memory_map, gop_mode};
+    *boot_info = (boot_info_t){system_table, memory_map, gop_mode, font};
 
     kernel_jump();
 

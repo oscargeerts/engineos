@@ -68,6 +68,7 @@ int kernel_main(boot_info_t* boot_info) {
 
     system_table = boot_info->systen_table;
     if (boot_info->gop_mode != NULL) framebuffer = get_vaddr(boot_info->gop_mode->FrameBufferBase);
+    tty_load_font(boot_info->font);
 
     ACPI_initialise(boot_info->systen_table);
 
@@ -79,8 +80,6 @@ int kernel_main(boot_info_t* boot_info) {
 
 #if QEMU
     ext4_set_partition(ROOTFS_PARTITION_LBA);
-
-    tty_load_font("/font/inconsolata.bin");
 
     BGA_enable();
 #endif

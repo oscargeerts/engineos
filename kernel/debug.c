@@ -15,14 +15,11 @@ void lprintf(const char* fmt, ...) {
 
     char buf[MAX_PRINTF_LEN] = {0};
 
-    int len = 0;
-#if QEMU
     uint64_t time = system_clock_ms;
     uint64_t seconds = time / 1000;
     char ms_str[4] = {(time / 100 % 10) + '0', (time / 10 % 10) + '0', time % 10 + '0', '\0'};
 
-    len += sprintf(buf, "[%d.%s] ", seconds, ms_str);
-#endif
+    int len = sprintf(buf, "[%d.%s] ", seconds, ms_str);
     len += vsprintf(buf + len, fmt, args);
     buf[len] = '\n';
 
