@@ -67,7 +67,8 @@ int kernel_main(boot_info_t* boot_info) {
     VMM_initialise(boot_info->memory_map);
 
     system_table = boot_info->systen_table;
-    if (boot_info->gop_mode != NULL) framebuffer = get_vaddr(boot_info->gop_mode->FrameBufferBase);
+    //if (boot_info->gop_mode != NULL) framebuffer = get_vaddr(boot_info->gop_mode->FrameBufferBase);
+    if (boot_info->gop_mode != NULL) tty_set_video_mode(boot_info->gop_mode);
     tty_load_font(boot_info->font);
 
     ACPI_initialise(boot_info->systen_table);

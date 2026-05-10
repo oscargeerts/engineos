@@ -1,5 +1,7 @@
 #include <stdint.h>
 
+#include <efi.h>
+
 #include "bga.h"
 
 #include "../kernel/debug.h"
@@ -51,7 +53,16 @@ static void* BGA_get_framebuffer(uint8_t bus, uint8_t dev) {
 
 void BGA_enable() {
     BGA_set_register(VBE_DISPI_INDEX_ENABLE, 1 | VBE_DISPI_LFB_ENABLED);
-    tty_set_framebuffer(framebuffer);
+    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION mode_info = {
+        .HorizontalResolution = XRES,
+        .VerticalResolution = YRES,
+        .PixelsPerScanLine = XRES
+    };
+    EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE gop_mode = {
+        .FrameBufferBase = get_paddr(framebuffer),
+        .Info = &mode_info
+    };
+    tty_set_video_mode(&gop_mode);
     kp_set_pos(0, 0);
 }
 

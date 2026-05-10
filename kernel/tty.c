@@ -14,7 +14,7 @@ static int is_printable_char(char chr);
 
 static uint64_t tty_get_position_fb_offset(uint32_t x, uint32_t y);
 
-uint32_t* tty_framebuffer = NULL;
+static tty_video_mode_t video_mode;
 
 static font_t* font = NULL;
 
@@ -23,8 +23,16 @@ static uint8_t frame_contents[TTY_COLS * TTY_ROWS];
 static uint8_t tty_cursor_lit;
 static uint32_t tty_cursor_x, tty_cursor_y;
 
-void tty_set_framebuffer(uint32_t* fb) {
-    tty_framebuffer = fb;
+void tty_set_video_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
+    video_mode = (tty_video_mode_t){
+        .framebuffer = get_vaddr(gop_mode->FrameBufferBase),
+        .xres = gop_mode->Info->HorizontalResolution,
+        .yres = gop_mode->Info->VerticalResolution,
+        .stride = gop_mode->Info->PixelsPerScanLine,
+    };
+
+    kernel_log("TTY: Set video mode to %dx%d (Framebuffer: %x, Stride: %d, Pixel format: %d)", 
+            video_mode.xres, video_mode.yres, video_mode.framebuffer, video_mode.stride, gop_mode->Info->PixelFormat);
 }
 
 void tty_load_font(void* font_buf) {
@@ -64,7 +72,7 @@ static uint64_t tty_get_position_fb_offset(uint32_t x, uint32_t y) {
     uint32_t px = TTY_PADDING + x * font->glyph_width;
     uint32_t py = TTY_PADDING + y * font->glyph_height;
 
-    return XRES*py + px;
+    return video_mode.stride*py + px;
 }
 
 void tty_putc_at_pos(char chr, uint32_t x, uint32_t y) {
@@ -78,7 +86,7 @@ void tty_putc_at_pos(char chr, uint32_t x, uint32_t y) {
 
     for (uint32_t i = 0; i < font->glyph_height; i++) {
         for (uint32_t j = 0; j < font->glyph_width; j++) {
-            framebuffer[fb_offset + XRES * i + j] = font->font_data[font_image_width * i + font_offset + j];
+            framebuffer[fb_offset + video_mode.stride * i + j] = font->font_data[font_image_width * i + font_offset + j];
         }
     }
 
@@ -95,7 +103,7 @@ void tty_toggle_cursor() {
 
     for (uint32_t i = font->glyph_height - TTY_CURSOR_HEIGHT; i < font->glyph_height; i++) {
         for (uint32_t j = 0; j < font->glyph_width; j++) {
-            framebuffer[XRES * i + fb_offset + j] = ~framebuffer[XRES * i + fb_offset + j];
+            framebuffer[video_mode.stride * i + fb_offset + j] = ~framebuffer[video_mode.stride * i + fb_offset + j];
         }
     }
 
