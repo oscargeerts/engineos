@@ -36,7 +36,7 @@ void tty_set_video_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
 }
 
 void tty_load_font(void* font_buf) {
-    font = get_vaddr((paddr_t)font_buf);
+    font = font_buf;
 }
 
 static int is_printable_char(char chr) {
