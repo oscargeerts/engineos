@@ -25,7 +25,7 @@ static uint32_t tty_cursor_x, tty_cursor_y;
 
 void tty_set_video_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
     video_mode = (tty_video_mode_t){
-        .framebuffer = get_vaddr(gop_mode->FrameBufferBase),
+        .framebuffer = (void*)gop_mode->FrameBufferBase,
         .xres = gop_mode->Info->HorizontalResolution,
         .yres = gop_mode->Info->VerticalResolution,
         .stride = gop_mode->Info->PixelsPerScanLine,
@@ -52,15 +52,15 @@ uint32_t tty_cols() {
 }
 
 void tty_clear() {
-    memset((void*)framebuffer, 0, XRES*YRES*sizeof(uint32_t));
+    memset(video_mode.framebuffer, 0, video_mode.xres*video_mode.yres*sizeof(uint32_t));
     memset(frame_contents, 0, TTY_COLS*TTY_ROWS);
 }
 
 void tty_scroll() {
-    memmove((void*)(framebuffer + tty_get_position_fb_offset(0, 0)),
-            (void*)(framebuffer + tty_get_position_fb_offset(0, 1)),
+    memmove((void*)(video_mode.framebuffer + tty_get_position_fb_offset(0, 0)),
+            (void*)(video_mode.framebuffer + tty_get_position_fb_offset(0, 1)),
             tty_get_position_fb_offset(0, TTY_ROWS - 1) * sizeof(uint32_t));
-    memset((void*)(framebuffer + tty_get_position_fb_offset(0, TTY_ROWS-1)),
+    memset((void*)(video_mode.framebuffer + tty_get_position_fb_offset(0, TTY_ROWS-1)),
             0,
             tty_get_position_fb_offset(0, 1) * sizeof(uint32_t));
 
@@ -86,7 +86,7 @@ void tty_putc_at_pos(char chr, uint32_t x, uint32_t y) {
 
     for (uint32_t i = 0; i < font->glyph_height; i++) {
         for (uint32_t j = 0; j < font->glyph_width; j++) {
-            framebuffer[fb_offset + video_mode.stride * i + j] = font->font_data[font_image_width * i + font_offset + j];
+            video_mode.framebuffer[fb_offset + video_mode.stride * i + j] = font->font_data[font_image_width * i + font_offset + j];
         }
     }
 
@@ -103,7 +103,7 @@ void tty_toggle_cursor() {
 
     for (uint32_t i = font->glyph_height - TTY_CURSOR_HEIGHT; i < font->glyph_height; i++) {
         for (uint32_t j = 0; j < font->glyph_width; j++) {
-            framebuffer[video_mode.stride * i + fb_offset + j] = ~framebuffer[video_mode.stride * i + fb_offset + j];
+            video_mode.framebuffer[video_mode.stride * i + fb_offset + j] = ~framebuffer[video_mode.stride * i + fb_offset + j];
         }
     }
 

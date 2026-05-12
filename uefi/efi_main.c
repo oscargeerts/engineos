@@ -27,7 +27,7 @@ static void outb(uint16_t port, uint8_t data);
 static void* memset(void* s, uint8_t c, size_t n);
 static void* memmove(void* dst, const void* src, size_t n);
 
-static int strlen(const CHAR16* str);
+static int str16len(const CHAR16* str);
 
 static int uputs(const CHAR16* str);
 static int uprintf(const CHAR16* fmt, ...);
@@ -61,7 +61,7 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
     ih = image_handle;
     st = system_table;
 
-    uprintf(L"BOOT: Initialised control registers.\r\n");
+    uprintf(L"UEFI: Initialised control registers.\r\n");
 
     st->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
 
@@ -69,11 +69,7 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
 
     void* font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin");
 
-#if QEMU
-    EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode = NULL;
-#else
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode = efi_get_gop_mode();
-#endif
 
     EFI_MEMORY_DESCRIPTOR* memory_map = efi_handoff();
 
@@ -169,7 +165,7 @@ static void* memmove(void* dst, const void* src, size_t n) {
     return dst;
 }
 
-static int strlen(const CHAR16* str) {
+static int str16len(const CHAR16* str) {
     uint64_t i;
     for (i = 0; str[i]; i++);
     return i;
@@ -180,7 +176,7 @@ static int uputs(const CHAR16* str) {
 
     st->ConOut->OutputString(st->ConOut, (CHAR16*)str);
 
-    return strlen(str);
+    return str16len(str);
 }
 
 static int uprintf(const CHAR16* fmt, ...) {
@@ -207,7 +203,7 @@ static int sputs(CHAR16* buf, const CHAR16* str) {
     for (int i = 0; str[i]; i++) {
         buf[i] = str[i];
     }
-    return strlen(str);
+    return str16len(str);
 }
 
 static int sprint_hex(CHAR16* buf, uint64_t n) {
@@ -223,7 +219,7 @@ static int sprint_hex(CHAR16* buf, uint64_t n) {
     }
 
     sputs(buf, strbuf);
-    return strlen(strbuf);
+    return str16len(strbuf);
 }
 
 static int sprint_decimal(CHAR16* buf, int64_t n) {
@@ -246,7 +242,7 @@ static int sprint_decimal(CHAR16* buf, int64_t n) {
     }
 
     sputs(buf, strbuf + idx + 1);
-    return strlen(strbuf + idx + 1);
+    return str16len(strbuf + idx + 1);
 }
 
 static int sprintf(CHAR16* buf, const CHAR16* fmt, ...) {
@@ -316,7 +312,7 @@ static void* efi_read_bsp_file(const CHAR16* path) {
     st->BootServices->FreePool(&file_info);
     file->Close(file);
 
-    uprintf(L"BOOT: EFI:%s read to %x\r\n", path, file_buf);
+    uprintf(L"UEFI: EFI:%s read to %x\r\n", path, file_buf);
 
     return file_buf;
 }
@@ -349,10 +345,11 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
     size_t mode_info_size = sizeof(*mode_info);
     gop->QueryMode(gop, mode, &mode_info_size, &mode_info);
-    uprintf(L"BOOT: Set video mode to %dx%d (Stride %d)\r\n",
+    uprintf(L"UEFI: Set video mode to %dx%d (Stride %d, Format %d)\r\n",
         mode_info->HorizontalResolution,
         mode_info->VerticalResolution,
-        mode_info->PixelsPerScanLine
+        mode_info->PixelsPerScanLine,
+        mode_info->PixelFormat
     );
 
     gop->SetMode(gop, mode);
@@ -371,7 +368,7 @@ static EFI_MEMORY_DESCRIPTOR* efi_handoff() {
 
     st->BootServices->GetMemoryMap(&memory_map_size, memory_map, &map_key, &descriptor_size, &descriptor_version);
 
-    uprintf(L"BOOT: Exiting UEFI boot services.\r\n");
+    uprintf(L"UEFI: Exiting UEFI boot services.\r\n");
 
     st->BootServices->ExitBootServices(st, map_key);
 

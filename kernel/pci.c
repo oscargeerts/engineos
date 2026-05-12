@@ -130,7 +130,7 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
 #if QEMU
-                if (PCI_get_vendor_device_info(bus, dev) == PCI_BGA_VENDOR_DEVICE) BGA_initialise(bus, dev);
+                //if (PCI_get_vendor_device_info(bus, dev) == PCI_BGA_VENDOR_DEVICE) BGA_initialise(bus, dev);
 #else
                 nv_initialise(bus, dev);
 #endif

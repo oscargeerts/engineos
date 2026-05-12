@@ -67,7 +67,7 @@ QEMUFLAGS := -machine q35 -bios /usr/share/ovmf/x64/OVMF.4m.fd -boot strict=on \
 			 -m 16g \
 			 -drive format=raw,file=engineos.bin,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
 			 -drive format=raw,file=build/root.img,id=usbdrive,if=none \
-			 -display sdl -device VGA,vgamem_mb=1024 \
+			 -display sdl -device VGA,vgamem_mb=1024,edid=on,xres=3440,yres=1440 \
 			 -device qemu-xhci -device usb-storage,drive=usbdrive -device usb-mouse \
 			 -full-screen \
 			 -s

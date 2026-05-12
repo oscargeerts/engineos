@@ -56,6 +56,9 @@ int kernel_main(boot_info_t* boot_info) {
     static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t init_stack[PAGE_SIZE_2MB];
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(init_stack + PAGE_SIZE_2MB));
 
+    tty_load_font(boot_info->font);
+    tty_set_video_mode(boot_info->gop_mode);
+
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);
 
     GDT_initialise();
@@ -66,11 +69,9 @@ int kernel_main(boot_info_t* boot_info) {
 
     VMM_initialise(boot_info->memory_map);
 
-    system_table = get_vaddr((paddr_t)boot_info->systen_table);
-    if (boot_info->gop_mode != NULL) tty_set_video_mode(get_vaddr((paddr_t)boot_info->gop_mode));
-    tty_load_font(get_vaddr((paddr_t)boot_info->font));
+    system_table = get_vaddr((paddr_t)boot_info->system_table);
 
-    ACPI_initialise(boot_info->systen_table);
+    ACPI_initialise(system_table);
 
     syscalls_initialise();
 
@@ -80,8 +81,6 @@ int kernel_main(boot_info_t* boot_info) {
 
 #if QEMU
     ext4_set_partition(ROOTFS_PARTITION_LBA);
-
-    BGA_enable();
 #endif
 
     kernel_log("Kernel: Initialised.");
