@@ -62,7 +62,7 @@ void BGA_enable() {
         .FrameBufferBase = get_paddr(framebuffer),
         .Info = &mode_info
     };
-    tty_set_video_mode(&gop_mode);
+    (void)gop_mode;
     kp_set_pos(0, 0);
 }
 

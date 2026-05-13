@@ -28,8 +28,7 @@ typedef struct {
     uint32_t font_data[]; // sizeof(font_data) == glyph_width * glyph_height * PRINTABLE_CHARS * sizeof(uint32_t)
 } font_t;
 
-void tty_set_video_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode);
-void tty_load_font(void* font_buf);
+void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* font_buf);
 
 uint32_t tty_rows();
 uint32_t tty_cols();

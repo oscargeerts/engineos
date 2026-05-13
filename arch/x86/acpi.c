@@ -2,23 +2,11 @@
 #include <efi.h>
 
 #include "acpi.h"
-#include "io.h"
 #include "lapic.h"
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/memory.h"
-#include "../../kernel/pci.h"
-
-#include "../../shell/shell.h"
-
-#if QEMU
-#define ACPI_XSDT_ENTRY_SIZE 4
-typedef uint32_t xsdt_hdr_t;
-#else
-#define ACPI_XSDT_ENTRY_SIZE 8
-typedef uint64_t xsdt_hdr_t;
-#endif
 
 static int ACPI_get_RSDP(EFI_SYSTEM_TABLE* system_table);
 static int ACPI_get_XSDT(EFI_SYSTEM_TABLE* system_table);

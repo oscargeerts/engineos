@@ -18,12 +18,14 @@ static tty_video_mode_t video_mode;
 
 static font_t* font = NULL;
 
-static uint8_t frame_contents[TTY_COLS * TTY_ROWS];
+static uint8_t frame_contents[TTY_COLS * (TTY_ROWS + 1)];
 
 static uint8_t tty_cursor_lit;
 static uint32_t tty_cursor_x, tty_cursor_y;
 
-void tty_set_video_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
+void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* font_buf) {
+    font = font_buf;
+
     video_mode = (tty_video_mode_t){
         .framebuffer = (void*)gop_mode->FrameBufferBase,
         .xres = gop_mode->Info->HorizontalResolution,
@@ -33,10 +35,6 @@ void tty_set_video_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
 
     kernel_log("TTY: Set video mode to %dx%d (Framebuffer: %x, Stride: %d, Pixel format: %d)", 
             video_mode.xres, video_mode.yres, video_mode.framebuffer, video_mode.stride, gop_mode->Info->PixelFormat);
-}
-
-void tty_load_font(void* font_buf) {
-    font = font_buf;
 }
 
 static int is_printable_char(char chr) {
@@ -57,15 +55,14 @@ void tty_clear() {
 }
 
 void tty_scroll() {
-    memmove((void*)(video_mode.framebuffer + tty_get_position_fb_offset(0, 0)),
-            (void*)(video_mode.framebuffer + tty_get_position_fb_offset(0, 1)),
-            tty_get_position_fb_offset(0, TTY_ROWS - 1) * sizeof(uint32_t));
-    memset((void*)(video_mode.framebuffer + tty_get_position_fb_offset(0, TTY_ROWS-1)),
-            0,
-            tty_get_position_fb_offset(0, 1) * sizeof(uint32_t));
+    uint8_t* new_frame_contents = frame_contents + TTY_COLS;
 
-    memmove(frame_contents, frame_contents + TTY_COLS, (TTY_ROWS - 1) * TTY_COLS);
-    memset(frame_contents + (TTY_ROWS - 1) * TTY_COLS, 0, TTY_COLS);
+    for (int i = 0; i < TTY_ROWS; i++) {
+        for (int j = 0; j < TTY_COLS; j++) {
+            if (new_frame_contents[TTY_COLS * i + j] == '\0') new_frame_contents[TTY_COLS * i + j] = ' ';
+            tty_putc_at_pos(new_frame_contents[TTY_COLS * i + j], j, i);
+        }
+    }
 }
 
 static uint64_t tty_get_position_fb_offset(uint32_t x, uint32_t y) {

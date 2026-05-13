@@ -52,7 +52,7 @@ LDFLAGS := -T $(LDSCRIPT) -nostdlib
 
 ASMFLAGS := -f elf64
 
-UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
+UEFI_CFLAGS := -Oz -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 			   -fno-common -fno-strict-aliasing -fwrapv -fstrict-volatile-bitfields \
 			   -fshort-wchar -mno-red-zone -masm=intel \
 			   -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \

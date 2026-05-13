@@ -66,7 +66,6 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
     st->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
 
     void* kernel_buf = efi_read_bsp_file(L"\\engineos\\kernel_stripped.elf");
-
     void* font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin");
 
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode = efi_get_gop_mode();

@@ -3,9 +3,7 @@
 #include <stdint.h>
 #include <efi.h>
 
-#define BIOS_EXT_DATA_BASE 0xe0000
-#define BIOS_EXT_DATA_LIMIT 0x100000
-#define ACPI_RSDP_SIGNATURE 0x2052545020445352 // "RSD PTR "
+#define ACPI_XSDT_ENTRY_SIZE 8
 
 #define ACPI_ADDRSPACE_SYSTEM_MEMORY 0
 #define ACPI_ADDRSPACE_SYSTEM_IO 1
@@ -18,6 +16,8 @@
 #define MADT_ENTRY_LAPIC_NMI 4
 #define MADT_ENTRY_LAPIC_ADDR_OVERRIDE 5
 #define MADT_ENTRY_LX2APIC 9
+
+typedef uint64_t xsdt_hdr_t;
 
 typedef struct __attribute__((packed)) {
     uint64_t signature;
