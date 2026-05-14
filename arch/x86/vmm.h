@@ -19,8 +19,9 @@
 #define MMAP_TYPE_ACPI_NVS 4
 #define MMAP_TYPE_BAD 5
 
+#define VMM_PHYS_MEM_BASE 0xffff800000000000
+#define VMM_FRAMEBUFFER_BASE 0xffffffff00000000
 #define VMM_KERNEL_BASE_ADDR 0xffffffff80000000
-#define VMM_PHYS_MEM_ADDR 0xffff800000000000
 
 #define PT_ENTRY_ADDR_MASK 0x0000ffffff000
 
@@ -103,5 +104,7 @@ paddr_t get_paddr(void* vaddr_ptr);
 uint64_t VMM_initialise(EFI_MEMORY_DESCRIPTOR* memory_map);
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
+
+void* VMM_map_framebuffer(paddr_t fb_paddr);
 
 int VMM_map_task_space(pt_entry_t pdpt[PT_ENTRIES], pt_entry_t pdt[PT_ENTRIES], uint8_t progbuf[PAGE_SIZE_2MB]);

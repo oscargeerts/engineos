@@ -13,6 +13,9 @@ static paddr_t get_paddr_static(void* vaddr_ptr);
 static uint64_t VMM_parse_efi_memory_map(EFI_MEMORY_DESCRIPTOR* memory_map);
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size);
 
+static __attribute__((aligned(PT_SIZE))) pt_entry_t init_pml4t[PT_ENTRIES];
+static __attribute__((aligned(PT_SIZE))) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
+
 void PF_handler(pf_err_code_t err) {
     volatile vaddr_t vaddr;
     __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
@@ -44,7 +47,7 @@ static paddr_t get_paddr_static(void* vaddr_ptr) {
 }
 
 void* get_vaddr(uint64_t paddr) {
-    return (void*)paddr + VMM_PHYS_MEM_ADDR;
+    return (void*)paddr + VMM_PHYS_MEM_BASE;
 }
 
 void* get_pml4t() {
@@ -81,7 +84,6 @@ static uint64_t VMM_parse_efi_memory_map(EFI_MEMORY_DESCRIPTOR* memory_map) {
     static const __attribute__((used)) char* types[MMAP_NUM_TYPES+1] = {"", "Free", "Reserved", "ACPI reclaimable", "ACPI NVS", "Bad"};
 
     kernel_log("VMM: Parsing physical memory map:");
-    kernel_log("%x", memory_map);
 
     uint64_t phys_mem_size = 0;
 
@@ -131,14 +133,23 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys
 uint64_t VMM_initialise(EFI_MEMORY_DESCRIPTOR* memory_map) {
     kernel_log("VMM: Initialising...");
 
-    uint64_t phys_mem_size = 0;//VMM_parse_efi_memory_map(memory_map);
-    (void)memory_map;
-
     pt_entry_t* pml4t = NULL;
     __asm__ volatile("mov %0, cr3" : "+r"(pml4t));
-    VMM_remap_phys_mem(pml4t, (void*)VMM_PHYS_MEM_ADDR, phys_mem_size);
 
-    __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
+    // Move page tables from low virtual memory to higher half
+    vaddr_t kernel_base = (vaddr_t){.raw = VMM_KERNEL_BASE_ADDR};
+    memcpy(init_pml4t, pml4t, PT_SIZE);
+    memcpy(init_kernel_pdpt, (void*)(pml4t[kernel_base.pml4].raw & PT_ENTRY_ADDR_MASK), PT_SIZE);
+    init_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_static(init_kernel_pdpt) >> 12, .present = 1, .writable = 1};
+
+    uint64_t phys_mem_size = 0;//VMM_parse_efi_memory_map(memory_map);
+    (void)memory_map;
+    VMM_remap_phys_mem(init_pml4t, (void*)VMM_PHYS_MEM_BASE, phys_mem_size);
+
+    // Remove initial identity mapping
+    init_pml4t[0] = (pt_entry_t){};
+
+    __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_static(init_pml4t)));
 
     kernel_log("VMM: Initialised.");
 
@@ -172,6 +183,18 @@ int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t si
     flags.size = 0;
     pdt[vaddr.pd].raw = paddr | flags.raw;
     return 0;
+}
+
+void* VMM_map_framebuffer(paddr_t fb_paddr) {
+    vaddr_t fb_base = (vaddr_t){.raw = VMM_FRAMEBUFFER_BASE};
+
+    pt_entry_t* pml4t = NULL;
+    __asm__ volatile("mov %0, cr3" : "+r"(pml4t));
+
+    pt_entry_t* pdpt = (void*)(pml4t[fb_base.pml4].raw & PT_ENTRY_ADDR_MASK);
+    pdpt[fb_base.pdp] = (pt_entry_t){.addr = fb_paddr >> 12, .present = 1, .writable = 1, .cache_disabled = 1, .global = 1, .size = 1};
+
+    return fb_base.ptr;
 }
 
 int VMM_map_task_space(pt_entry_t pdpt[PT_ENTRIES], pt_entry_t pdt[PT_ENTRIES], uint8_t progbuf[PAGE_SIZE_2MB]) {

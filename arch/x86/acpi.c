@@ -25,10 +25,12 @@ static int ACPI_get_RSDP(EFI_SYSTEM_TABLE* system_table) {
 
     EFI_GUID acpi_guid = ACPI_20_TABLE_GUID;
     for (size_t i = 0; i < system_table->NumberOfTableEntries; i++) {
-        EFI_GUID entry_guid = system_table->ConfigurationTable[i].VendorGuid;
+        EFI_CONFIGURATION_TABLE* curr_entry = get_vaddr((paddr_t)(system_table->ConfigurationTable + i));
+
+        EFI_GUID entry_guid = curr_entry->VendorGuid;
         if (memcmp(&acpi_guid, &entry_guid, sizeof(EFI_GUID))) continue;
 
-        rsdp = get_vaddr((paddr_t)system_table->ConfigurationTable[i].VendorTable);
+        rsdp = get_vaddr((paddr_t)curr_entry->VendorTable);
         kernel_log("ACPI: Root System Descriptor Pointer found at %x", rsdp);
         return 0;
     }

@@ -28,6 +28,7 @@
 #include "../shell/shell.h"
 #include "../shell/shutils.h"
 
+static boot_info_t boot_info;
 static EFI_SYSTEM_TABLE* system_table;
 
 __attribute__ ((noreturn)) void die() {
@@ -52,11 +53,12 @@ __attribute__ ((noreturn)) void shutdown() {
     die();
 }
 
-int kernel_main(boot_info_t* boot_info) {
+int kernel_main(boot_info_t* boot_info_ptr) {
     static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t init_stack[PAGE_SIZE_2MB];
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(init_stack + PAGE_SIZE_2MB));
 
-    tty_initialise(boot_info->gop_mode, boot_info->font);
+    memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
+    tty_initialise(boot_info.gop_mode, boot_info.font);
 
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);
 
@@ -66,12 +68,9 @@ int kernel_main(boot_info_t* boot_info) {
 
     PIT_initialise();
 
-    VMM_initialise(boot_info->memory_map);
+    VMM_initialise(boot_info.memory_map);
 
-    boot_info->gop_mode->FrameBufferBase = (uint64_t)get_vaddr((paddr_t)boot_info->gop_mode->FrameBufferBase);
-    tty_initialise(get_vaddr((paddr_t)boot_info->gop_mode), get_vaddr((paddr_t)boot_info->font));
-
-    system_table = get_vaddr((paddr_t)boot_info->system_table);
+    system_table = get_vaddr((paddr_t)boot_info.system_table);
 
     ACPI_initialise(system_table);
 

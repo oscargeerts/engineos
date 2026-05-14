@@ -16,18 +16,19 @@ static uint64_t tty_get_position_fb_offset(uint32_t x, uint32_t y);
 
 static tty_video_mode_t video_mode;
 
-static font_t* font = NULL;
+static uint8_t font_buf[TTY_FONT_DATA_SIZE];
+static font_t* font = (void*)font_buf;
 
 static uint8_t frame_contents[TTY_COLS * (TTY_ROWS + 1)];
 
 static uint8_t tty_cursor_lit;
 static uint32_t tty_cursor_x, tty_cursor_y;
 
-void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* font_buf) {
-    font = font_buf;
+void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* boot_font_buf) {
+    memcpy(font, boot_font_buf, sizeof(font_buf));
 
     video_mode = (tty_video_mode_t){
-        .framebuffer = (void*)gop_mode->FrameBufferBase,
+        .framebuffer = VMM_map_framebuffer(gop_mode->FrameBufferBase),
         .xres = gop_mode->Info->HorizontalResolution,
         .yres = gop_mode->Info->VerticalResolution,
         .stride = gop_mode->Info->PixelsPerScanLine,
@@ -100,7 +101,7 @@ void tty_toggle_cursor() {
 
     for (uint32_t i = font->glyph_height - TTY_CURSOR_HEIGHT; i < font->glyph_height; i++) {
         for (uint32_t j = 0; j < font->glyph_width; j++) {
-            video_mode.framebuffer[video_mode.stride * i + fb_offset + j] = ~framebuffer[video_mode.stride * i + fb_offset + j];
+            video_mode.framebuffer[video_mode.stride * i + fb_offset + j] = ~video_mode.framebuffer[video_mode.stride * i + fb_offset + j];
         }
     }
 
