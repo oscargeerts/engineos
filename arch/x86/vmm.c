@@ -192,7 +192,14 @@ void* VMM_map_framebuffer(paddr_t fb_paddr) {
     __asm__ volatile("mov %0, cr3" : "+r"(pml4t));
 
     pt_entry_t* pdpt = (void*)(pml4t[fb_base.pml4].raw & PT_ENTRY_ADDR_MASK);
-    pdpt[fb_base.pdp] = (pt_entry_t){.addr = fb_paddr >> 12, .present = 1, .writable = 1, .cache_disabled = 1, .global = 1, .size = 1};
+    pdpt[fb_base.pdp] = (pt_entry_t){
+        .addr = fb_paddr >> 12 | 0x1,
+        .present = 1,
+        .writable = 1,
+        .cache_disabled = 1,
+        .global = 1,
+        .size = 1
+    };
 
     return fb_base.ptr;
 }

@@ -45,7 +45,11 @@ void GDT_initialise() {
     gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
     tss.rsp0 = interrupt_stack + PAGE_SIZE_2MB;
 
-    __asm__ volatile("lgdt %0; ltr %w1" :: "m"(gdtr), "a"(5*0x8));
+    __asm__ volatile(
+        "lgdt %0;"
+        "ltr %w1;"
+        ::"m"(gdtr), "a"(5*0x8)
+    );
 
     GDT_load_segments();
 

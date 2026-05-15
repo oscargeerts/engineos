@@ -30,19 +30,19 @@ void sleep_ms(uint64_t ms) {
 
 void __attribute__((naked)) PIT_ISR() {
     __asm__ volatile(
-        "push rax\n\t"
+        "push rax;"
 
         // Increment system clock
-        "mov rax, %2\n\t"
-        "add qword ptr %0, rax\n\t"
-        "adc qword ptr %1, 0\n\t"
+        "mov rax, %2;"
+        "add qword ptr %0, rax;"
+        "adc qword ptr %1, 0;"
 
         // Send EOI
-        "mov al, %3\n\t"
-        "out %4, al\n\t"
+        "mov al, %3;"
+        "out %4, al;"
 
-        "pop rax\n\t"
-        "iretq"
+        "pop rax;"
+        "iretq;"
 
         : "=m"(system_clock_frac_ms), "=m"(system_clock_ms)
         : "i"(PIT_MS_FRAC), "i"(PIC_EOI), "i"(PIC1_COMMAND)

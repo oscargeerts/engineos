@@ -49,21 +49,21 @@ static EFI_MEMORY_DESCRIPTOR* efi_handoff();
 static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
 static void* elf_load_kernel(void* kernelbuf);
 
-static EFI_HANDLE ih;
-static EFI_SYSTEM_TABLE* st;
+static EFI_HANDLE image_handle;
+static EFI_SYSTEM_TABLE* system_table;
 
 static void* kernel_entry;
 static boot_info_t* boot_info = NULL;
 
-EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
+EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     efi_set_ctrl_registers();
 
-    ih = image_handle;
-    st = system_table;
+    image_handle = i_handle;
+    system_table = s_table;
 
     uprintf(L"UEFI: Initialised control registers.\r\n");
 
-    st->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
+    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
 
     void* kernel_buf = efi_read_bsp_file(L"\\engineos\\kernel_stripped.elf");
     void* font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin");
@@ -76,7 +76,7 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
 
     kernel_entry = elf_load_kernel(kernel_buf);
 
-    *boot_info = (boot_info_t){st, memory_map, gop_mode, font};
+    *boot_info = (boot_info_t){system_table, memory_map, gop_mode, font};
 
     kernel_jump();
 
@@ -85,41 +85,49 @@ EFI_STATUS efi_main(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table) {
 
 static __attribute__((naked)) void kernel_jump() {
     __asm__ volatile(
-        "cli\n\t"
-        "mov rdi, %0\n\t"
-        "mov rax, %1\n\t"
-        "jmp rax" :: "m"(boot_info), "m"(kernel_entry)
+        "cli;"
+        "mov rdi, %0;"
+        "mov rax, %1;"
+        "jmp rax;"
+        :: "m"(boot_info), "m"(kernel_entry)
     );
 }
 
 static __attribute__((naked)) void efi_set_ctrl_registers() {
     __asm__ volatile(
-        "push rax\n\t"
+        "push rax;"
 
         // Enable PSE, PAE, PGE, OSXSAVE, FXSAVE/FXRSTOR, and SSE/AVX exceptions
-        "mov rax, cr4\n\t"
-        "or eax, 0x406b0\n\t"
-        "mov cr4, rax\n\t"
+        "mov rax, cr4;"
+        "or eax, 0x406b0;"
+        "mov cr4, rax;"
 
         // Enable syscall/sysret, long mode, and NX-pages
-        "mov ecx, 0xc0000080\n\t"
-        "rdmsr\n\t"
-        "or eax, 0x901\n\t"
-        "wrmsr\n\t"
+        "mov ecx, 0xc0000080;"
+        "rdmsr;"
+        "or eax, 0x901;"
+        "wrmsr;"
+
+        // Set PAT[6] to specify write combining
+        "mov ecx, 0x277;"
+        "rdmsr;"
+        "and edx, 0xff00ffff;"
+        "or edx, 0x00010000;"
+        "wrmsr;"
 
         // Enable paging, compatibility mode and SSE
-        "mov rax, cr0\n\t"
-        "or eax, 0x80010013\n\t"
-        "mov cr0, rax\n\t"
+        "mov rax, cr0;"
+        "or eax, 0x80010013;"
+        "mov cr0, rax;"
 
         // Enable x87/SSE/AVX
-        "xor ecx, ecx\n\t"
-        "xgetbv\n\t"
-        "or al, 7\n\t"
-        "xsetbv\n\t"
+        "xor ecx, ecx;"
+        "xgetbv;"
+        "or al, 7;"
+        "xsetbv;"
 
-        "pop rax\n\t"
-        "ret"
+        "pop rax;"
+        "ret;"
     );
 }
 
@@ -173,7 +181,7 @@ static int str16len(const CHAR16* str) {
 static int uputs(const CHAR16* str) {
     if (str == NULL) return 0;
 
-    st->ConOut->OutputString(st->ConOut, (CHAR16*)str);
+    system_table->ConOut->OutputString(system_table->ConOut, (CHAR16*)str);
 
     return str16len(str);
 }
@@ -277,11 +285,11 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
 static void* efi_read_bsp_file(const CHAR16* path) {
     EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
     EFI_LOADED_IMAGE_PROTOCOL* loaded_image;
-    st->BootServices->HandleProtocol(ih, &li_guid, (void**)&loaded_image);
+    system_table->BootServices->HandleProtocol(image_handle, &li_guid, (void**)&loaded_image);
 
     EFI_GUID sfs_guid = SIMPLE_FILE_SYSTEM_PROTOCOL;
     EFI_FILE_IO_INTERFACE* file_volume;
-    st->BootServices->HandleProtocol(loaded_image->DeviceHandle, &sfs_guid, (void**)&file_volume);
+    system_table->BootServices->HandleProtocol(loaded_image->DeviceHandle, &sfs_guid, (void**)&file_volume);
 
     EFI_FILE_HANDLE esp_root;
     file_volume->OpenVolume(file_volume, &esp_root);
@@ -300,15 +308,15 @@ static void* efi_read_bsp_file(const CHAR16* path) {
     file->GetInfo(file, &fi_guid, &file_info_size, NULL);
 
     EFI_FILE_INFO* file_info;
-    st->BootServices->AllocatePool(EfiRuntimeServicesData, file_info_size, (void**)&file_info);
+    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info_size, (void**)&file_info);
     file->GetInfo(file, &fi_guid, &file_info_size, file_info);
 
     void* file_buf = NULL;
-    st->BootServices->AllocatePool(EfiRuntimeServicesData, file_info->FileSize, &file_buf);
+    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info->FileSize, &file_buf);
 
     file->Read(file, &file_info->FileSize, file_buf);
 
-    st->BootServices->FreePool(&file_info);
+    system_table->BootServices->FreePool(&file_info);
     file->Close(file);
 
     uprintf(L"UEFI: EFI:%s read to %x\r\n", path, file_buf);
@@ -337,7 +345,7 @@ static void efi_print_gop_modes(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
     EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
     EFI_GRAPHICS_OUTPUT_PROTOCOL* gop;
-    st->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
+    system_table->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
 
     uint64_t mode = 0; // 3440x1400
 
@@ -361,15 +369,15 @@ static EFI_MEMORY_DESCRIPTOR* efi_handoff() {
     size_t memory_map_size;
     uint64_t map_key, descriptor_size;
     uint32_t descriptor_version;
-    st->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
+    system_table->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
 
-    st->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map);
+    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map);
 
-    st->BootServices->GetMemoryMap(&memory_map_size, memory_map, &map_key, &descriptor_size, &descriptor_version);
+    system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map, &map_key, &descriptor_size, &descriptor_version);
 
     uprintf(L"UEFI: Exiting UEFI boot services.\r\n");
 
-    st->BootServices->ExitBootServices(st, map_key);
+    system_table->BootServices->ExitBootServices(system_table, map_key);
 
     return memory_map;
 }

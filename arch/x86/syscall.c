@@ -26,24 +26,24 @@ void syscalls_initialise() {
 
 void __attribute__((naked)) syscall_entry() {
     __asm__ volatile(
-        "push rcx\n\t"
-        "push rdx\n\t"
-        "push rdi\n\t"
-        "push rsi\n\t"
-        "push r8\n\t"
-        "push r9\n\t"
-        "push r10\n\t"
-        "push r11\n\t"
-        "call syscall\n\t"
-        "pop r11\n\t"
-        "pop r10\n\t"
-        "pop r9\n\t"
-        "pop r8\n\t"
-        "pop rsi\n\t"
-        "pop rdi\n\t"
-        "pop rdx\n\t"
-        "pop rcx\n\t"
-        "sysretq\n\t"
+        "push rcx;"
+        "push rdx;"
+        "push rdi;"
+        "push rsi;"
+        "push r8;"
+        "push r9;"
+        "push r10;"
+        "push r11;"
+        "call syscall;"
+        "pop r11;"
+        "pop r10;"
+        "pop r9;"
+        "pop r8;"
+        "pop rsi;"
+        "pop rdi;"
+        "pop rdx;"
+        "pop rcx;"
+        "sysretq;"
     );
 }
 
@@ -72,8 +72,8 @@ uint64_t sys_exec(const char* path, int argc, char** argv) {
     static uint8_t __attribute__ ((aligned(PAGE_SIZE_2MB))) progbuf[PAGE_SIZE_2MB], filebuf[PAGE_SIZE_2MB];
 
     __asm__ volatile(
-        "mov %0, rsp\n\t"
-        "mov %1, rbp"
+        "mov %0, rsp;"
+        "mov %1, rbp;"
         : "=m"(parent_rsp), "=m"(parent_rbp)
     );
 
@@ -92,13 +92,13 @@ uint64_t sys_exec(const char* path, int argc, char** argv) {
     }
 
     __asm__ volatile(
-        "mov edi, %0\n\t"
-        "mov rsi, %1\n\t"
-        "mov rcx, %2\n\t"
-        "mov r11, 0x202\n\t"
-        "mov rsp, %3\n\t"
-        "mov rbp, %3\n\t"
-        "sysretq"
+        "mov edi, %0;"
+        "mov rsi, %1;"
+        "mov rcx, %2;"
+        "mov r11, 0x202;"
+        "mov rsp, %3;"
+        "mov rbp, %3;"
+        "sysretq;"
         :
         : "r"(argc), "i"(0x500000), "m"(entry), "i"(0x5ffff8)
     );
@@ -112,12 +112,12 @@ uint64_t sys_exit(uint64_t code) {
     kernel_log("EXEC: Exiting current process.");
 
     __asm__ volatile(
-        "mov rsp, %1\n\t"
-        "mov rbp, %2\n\t"
-        "mov rax, %0\n\t"
-        "leave\n\t"
-        "sti\n\t"
-        "ret\n\t"
+        "mov rsp, %1;"
+        "mov rbp, %2;"
+        "mov rax, %0;"
+        "leave;"
+        "sti;"
+        "ret;"
         : "=r"(code)
         : "m"(parent_rsp), "m"(parent_rbp)
     );

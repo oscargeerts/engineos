@@ -4,7 +4,15 @@
 
 uint64_t MSR_read(uint32_t msr) {
     uint64_t hi, lo;
-    __asm__ volatile("rdmsr; shl rdx, 32; or rax, rdx" : "=a"(lo), "=d"(hi) : "c"(msr));
+
+    __asm__ volatile(
+        "rdmsr;"
+        "shl rdx, 32;"
+        "or rax, rdx;"
+        : "=a"(lo), "=d"(hi)
+        : "c"(msr)
+    );
+
     return lo;
 }
 
