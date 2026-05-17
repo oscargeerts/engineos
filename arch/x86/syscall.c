@@ -5,6 +5,7 @@
 #include "time.h"
 #include "vmm.h"
 
+#include "../../kernel/kernel.h"
 #include "../../kernel/debug.h"
 #include "../../kernel/elf.h"
 #include "../../kernel/memory.h"
@@ -58,6 +59,7 @@ uint64_t __attribute__((sysv_abi)) syscall(uint64_t rdi, uint64_t rsi, uint64_t 
         case SYS_GETTIME: return sys_gettime();
         case SYS_SLEEP_MS: return sys_sleep_ms(rdi);
         case SYS_CLEAR_LINE: return sys_clear_line();
+        case SYS_REBOOT: return sys_reboot();
     }
 
     (void)rdx;
@@ -65,6 +67,7 @@ uint64_t __attribute__((sysv_abi)) syscall(uint64_t rdi, uint64_t rsi, uint64_t 
     (void)r8;
     (void)r9;
 
+    kernel_log("SYSCALL: Invalid system call %d invoked.", vector);
     return -1ULL;
 }
 
@@ -148,4 +151,9 @@ uint64_t sys_sleep_ms(uint64_t ms) {
 uint64_t sys_clear_line() {
     sh_clear_current_line();
     return 0;
+}
+
+uint64_t sys_reboot() {
+    reboot();
+    __builtin_unreachable();
 }

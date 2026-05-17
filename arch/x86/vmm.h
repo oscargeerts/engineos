@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <efi.h>
 
+#include "../../uefi/efi_main.h"
+
 #define PT_SIZE 0x1000
 #define PT_ENTRIES 0x200
 #define PT_ENTRY_SIZE 0x8
@@ -101,7 +103,7 @@ void* get_vaddr(uint64_t paddr);
 void* get_pml4t();
 paddr_t get_paddr(void* vaddr_ptr);
 
-uint64_t VMM_initialise(EFI_MEMORY_DESCRIPTOR* memory_map);
+uint64_t VMM_initialise(efi_mmap_t* memory_map);
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
 

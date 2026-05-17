@@ -68,7 +68,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     PIT_initialise();
 
-    VMM_initialise(boot_info.memory_map);
+    VMM_initialise(&boot_info.memory_map);
 
     system_table = get_vaddr((paddr_t)boot_info.system_table);
 

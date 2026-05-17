@@ -10,7 +10,7 @@
 
 static void* get_vaddr_static(uint64_t paddr);
 static paddr_t get_paddr_static(void* vaddr_ptr);
-static uint64_t VMM_parse_efi_memory_map(EFI_MEMORY_DESCRIPTOR* memory_map);
+static uint64_t VMM_parse_efi_memory_map(efi_mmap_t* memory_map);
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys_mem_size);
 
 static __attribute__((aligned(PT_SIZE))) pt_entry_t init_pml4t[PT_ENTRIES];
@@ -80,7 +80,7 @@ paddr_t get_paddr(void* vaddr_ptr) {
     return frame + offset; // 4KB page
 }
 
-static uint64_t VMM_parse_efi_memory_map(EFI_MEMORY_DESCRIPTOR* memory_map) {
+static uint64_t VMM_parse_efi_memory_map(efi_mmap_t* memory_map) {
     static const __attribute__((used)) char* types[MMAP_NUM_TYPES+1] = {"", "Free", "Reserved", "ACPI reclaimable", "ACPI NVS", "Bad"};
 
     kernel_log("VMM: Parsing physical memory map:");
@@ -88,15 +88,15 @@ static uint64_t VMM_parse_efi_memory_map(EFI_MEMORY_DESCRIPTOR* memory_map) {
     uint64_t phys_mem_size = 0;
 
     uint64_t total_free = 0, total_reserved = 0;
-    for (int i = 0; /*memory_map[i].Type*/; i++) {
-        paddr_t base = (paddr_t)memory_map[i].PhysicalStart;
-        paddr_t limit = base + memory_map[i].NumberOfPages * PAGE_SIZE_4KB;
+    for (size_t i = 0; i < memory_map->num_entries; i++) {
+        paddr_t base = (paddr_t)memory_map->entries[i].PhysicalStart;
+        paddr_t limit = base + memory_map->entries[i].NumberOfPages * PAGE_SIZE_4KB;
         //if (limit == NULL) break;
-        uint32_t type = memory_map[i].Type;
+        uint32_t type = memory_map->entries[i].Type;
 
         switch (type) {
             case MMAP_TYPE_FREE:
-                total_free += memory_map[i].NumberOfPages * PAGE_SIZE_4KB;
+                total_free += memory_map->entries[i].NumberOfPages * PAGE_SIZE_4KB;
                 break;
             case MMAP_TYPE_RESERVED:
                 total_reserved += limit - base;
@@ -104,7 +104,7 @@ static uint64_t VMM_parse_efi_memory_map(EFI_MEMORY_DESCRIPTOR* memory_map) {
         }
 
         phys_mem_size = (uint64_t)limit;
-        kernel_log("VMM: %x-%x (%s)", base, limit - 1, types[type]);
+        //kernel_log("VMM: %x-%x (%s)", base, limit - 1, types[type]);
     }
 
     kernel_log("VMM: Total memory: %d bytes free (%d bytes reserved)", total_free, total_reserved);
@@ -130,7 +130,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, void* vaddr_ptr, uint64_t phys
     }
 }
 
-uint64_t VMM_initialise(EFI_MEMORY_DESCRIPTOR* memory_map) {
+uint64_t VMM_initialise(efi_mmap_t* memory_map) {
     kernel_log("VMM: Initialising...");
 
     pt_entry_t* pml4t = NULL;
@@ -142,7 +142,7 @@ uint64_t VMM_initialise(EFI_MEMORY_DESCRIPTOR* memory_map) {
     memcpy(init_kernel_pdpt, (void*)(pml4t[kernel_base.pml4].raw & PT_ENTRY_ADDR_MASK), PT_SIZE);
     init_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_static(init_kernel_pdpt) >> 12, .present = 1, .writable = 1};
 
-    uint64_t phys_mem_size = 0;//VMM_parse_efi_memory_map(memory_map);
+    uint64_t phys_mem_size = VMM_parse_efi_memory_map(memory_map);
     (void)memory_map;
     VMM_remap_phys_mem(init_pml4t, (void*)VMM_PHYS_MEM_BASE, phys_mem_size);
 

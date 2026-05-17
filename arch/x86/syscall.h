@@ -22,6 +22,7 @@
 #define SYS_GETTIME 3
 #define SYS_SLEEP_MS 4
 #define SYS_CLEAR_LINE 5
+#define SYS_REBOOT 6
 
 void syscalls_initialise();
 void syscall_entry();
@@ -34,3 +35,4 @@ uint64_t sys_print(uint64_t location, char* str);
 uint64_t sys_gettime();
 uint64_t sys_sleep_ms(uint64_t ms);
 uint64_t sys_clear_line();
+uint64_t sys_reboot();

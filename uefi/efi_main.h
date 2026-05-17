@@ -19,8 +19,13 @@
 #endif
 
 typedef struct __attribute__((packed)) {
+    EFI_MEMORY_DESCRIPTOR* entries;
+    size_t num_entries;
+} efi_mmap_t;
+
+typedef struct __attribute__((packed)) {
     EFI_SYSTEM_TABLE* system_table;
-    EFI_MEMORY_DESCRIPTOR* memory_map;
+    efi_mmap_t memory_map;
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode;
     void* font;
 } boot_info_t;

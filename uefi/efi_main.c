@@ -35,7 +35,7 @@ static void ulprintf(const CHAR16* fmt, ...);
 
 static void* efi_read_bsp_file(const CHAR16* path);
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode();
-static EFI_MEMORY_DESCRIPTOR* efi_handoff();
+static efi_mmap_t efi_handoff();
 
 static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
 static void* elf_load_kernel(void* kernelbuf);
@@ -61,7 +61,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode = efi_get_gop_mode();
 
-    EFI_MEMORY_DESCRIPTOR* memory_map = efi_handoff();
+    efi_mmap_t memory_map = efi_handoff();
 
     efi_initialise_hm_pdpt();
 
@@ -361,22 +361,25 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
     return gop->Mode;
 }
 
-static EFI_MEMORY_DESCRIPTOR* efi_handoff() {
-    EFI_MEMORY_DESCRIPTOR* memory_map;
+static efi_mmap_t efi_handoff() {
+    EFI_MEMORY_DESCRIPTOR* memory_map_entries;
     size_t memory_map_size;
     uint64_t map_key, descriptor_size;
     uint32_t descriptor_version;
     system_table->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
 
-    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map);
+    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map_entries);
 
-    system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map, &map_key, &descriptor_size, &descriptor_version);
+    system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
 
     uefi_log(L"UEFI: Exiting UEFI boot services.");
 
     system_table->BootServices->ExitBootServices(system_table, map_key);
 
-    return memory_map;
+    return (efi_mmap_t){
+        .entries = memory_map_entries,
+        .num_entries = memory_map_size / sizeof(EFI_MEMORY_DESCRIPTOR)
+    };
 }
 
 static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {

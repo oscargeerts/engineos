@@ -27,7 +27,6 @@ void lprintf(const char* fmt, ...) {
     for (int i = 0; buf[i]; i++) {
         outb(QEMU_STDOUT_PORT, buf[i]);
     }
-    kp_puts(buf);
 #else
     kp_puts(buf);
 #endif
