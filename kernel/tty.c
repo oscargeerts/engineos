@@ -25,10 +25,14 @@ static uint8_t tty_cursor_lit;
 static uint32_t tty_cursor_x, tty_cursor_y;
 
 void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* boot_font_buf) {
+    // VMM isn't initialised; in order to guarantee a valid virtual
+    // address for `font`, it needs to be memcpy-ed into kernel pages
     memcpy(font, boot_font_buf, sizeof(font_buf));
 
+    void *fb_vaddr = VMM_map_framebuffer(gop_mode->FrameBufferBase);
+
     video_mode = (tty_video_mode_t){
-        .framebuffer = VMM_map_framebuffer(gop_mode->FrameBufferBase),
+        .framebuffer = fb_vaddr,
         .xres = gop_mode->Info->HorizontalResolution,
         .yres = gop_mode->Info->VerticalResolution,
         .stride = gop_mode->Info->PixelsPerScanLine,
@@ -58,6 +62,7 @@ void tty_clear() {
 void tty_scroll() {
     uint8_t* new_frame_contents = frame_contents + TTY_COLS;
 
+    // memmove() can't be used here; reading from framebuffer is extremely slow.
     for (int i = 0; i < TTY_ROWS; i++) {
         for (int j = 0; j < TTY_COLS; j++) {
             if (new_frame_contents[TTY_COLS * i + j] == '\0') new_frame_contents[TTY_COLS * i + j] = ' ';

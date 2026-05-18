@@ -32,7 +32,7 @@ void IDT_set_ISR(uint8_t vector, void (*handler)()) {
 }
 
 void IDT_initialise() {
-    kernel_log("IDT: Initialising with placeholder ISRs.");
+    kernel_log("IDT: Initialising.");
 
     for (int v = 0; v < 48; v++) {
         IDT_set_ISR(v, ISR_table[v]);

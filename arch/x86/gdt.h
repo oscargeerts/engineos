@@ -42,12 +42,27 @@
 #define GDT_FLAGS_USER_CS (GDT_FLAGS_PAGE_GRANULARITY | GDT_FLAGS_LONG_MODE_CODE)
 #define GDT_FLAGS_TSS (0)
 
+typedef union {
+    uint8_t raw;
+	struct {
+        uint8_t a:1;
+        uint8_t rw:1;
+        uint8_t dc:1;
+        uint8_t e:1;
+        uint8_t s:1;
+        uint8_t dpl:2;
+        uint8_t p:1;
+    };
+} gdt_access_t;
+
 typedef struct __attribute__((packed)) {
 	uint16_t limit_low;
 	uint16_t base_low;
 	uint8_t base_mid;
-	uint8_t access;
-	uint8_t flags_limit_high;
+
+    gdt_access_t access;
+
+    uint8_t flags_limit_high;
 	uint8_t base_high;
 } gdt_entry_t;
 

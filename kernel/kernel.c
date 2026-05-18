@@ -40,6 +40,8 @@ __attribute__ ((noreturn)) void die() {
 __attribute__ ((noreturn)) void reboot() {
     kernel_log("SYSTEM: Rebooting.");
 
+    // TODO: This doesn't work after VMM initialisation; need to
+    // pass new memory map to UEFI and call SetVirtualAddressMap
     system_table->RuntimeServices->ResetSystem(EfiResetCold, EFI_SUCCESS, 0, NULL);
 
     die();
@@ -50,6 +52,9 @@ __attribute__ ((noreturn)) void shutdown() {
 #if QEMU
     outw(QEMU_POWER_PORT, QEMU_SHUTDOWN);
 #endif
+    // TODO: This doesn't work after VMM initialisation; need to
+    // pass new memory map to UEFI and call SetVirtualAddressMap
+    system_table->RuntimeServices->ResetSystem(EfiResetShutdown, EFI_SUCCESS, 0, NULL);
     die();
 }
 
