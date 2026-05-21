@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <efi.h>
 
 #include "vmm.h"
 
@@ -10,8 +11,9 @@
 
 static void* get_vaddr_static(uint64_t paddr);
 static paddr_t get_paddr_static(void* vaddr_ptr);
-static uint64_t VMM_parse_efi_memory_map(efi_mmap_t* memory_map);
+static uint64_t VMM_parse_EFI_memory_map(efi_mmap_t* memory_map);
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
+static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map);
 
 void PF_handler(pf_err_code_t err) {
     volatile vaddr_t vaddr;
@@ -87,7 +89,7 @@ paddr_t get_paddr(void* vaddr_ptr) {
     return frame + offset;
 }
 
-static uint64_t VMM_parse_efi_memory_map(efi_mmap_t* memory_map) {
+static uint64_t VMM_parse_EFI_memory_map(efi_mmap_t* memory_map) {
     kernel_log("VMM: Parsing physical memory map:");
 
     uint64_t phys_mem_size = 0, total_free = 0, total_reserved = 0;
@@ -106,19 +108,18 @@ static uint64_t VMM_parse_efi_memory_map(efi_mmap_t* memory_map) {
                 total_free += (limit - base);
                 break;
 
-            // Reserved UEFI runtime services memory; offset virtual start by VMM_PHYS_MEM_BASE
-            case EfiRuntimeServicesCode:
-            case EfiRuntimeServicesData: curr_entry->VirtualStart |= VMM_PHYS_MEM_BASE >> 12;
             // Reserved or inaccessible memory
+            case EfiRuntimeServicesCode:
+            case EfiRuntimeServicesData:
             case EfiACPIMemoryNVS:
             case EfiACPIReclaimMemory:
             case EfiReservedMemoryType:
             case EfiMemoryMappedIO:
                 total_reserved += limit - base;
                 break;
-
-            phys_mem_size = limit > phys_mem_size ? limit : phys_mem_size;
         }
+
+        phys_mem_size = limit > phys_mem_size ? limit : phys_mem_size;
     }
 
     kernel_log("VMM: Total memory: %d bytes free (%d bytes reserved)", total_free, total_reserved);
@@ -134,13 +135,37 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_m
 
     // Physical memory region
     for (uint64_t i = 0; i < phys_mem_size >> 30; i++) {
-        pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .cache_disabled = 1, .size = 1};
+        pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .size = 1};
     }
 
     // MMIO region; disable caching
     for (uint64_t i = phys_mem_size >> 30; i < PT_ENTRIES; i++) {
         pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .cache_disabled = 1, .size = 1};
     }
+}
+
+static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
+    static __attribute__((aligned(0x1000))) EFI_MEMORY_DESCRIPTOR new_mmap[MAX_EFI_RUNTIME_REGIONS] = {};
+    int num_new_entries = 0;
+
+    for (size_t i = 0; i < memory_map->num_entries; i++) {
+        EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + i * memory_map->descriptor_size;
+        EFI_MEMORY_DESCRIPTOR* new_entry = (void*)new_mmap + num_new_entries * memory_map->descriptor_size;
+
+        if (curr_entry->Type != EfiRuntimeServicesCode && curr_entry->Type != EfiRuntimeServicesData) continue;
+
+        // Found runtime memory region; copy to buffer and update virtual address
+        *new_entry = *curr_entry;
+        new_entry->VirtualStart = new_entry->PhysicalStart | VMM_PHYS_MEM_BASE;
+        num_new_entries++;
+    }
+
+    efi_system_table->RuntimeServices->SetVirtualAddressMap(
+        num_new_entries * memory_map->descriptor_size,
+        memory_map->descriptor_size,
+        memory_map->descriptor_version,
+        new_mmap
+    );
 }
 
 uint64_t VMM_initialise(efi_mmap_t* memory_map) {
@@ -160,13 +185,15 @@ uint64_t VMM_initialise(efi_mmap_t* memory_map) {
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    uint64_t phys_mem_size = VMM_parse_efi_memory_map(memory_map);
+    uint64_t phys_mem_size = VMM_parse_EFI_memory_map(memory_map);
     VMM_remap_phys_mem(init_pml4t, (vaddr_t){.raw = VMM_PHYS_MEM_BASE}, phys_mem_size);
+
+    // Replace old page tables with new
+    __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_static(init_pml4t)));
+    VMM_update_EFI_memory_map(memory_map);
 
     // Remove initial identity mapping
     init_pml4t[0] = (pt_entry_t){};
-
-    __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_static(init_pml4t)));
 
     kernel_log("VMM: Initialised.");
 

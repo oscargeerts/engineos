@@ -190,4 +190,4 @@ typedef struct __attribute__((packed)) {
     uint32_t acpi_id;
 } acpi_madt_lx2apic_t;
 
-int ACPI_initialise(EFI_SYSTEM_TABLE* system_table);
+int ACPI_initialise();

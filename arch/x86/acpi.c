@@ -6,10 +6,11 @@
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
+#include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
 
-static int ACPI_get_RSDP(EFI_SYSTEM_TABLE* system_table);
-static int ACPI_get_XSDT(EFI_SYSTEM_TABLE* system_table);
+static int ACPI_get_RSDP();
+static int ACPI_get_XSDT();
 static int ACPI_load_table(void** table, const char* signature);
 
 static rsdp_t* rsdp = NULL;
@@ -20,12 +21,12 @@ static sdt_hdr_t* hpet = NULL;
 static sdt_hdr_t* dsdt = NULL;
 static sdt_hdr_t* ssdt = NULL;
 
-static int ACPI_get_RSDP(EFI_SYSTEM_TABLE* system_table) {
+static int ACPI_get_RSDP() {
     kernel_log("ACPI: Locating Root System Descriptor Pointer.");
 
     EFI_GUID acpi_guid = ACPI_20_TABLE_GUID;
-    for (size_t i = 0; i < system_table->NumberOfTableEntries; i++) {
-        EFI_CONFIGURATION_TABLE* curr_entry = get_vaddr((paddr_t)(system_table->ConfigurationTable + i));
+    for (size_t i = 0; i < efi_system_table->NumberOfTableEntries; i++) {
+        EFI_CONFIGURATION_TABLE* curr_entry = get_vaddr((paddr_t)(efi_system_table->ConfigurationTable + i));
 
         EFI_GUID entry_guid = curr_entry->VendorGuid;
         if (memcmp(&acpi_guid, &entry_guid, sizeof(EFI_GUID))) continue;
@@ -39,10 +40,10 @@ static int ACPI_get_RSDP(EFI_SYSTEM_TABLE* system_table) {
     return -1;
 }
 
-static int ACPI_get_XSDT(EFI_SYSTEM_TABLE* system_table) {
+static int ACPI_get_XSDT() {
     kernel_log("ACPI: Locating Extended System Descriptor Table.");
 
-    errorif(ACPI_get_RSDP(system_table) == -1, "ACPI: Could not locate RSDP.");
+    errorif(ACPI_get_RSDP() == -1, "ACPI: Could not locate RSDP.");
 
     xsdt = get_vaddr(rsdp->xsdt_paddr);
     if ((void*)rsdp->xsdt_paddr == NULL) xsdt = get_vaddr(rsdp->rsdt_paddr);
@@ -71,10 +72,10 @@ static int ACPI_load_table(void** table, const char* signature) {
     return -1;
 }
 
-int ACPI_initialise(EFI_SYSTEM_TABLE* system_table) {
+int ACPI_initialise() {
     kernel_log("ACPI: Initialising.");
 
-    errorif(ACPI_get_XSDT(system_table) == -1, "ACPI: Could not locate XSDT.");
+    errorif(ACPI_get_XSDT() == -1, "ACPI: Could not locate XSDT.");
 
     ACPI_load_table((void**)&fadt, "FACP");
 

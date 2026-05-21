@@ -29,7 +29,7 @@
 #include "../shell/shutils.h"
 
 static boot_info_t boot_info;
-static EFI_SYSTEM_TABLE* system_table;
+EFI_SYSTEM_TABLE* efi_system_table;
 
 __attribute__ ((noreturn)) void die() {
     kernel_log("SYSTEM: Dead.");
@@ -42,7 +42,7 @@ __attribute__ ((noreturn)) void reboot() {
 
     // TODO: This doesn't work after VMM initialisation; need to
     // pass new memory map to UEFI and call SetVirtualAddressMap
-    system_table->RuntimeServices->ResetSystem(EfiResetCold, EFI_SUCCESS, 0, NULL);
+    efi_system_table->RuntimeServices->ResetSystem(EfiResetCold, EFI_SUCCESS, 0, NULL);
 
     die();
 }
@@ -54,7 +54,7 @@ __attribute__ ((noreturn)) void shutdown() {
 #endif
     // TODO: This doesn't work after VMM initialisation; need to
     // pass new memory map to UEFI and call SetVirtualAddressMap
-    system_table->RuntimeServices->ResetSystem(EfiResetShutdown, EFI_SUCCESS, 0, NULL);
+    efi_system_table->RuntimeServices->ResetSystem(EfiResetShutdown, EFI_SUCCESS, 0, NULL);
     die();
 }
 
@@ -64,6 +64,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
     tty_initialise(boot_info.gop_mode, boot_info.font);
+    efi_system_table = boot_info.system_table;
 
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);
 
@@ -75,9 +76,9 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     VMM_initialise(&boot_info.memory_map);
 
-    system_table = get_vaddr((paddr_t)boot_info.system_table);
+    efi_system_table = get_vaddr((paddr_t)efi_system_table);
 
-    ACPI_initialise(system_table);
+    ACPI_initialise();
 
     syscalls_initialise();
 
