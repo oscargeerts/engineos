@@ -9,9 +9,9 @@
 void* memset(void* s, uint8_t c, size_t n){
     if (n >= PAGE_SIZE_4KB) {
         __asm__ volatile(
-            "mov rax, rsi\n\t"
-            "mov rcx, rdx\n\t"
-            "rep stosb\n\t"
+            "mov rax, rsi;"
+            "mov rcx, rdx;"
+            "rep stosb;"
         );
     } else {
         for (size_t i = 0; i < n; i++) {
@@ -28,8 +28,8 @@ void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
 
     if (n >= PAGE_SIZE_4KB) {
         __asm__ volatile(
-            "mov rcx, rdx\n\t"
-            "rep movsb"
+            "mov rcx, rdx;"
+            "rep movsb;"
         );
     } else {
         for (size_t i = 0; i < n; i++) {

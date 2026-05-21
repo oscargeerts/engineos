@@ -40,7 +40,7 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 			-Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wwrite-strings \
 			-Wmissing-prototypes -Wmissing-declarations -Wredundant-decls \
 			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
-			-Wno-unused-function -Wno-pointer-arith
+			-Wno-unused-function -Wno-pointer-arith -Wno-implicit-fallthrough
 
 CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -fno-strict-aliasing -fwrapv -masm=intel \

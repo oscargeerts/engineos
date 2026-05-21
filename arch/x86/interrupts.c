@@ -96,6 +96,8 @@ __attribute__((noreturn)) void placeholder_handler(uint64_t vector, uint64_t err
     kp_printf("\nFATAL: Unhandled exception %d\nError code: %x\n", vector, err);
 #endif
     kernel_log("FATAL: Unhandled exception %d.  Error code: %x", vector, err);
+    (void)(vector);
+    (void)err;
 
     die();
 }
@@ -105,6 +107,7 @@ __attribute__((noreturn)) void placeholder_handler_no_error_code(uint64_t vector
     kp_printf("\nFATAL: Unhandled exception %d\n", vector);
 #endif
     kernel_log("FATAL: Unhandled exception %d", vector);
+    (void)vector;
 
     die();
 }
@@ -123,6 +126,7 @@ __attribute__((noreturn)) void DF_handler(uint64_t err) {
     kp_printf("\nFATAL: Double fault.\nError code: %x", err);
 #endif
     kernel_log("FATAL: Double fault.  Error code: %x", err);
+    (void)err;
 
     die();
 }

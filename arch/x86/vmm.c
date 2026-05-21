@@ -88,30 +88,37 @@ paddr_t get_paddr(void* vaddr_ptr) {
 }
 
 static uint64_t VMM_parse_efi_memory_map(efi_mmap_t* memory_map) {
-    static const __attribute__((used)) char* types[MMAP_NUM_TYPES+1] = {"", "Free", "Reserved", "ACPI reclaimable", "ACPI NVS", "Bad"};
-
     kernel_log("VMM: Parsing physical memory map:");
 
-    uint64_t phys_mem_size = 0;
-
-    uint64_t total_free = 0, total_reserved = 0;
+    uint64_t phys_mem_size = 0, total_free = 0, total_reserved = 0;
     for (size_t i = 0; i < memory_map->num_entries; i++) {
-        paddr_t base = (paddr_t)memory_map->entries[i].PhysicalStart;
-        paddr_t limit = base + memory_map->entries[i].NumberOfPages * PAGE_SIZE_4KB;
-        //if (limit == NULL) break;
-        uint32_t type = memory_map->entries[i].Type;
+        EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + memory_map->descriptor_size * i;
 
-        switch (type) {
-            case MMAP_TYPE_FREE:
-                total_free += memory_map->entries[i].NumberOfPages * PAGE_SIZE_4KB;
+        paddr_t base = (paddr_t)curr_entry->PhysicalStart;
+        paddr_t limit = base + curr_entry->NumberOfPages * PAGE_SIZE_4KB;
+        switch (curr_entry->Type) {
+            // Free or reclaimable memory
+            case EfiLoaderCode:
+            case EfiLoaderData:
+            case EfiBootServicesCode:
+            case EfiBootServicesData:
+            case EfiConventionalMemory:
+                total_free += (limit - base);
                 break;
-            case MMAP_TYPE_RESERVED:
+
+            // Reserved UEFI runtime services memory; offset virtual start by VMM_PHYS_MEM_BASE
+            case EfiRuntimeServicesCode:
+            case EfiRuntimeServicesData: curr_entry->VirtualStart |= VMM_PHYS_MEM_BASE >> 12;
+            // Reserved or inaccessible memory
+            case EfiACPIMemoryNVS:
+            case EfiACPIReclaimMemory:
+            case EfiReservedMemoryType:
+            case EfiMemoryMappedIO:
                 total_reserved += limit - base;
                 break;
-        }
 
-        phys_mem_size = (uint64_t)limit;
-        //kernel_log("VMM: %x-%x (%s)", base, limit - 1, types[type]);
+            phys_mem_size = limit > phys_mem_size ? limit : phys_mem_size;
+        }
     }
 
     kernel_log("VMM: Total memory: %d bytes free (%d bytes reserved)", total_free, total_reserved);

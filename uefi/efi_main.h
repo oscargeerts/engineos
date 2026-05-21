@@ -21,6 +21,10 @@
 typedef struct __attribute__((packed)) {
     EFI_MEMORY_DESCRIPTOR* entries;
     size_t num_entries;
+
+    uint64_t descriptor_size;
+    uint32_t descriptor_version;
+    uint32_t pad;
 } efi_mmap_t;
 
 typedef struct __attribute__((packed)) {

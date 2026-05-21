@@ -42,3 +42,5 @@ void tty_set_cursor_draw_pos(uint32_t x, uint32_t y);
 void tty_toggle_cursor();
 void tty_enable_cursor();
 void tty_disable_cursor();
+
+void __attribute__((naked)) memset_framebuffer_non_temporal(void*, uint8_t, size_t);

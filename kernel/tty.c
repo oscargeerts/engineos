@@ -120,3 +120,19 @@ void tty_enable_cursor() {
 void tty_disable_cursor() {
     if (tty_cursor_lit) tty_toggle_cursor();
 }
+
+void __attribute__((naked)) memset_framebuffer_non_temporal(void*, uint8_t, size_t){
+    __asm__ volatile(
+        "mov eax, esi;"
+        "vmovd xmm0, eax;"
+        "vpbroadcastb ymm0, xmm0;"
+
+        "1:;"
+        "vmovntdq [rdi], ymm0;"
+        "add rdi, 32;"
+        "sub rdx, 32;"
+        "jnz 1b;"
+
+        "ret"
+    );
+}

@@ -372,13 +372,15 @@ static efi_mmap_t efi_handoff() {
 
     system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
 
-    uefi_log(L"UEFI: Exiting UEFI boot services.");
+    uefi_log(L"UEFI: Exiting UEFI boot services %d %d.", descriptor_size, descriptor_version);
 
     system_table->BootServices->ExitBootServices(system_table, map_key);
 
     return (efi_mmap_t){
         .entries = memory_map_entries,
-        .num_entries = memory_map_size / sizeof(EFI_MEMORY_DESCRIPTOR)
+        .num_entries = memory_map_size / descriptor_size,
+        .descriptor_size = descriptor_size,
+        .descriptor_version = descriptor_version
     };
 }
 
