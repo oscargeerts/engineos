@@ -42,9 +42,9 @@ typedef struct __attribute__((packed)) {
     uint32_t instruction_fetch:1;
     uint32_t protection_key:1;
     uint32_t shadow_stack:1;
-    uint32_t rsvd1:8;
+    uint32_t:8;
     uint32_t sgx_violation:1;
-    uint32_t rsvd2:16;
+    uint32_t:16;
 } pf_err_code_t;
 
 typedef struct __attribute__((packed)) {
@@ -67,7 +67,7 @@ typedef union {
         uint64_t global:1;
         uint64_t free2:3;
         uint64_t addr:36;
-        uint64_t reserved:4;
+        uint64_t:4;
         uint64_t free3:10;
         uint64_t no_exec:1;
     };
@@ -82,7 +82,7 @@ typedef union {
         uint64_t pd:9;
         uint64_t pdp:9;
         uint64_t pml4:9;
-        uint64_t reserved:16;
+        uint64_t:16;
     };
 } vaddr_t;
 

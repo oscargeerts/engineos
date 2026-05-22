@@ -92,26 +92,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     kernel_log("Kernel: Initialised.");
 
-    void* fb = (void*)(0xffffffff00000000);
-
-    uint64_t start = system_clock_ms;
-    for (int i = 0; i <= 256; i++) {
-        uint8_t* fb8 = fb;
-        for (int j = 0; j < 3440*1440*4; j++) {
-            fb8[j] = i % 256;
-        }
-    }
-    uint64_t mid1 = system_clock_ms;
-    for (int i = 1; i <= 256; i++) {
-        memset(fb, i % 256, 3440*1440*4);
-    }
-    uint64_t mid2 = system_clock_ms;
-    for (int i = 1; i <= 256; i++) {
-        memset_framebuffer_non_temporal(fb, i % 256, 3440*1440*4);
-    }
-    uint64_t end = system_clock_ms;
-    kp_printf("Naive: %dms\nRep stosb: %dms\nmovntdq: %dms\n", mid1-start, mid2-mid1, end-mid2);
-
     sh_main();
 
     die();

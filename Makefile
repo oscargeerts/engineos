@@ -17,8 +17,8 @@ BOOTASM := $(shell find $(INIT_DIRS) -type f -name "boot.asm")
 
 LDSCRIPT := link.ld
 
-FILESYSTEM_ROOT := $(shell find . -type d -name "root")
-FILESYSTEM_CONTENTS := $(shell find $(FILESYSTEM_ROOT) -type f)
+SYSROOT := $(shell find . -type d -name "root")
+SYSROOT_CONTENTS := $(shell find $(SYSROOT) -type f)
 
 OBJS := $(patsubst %.c,%.o,$(SRCS))
 OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(SRCS))
@@ -80,8 +80,7 @@ run: engineos.bin
 
 # Final disk image
 engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img | mkdirs
-	@cp $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel_stripped.elf
-	@strip $(BUILD_DIR)/kernel_stripped.elf
+	@strip $(BUILD_DIR)/kernel.elf -o $(BUILD_DIR)/kernel_stripped.elf
 	@objcopy -O binary $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel.bin
 	@truncate -s 130M $@
 	@parted -s $@ \
@@ -90,7 +89,6 @@ engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img
 		set 1 esp on \
 		mkpart root 65MiB 129MiB
 	@mcopy -o -i $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel_stripped.elf ::/engineos
-	@mcopy -o -i $(BUILD_DIR)/efi.img $(FILESYSTEM_ROOT)/font/inconsolata.bin ::/engineos/font
 	@dd status=none if=$(BUILD_DIR)/efi.img of=$@ bs=1M seek=1 conv=notrunc
 	@dd status=none if=$(BUILD_DIR)/root.img of=$@ bs=65M seek=1 conv=notrunc
 
@@ -116,6 +114,7 @@ $(BUILD_DIR)/efi.img: $(UEFI_BUILD_DIR)/bootx64.efi | mkdirs
 	@mcopy -i $@ $< ::/efi/boot
 	@mmd -i $@ ::/engineos
 	@mmd -i $(BUILD_DIR)/efi.img ::/engineos/font
+	@mcopy -o -i $@ $(SYSROOT)/font/inconsolata.bin ::/engineos/font
 
 $(UEFI_BUILD_DIR)/bootx64.efi: $(UEFI_OBJS_BUILT) | mkdirs
 	@$(UEFI_CC) $(UEFI_LDFLAGS) $(UEFI_OBJS_BUILT) -o $@ 
@@ -124,7 +123,7 @@ $(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c $(UEFI_HDRS) $(HDRS) | mkdirs
 	@$(UEFI_CC) $(UEFI_CFLAGS) -c $< -o $@
 
 # Root filesystem
-$(BUILD_DIR)/root.img: $(FILESYSTEM_ROOT) $(FILESYSTEM_CONTENTS) | mkdirs
+$(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) | mkdirs
 	@truncate -s 64M $@
 	@mkfs.ext4 -q -d $< $@
 

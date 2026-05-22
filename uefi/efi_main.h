@@ -10,14 +10,6 @@
 
 #define MAX_PRINTF_LEN 0x1000
 
-#if ENABLE_LOGGING
-#define uefi_log(fmt, ...) do { \
-    ulprintf(fmt __VA_OPT__(,) __VA_ARGS__); \
-} while (0)
-#else
-#define uefi_log(fmt, ...)
-#endif
-
 typedef struct __attribute__((packed)) {
     EFI_MEMORY_DESCRIPTOR* entries;
     size_t num_entries;

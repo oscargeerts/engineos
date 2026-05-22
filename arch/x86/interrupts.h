@@ -31,7 +31,7 @@ typedef union {
         uint64_t offset_low:16;
         uint64_t segment_selector:16;
         uint64_t ist:3;
-        uint64_t rsvd:5;
+        uint64_t:5;
         uint64_t gate_type:4;
         uint64_t zero:1;
         uint64_t dpl:2;
@@ -39,7 +39,7 @@ typedef union {
         uint64_t offset_mid:16;
 
         uint64_t offset_high:32;
-        uint64_t rsvd2:32;
+        uint64_t:32;
     };
 } idt_entry_t;
 

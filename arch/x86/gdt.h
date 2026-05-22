@@ -69,7 +69,7 @@ typedef struct __attribute__((packed)) {
 typedef struct __attribute__((packed)) {
     gdt_entry_t entry;
     uint32_t base_upper;
-    uint32_t reserved;
+    uint32_t:32;
 } gdt_system_entry_t;
 
 typedef struct __attribute__((packed)) {
@@ -78,11 +78,11 @@ typedef struct __attribute__((packed)) {
 } gdtr_t;
 
 typedef struct __attribute__((packed)) {
-    uint8_t reserved1[4];
+    uint32_t:32;
     void* rsp0;
     void* rsp1;
     void* rsp2;
-    uint8_t reserved2[8];
+    uint64_t:64;
     void* ist1;
     void* ist2;
     void* ist3;
@@ -90,7 +90,8 @@ typedef struct __attribute__((packed)) {
     void* ist5;
     void* ist6;
     void* ist7;
-    uint8_t reserved[10];
+    uint64_t:64;
+    uint16_t:16;
     uint16_t iopb;
 } tss_t;
 

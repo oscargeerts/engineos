@@ -65,7 +65,6 @@ static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq,
         .misc_flags = 0,
         .cmd_id = submq->curr_cmd_id,
         .nsid = nsid,
-        .reserved = {},
         .metadata = NULL,
         .data_ptr = {},
         .cmd_specific = {}

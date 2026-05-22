@@ -8,6 +8,22 @@
 #include "../kernel/debug.h"
 #include "../kernel/elf.h"
 
+#if ENABLE_LOGGING
+#define uefi_log(fmt, ...) do { \
+    ulprintf(fmt __VA_OPT__(,) __VA_ARGS__); \
+} while (0)
+#else
+#define uefi_log(fmt, ...)
+#endif
+
+#undef errorif
+#define errorif(exp, fmt, ...) do { \
+    if (!!(exp)) { \
+        uefi_log(fmt __VA_OPT__(,) __VA_ARGS__); \
+        for(;;); \
+    } \
+} while (0)
+
 static __attribute__((naked)) void kernel_jump();
 
 static __attribute__((naked)) void efi_set_ctrl_registers();
@@ -54,7 +70,8 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     uefi_log(L"UEFI: Initialised control registers.");
 
-    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
+    EFI_STATUS status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
+    errorif(status != EFI_SUCCESS, L"AllocatePool failed with status = %x", status);
 
     void* kernel_buf = efi_read_bsp_file(L"\\engineos\\kernel_stripped.elf");
     void* font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin");
@@ -172,7 +189,8 @@ static int str16len(const CHAR16* str) {
 static int uputs(const CHAR16* str) {
     if (str == NULL) return 0;
 
-    system_table->ConOut->OutputString(system_table->ConOut, (CHAR16*)str);
+    EFI_STATUS status = system_table->ConOut->OutputString(system_table->ConOut, (CHAR16*)str);
+    errorif(status != EFI_SUCCESS, L"OutputString failed with status = %x", status);
 
     return str16len(str);
 }
@@ -280,16 +298,21 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
 }
 
 static void* efi_read_bsp_file(const CHAR16* path) {
+    EFI_STATUS status;
+
     EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
     EFI_LOADED_IMAGE_PROTOCOL* loaded_image;
-    system_table->BootServices->HandleProtocol(image_handle, &li_guid, (void**)&loaded_image);
+    status = system_table->BootServices->HandleProtocol(image_handle, &li_guid, (void**)&loaded_image);
+    errorif(status != EFI_SUCCESS, L"HandleProtocol failed with status = %x", status);
 
     EFI_GUID sfs_guid = SIMPLE_FILE_SYSTEM_PROTOCOL;
     EFI_FILE_IO_INTERFACE* file_volume;
-    system_table->BootServices->HandleProtocol(loaded_image->DeviceHandle, &sfs_guid, (void**)&file_volume);
+    status = system_table->BootServices->HandleProtocol(loaded_image->DeviceHandle, &sfs_guid, (void**)&file_volume);
+    errorif(status != EFI_SUCCESS, L"HandleProtocol failed with status = %x", status);
 
     EFI_FILE_HANDLE esp_root;
-    file_volume->OpenVolume(file_volume, &esp_root);
+    status = file_volume->OpenVolume(file_volume, &esp_root);
+    errorif(status != EFI_SUCCESS, L"OpenVolume failed with status = %x", status);
 
     EFI_FILE_HANDLE file;
     esp_root->Open(
@@ -302,19 +325,25 @@ static void* efi_read_bsp_file(const CHAR16* path) {
 
     EFI_GUID fi_guid = EFI_FILE_INFO_ID;
     size_t file_info_size;
-    file->GetInfo(file, &fi_guid, &file_info_size, NULL);
+    status = file->GetInfo(file, &fi_guid, &file_info_size, NULL);
+    errorif(status != EFI_SUCCESS, L"GetInfo failed with status = %x", status);
 
     EFI_FILE_INFO* file_info;
     system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info_size, (void**)&file_info);
-    file->GetInfo(file, &fi_guid, &file_info_size, file_info);
+    status = file->GetInfo(file, &fi_guid, &file_info_size, file_info);
+    errorif(status != EFI_SUCCESS, L"GetInfo failed with status = %x", status);
 
     void* file_buf = NULL;
-    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info->FileSize, &file_buf);
+    status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info->FileSize, &file_buf);
+    errorif(status != EFI_SUCCESS, L"AllocatePool failed with status = %x", status);
 
-    file->Read(file, &file_info->FileSize, file_buf);
+    status = file->Read(file, &file_info->FileSize, file_buf);
+    errorif(status != EFI_SUCCESS, L"Read failed with status = %x", status);
 
-    system_table->BootServices->FreePool(&file_info);
-    file->Close(file);
+    status = system_table->BootServices->FreePool(file_info);
+    errorif(status != EFI_SUCCESS, L"FreePool failed with status = %x", status);
+    status = file->Close(file);
+    errorif(status != EFI_SUCCESS, L"Close failed with status = %x", status);
 
     uefi_log(L"UEFI: EFI:%s read to %x", path, file_buf);
 
@@ -328,7 +357,7 @@ static void efi_print_gop_modes(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
 
     for (int i = 0; i < num_modes; i++) {
         gop->QueryMode(gop, i, &mode_info_size, &mode_info);
-        uefi_log(L"[%d %dx%d (%d %d)] ",
+        uefi_log(L"[= %x = %xx= %x (= %x = %x)] ",
             i,
             mode_info->HorizontalResolution,
             mode_info->VerticalResolution,
@@ -340,15 +369,20 @@ static void efi_print_gop_modes(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
 }
 
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
+    EFI_STATUS status;
+
     EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
     EFI_GRAPHICS_OUTPUT_PROTOCOL* gop;
-    system_table->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
+    status = system_table->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
+    errorif(status != EFI_SUCCESS, L"LocateProtocol failed with status = %x", status);
 
     uint64_t mode = 0; // 3440x1400
 
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
     size_t mode_info_size = sizeof(*mode_info);
-    gop->QueryMode(gop, mode, &mode_info_size, &mode_info);
+    status = gop->QueryMode(gop, mode, &mode_info_size, &mode_info);
+    errorif(status != EFI_SUCCESS, L"LocateProtocol failed with status = %x", status);
+
     uefi_log(L"UEFI: Set video mode to %dx%d (Stride %d, Format %d)",
         mode_info->HorizontalResolution,
         mode_info->VerticalResolution,
@@ -356,25 +390,29 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
         mode_info->PixelFormat
     );
 
-    gop->SetMode(gop, mode);
+    status = gop->SetMode(gop, mode);
+    errorif(status != EFI_SUCCESS, L"LocateProtocol failed with status = %x", status);
 
     return gop->Mode;
 }
 
 static efi_mmap_t efi_handoff() {
+    EFI_STATUS status;
     EFI_MEMORY_DESCRIPTOR* memory_map_entries;
-    size_t memory_map_size;
+    size_t memory_map_size = 0;
     uint64_t map_key, descriptor_size;
     uint32_t descriptor_version;
-    system_table->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
+    status = system_table->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
+    errorif(status != EFI_BUFFER_TOO_SMALL, L"GetMemoryMap failed with status = %x", status);
 
-    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map_entries);
+    status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map_entries);
+    errorif(status != EFI_SUCCESS, L"AllocatePool failed with status = %x", status);
 
-    system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
+    status = system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
+    errorif(status != EFI_SUCCESS, L"GetMemoryMap failed with status = %x", status);
 
-    uefi_log(L"UEFI: Exiting UEFI boot services %d %d.", descriptor_size, descriptor_version);
-
-    system_table->BootServices->ExitBootServices(system_table, map_key);
+    status = system_table->BootServices->ExitBootServices(system_table, map_key);
+    errorif(status != EFI_SUCCESS, L"ExitBootServices failed with status = %x", status);
 
     return (efi_mmap_t){
         .entries = memory_map_entries,

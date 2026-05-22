@@ -35,7 +35,7 @@ typedef union {
     struct {
         uint32_t maxslots:8;
         uint32_t maxintrs:11;
-        uint32_t rsvd:5;
+        uint32_t:5;
         uint32_t maxports:8;
     };
 } xhc_hcsparams1_t;
@@ -45,7 +45,7 @@ typedef union {
     struct {
         uint32_t ist:4;
         uint32_t erst_max:4;
-        uint32_t rsvd:13;
+        uint32_t:13;
         uint32_t max_scratchpad_bufs_hi:5;
         uint32_t spr:1;
         uint32_t max_scratchpad_bufs_lo:5;
@@ -56,7 +56,7 @@ typedef union {
     uint32_t raw;
     struct {
         uint32_t u1_device_exit_latency:8;
-        uint32_t rsvd:8;
+        uint32_t:8;
         uint32_t u2_device_exit_latency:16;
     };
 } xhc_hcsparams3_t;
@@ -94,13 +94,13 @@ typedef union {
         uint32_t etc_tsc:1;
         uint32_t gsc:1;
         uint32_t vtc:1;
-        uint32_t rsvd:22;
+        uint32_t:22;
     };
 } xhc_hccparams2_t;
 
 typedef struct {
     const uint8_t caplength;
-    const uint8_t rsvd;
+    uint8_t:8;
     const uint16_t hciversion;
     const xhc_hcsparams1_t hcsparams1;
     const xhc_hcsparams2_t hcsparams2;
@@ -118,18 +118,18 @@ typedef union {
         uint32_t hcrst:1;
         uint32_t inte:1;
         uint32_t hsee:1;
-        uint32_t rsvdp:3;
+        uint32_t:3;
         uint32_t lchcrst:1;
         uint32_t css:1;
         uint32_t crs:1;
         uint32_t ewe:1;
         uint32_t eu3s:1;
-        uint32_t rsvdp2:1;
+        uint32_t:1;
         uint32_t cme:1;
         uint32_t ete:1;
         uint32_t tsc_en:1;
         uint32_t vtioe:1;
-        uint32_t rsvdp3:15;
+        uint32_t:15;
     };
 } xhc_usbcmd_t;
 
@@ -137,17 +137,17 @@ typedef union {
     uint32_t raw;
     struct {
         uint32_t hch:1;
-        uint32_t rsvdz:1;
+        uint32_t:1;
         uint32_t hse:1;
         uint32_t eint:1;
         uint32_t pcd:1;
-        uint32_t rsvdz2:3;
+        uint32_t:3;
         uint32_t sss:1;
         uint32_t rss:1;
         uint32_t sre:1;
         uint32_t cnr:1;
         uint32_t hce:1;
-        uint32_t rsvdz3:19;
+        uint32_t:19;
     };
 } xhc_usbsts_t;
 
@@ -155,7 +155,7 @@ typedef union {
     uint32_t raw;
     struct {
         uint32_t page_size:16;
-        uint32_t rsvd:16;
+        uint32_t:16;
     };
 } xhc_pagesize_t;
 
@@ -163,7 +163,7 @@ typedef union {
     uint32_t raw;
     struct {
         uint32_t notification_enable:16;
-        uint32_t rsvdp:16;
+        uint32_t:16;
     };
 } xhc_dnctrl_t;
 
@@ -174,7 +174,7 @@ typedef union {
         uint64_t cs:1;
         uint64_t ca:1;
         uint64_t crr:1;
-        uint64_t rsvdp:2;
+        uint64_t:2;
         uint64_t cmd_ring_ptr:58;
     };
 } xhc_crcr_t;
@@ -185,7 +185,7 @@ typedef union {
         uint32_t maxslotsen:8;
         uint32_t u3e:1;
         uint32_t cie:1;
-        uint32_t rsvdp:22;
+        uint32_t:22;
     };
 } xhc_config_t;
 
@@ -193,12 +193,19 @@ typedef struct {
     xhc_usbcmd_t usbcmd;
     xhc_usbsts_t usbsts;
     xhc_pagesize_t pagesize;
-    uint32_t rsvdz[2];
+
+    uint32_t:32;
+    uint32_t:32;
+
     xhc_dnctrl_t dnctrl;
 
     xhc_crcr_t crcr;
 
-    uint64_t rsvdz2[2];
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
+
     paddr_t dcbaap;
     xhc_config_t config;
 } xhc_opp_regs_t;
@@ -207,7 +214,7 @@ typedef struct {
     uint32_t portsc;
     uint32_t portpmsc;
     uint32_t portli;
-    uint32_t reserved;
+    uint32_t:32;
 } xhc_port_regs_t;
 
 typedef union {
@@ -215,7 +222,7 @@ typedef union {
     struct {
         uint32_t ip:1;
         uint32_t ie:1;
-        uint32_t rsvdp:30;
+        uint32_t:30;
     };
 } xhc_iman_t;
 
@@ -242,7 +249,7 @@ typedef struct {
 
     struct {
         uint32_t erstsz:16;
-        uint32_t rsvd:16;
+        uint32_t:16;
     };
 
     paddr_t erstba;
@@ -251,9 +258,14 @@ typedef struct {
 
 typedef struct {
     uint32_t mfindex:14;
-    uint32_t rsvdp:18;
-
-    uint32_t rsvdz[7];
+    uint32_t:18;
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
 
     xhc_interupt_regs_t irs[XHC_MAX_INTRS];
 } xhc_runtime_regs_t;
@@ -262,21 +274,21 @@ typedef struct {
     paddr_t segment_base_address;
     struct {
         uint32_t ring_segment_size:16;
-        uint32_t rsvdz:16;
-        uint32_t rsvdz2:32;
+        uint32_t:16;
+        uint32_t:32;
     };
 } xhc_erst_entry_t;
 
 typedef struct {
     uint32_t db_target:8;
-    uint32_t rsvdz:8;
+    uint32_t:8;
     uint32_t db_stream_id:16;
 } xhc_db_t;
 
 typedef struct {
     uint64_t route_string:20;
     uint64_t speed:4;
-    uint64_t rsvdz:1;
+    uint64_t:1;
     uint64_t mtt:1;
     uint64_t hub:1;
     uint64_t context_entries:5;
@@ -288,29 +300,30 @@ typedef struct {
     uint64_t parent_hub_slot_id:8;
     uint64_t parent_port_number:8;
     uint64_t tt_think_time:2;
-    uint64_t rsvdz2:4;
+    uint64_t:4;
     uint64_t interrupter_target:10;
 
     uint64_t usb_device_address:8;
-    uint64_t rsvdz3:19;
+    uint64_t:19;
     uint64_t slot_state:5;
 
-    uint64_t rsvdo[2];
+    uint64_t:64;
+    uint64_t:64;
 } xhc_slot_ctx_t;
 
 typedef struct {
     uint64_t ep_state:3;
-    uint64_t rsvdz:5;
+    uint64_t:5;
     uint64_t mult:2;
     uint64_t max_primary_streams:5;
     uint64_t linear_stream_array:1;
     uint64_t interval:8;
     uint64_t max_esit_payload_hi:8;
 
-    uint64_t rsvdz2:1;
+    uint64_t:1;
     uint64_t error_count:2;
     uint64_t ep_type:3;
-    uint64_t rsvdz3:1;
+    uint64_t:1;
     uint64_t host_initiate_disable:1;
     uint64_t max_burst_size:8;
     uint64_t max_packet_size:16;
@@ -319,7 +332,7 @@ typedef struct {
         paddr_t tr_dequeue_paddr;
         struct {
             uint64_t dequeue_cycle_state:1;
-            uint64_t rsvdz4:3;
+            uint64_t:3;
             uint64_t tr_dequeue_ptr_hi:60;
         };
     };
@@ -327,7 +340,9 @@ typedef struct {
     uint64_t average_trb_length:16;
     uint64_t max_esit_payload_lo:16;
 
-    uint32_t rsvdo[3];
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
 } xhc_endpoint_ctx_t;
 
 typedef struct {
@@ -357,17 +372,17 @@ typedef union {
     struct {
         paddr_t ring_segment_pointer;
 
-        uint32_t rsvdz:22;
+        uint32_t:22;
         uint32_t interrupter_target:10;
 
         uint32_t c:1;
         uint32_t tc:1;
-        uint32_t rsvdz2:2;
+        uint32_t:2;
         uint32_t ch:1;
         uint32_t ioc:1;
-        uint32_t rsvdz3:4;
+        uint32_t:4;
         uint32_t trb_type:6;
-        uint32_t rsvdz4:16;
+        uint32_t:16;
     };
 } xhc_link_trb_t;
 
@@ -381,7 +396,7 @@ typedef union {
         uint32_t completion_code:8;
 
         uint32_t c:1;
-        uint32_t rsvdz:9;
+        uint32_t:9;
         uint32_t trb_type:6;
         uint32_t vf_id:8;
         uint32_t slot_id:8;

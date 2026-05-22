@@ -25,18 +25,18 @@ typedef union {
         uint64_t mqes:16;
         uint64_t cqr:1;
         uint64_t cms:2;
-        uint64_t rsvd:5;
+        uint64_t:5;
         uint64_t to:8;
         uint64_t dstrd:4;
         uint64_t nssrs:1;
         uint64_t css:8;
         uint64_t bps:1;
-        uint64_t rsvd2:2;
+        uint64_t:2;
         uint64_t mpsmin:4;
         uint64_t mpsmax:4;
         uint64_t pmrs:1;
         uint64_t cmbs:1;
-        uint64_t rsvd3:6;
+        uint64_t:6;
     };
 } nvme_cap_t;
 
@@ -53,14 +53,14 @@ typedef union {
     uint32_t raw;
     struct {
         uint32_t en:1;
-        uint32_t rsvd:3;
+        uint32_t:3;
         uint32_t css:3;
         uint32_t mps:4;
         uint32_t ams:3;
         uint32_t shn:2;
         uint32_t iosqes:4;
         uint32_t iocqes:4;
-        uint32_t rsvd2:8;
+        uint32_t:8;
     };
 } nvme_cc_t;
 
@@ -73,7 +73,7 @@ typedef union {
         uint32_t mps:4;
         uint32_t nssro:1;
         uint32_t pp:1;
-        uint32_t rsvd:22;
+        uint32_t:22;
     };
 } nvme_csts_t;
 
@@ -81,9 +81,9 @@ typedef union {
     uint32_t raw;
     struct {
         uint32_t asqs:12;
-        uint32_t rsvd:4;
+        uint32_t:4;
         uint32_t acqs:12;
-        uint32_t rsvd2:4;
+        uint32_t:4;
     };
 } nvme_aqa_t;
 
@@ -93,7 +93,7 @@ typedef struct {
     uint32_t intms;
     uint32_t intmc;
     nvme_cc_t cc;
-    const uint32_t rsvd;
+    uint32_t:32;
     nvme_csts_t csts;
     uint32_t nssr;
     nvme_aqa_t aqa;
@@ -111,7 +111,7 @@ typedef struct __attribute__ ((packed)) {
     uint8_t misc_flags;
     uint16_t cmd_id;
     uint32_t nsid;
-    uint32_t reserved[2];
+    uint64_t:64;
     void* metadata;
     void* data_ptr[2];
     uint32_t cmd_specific[6];
@@ -119,7 +119,7 @@ typedef struct __attribute__ ((packed)) {
 
 typedef struct __attribute__ ((packed)) {
     uint32_t cmd_specific;
-    uint32_t reserved;
+    uint32_t:32;
     uint16_t subm_queue_head_ptr;
     uint16_t subm_queue_id;
     uint16_t cmd_id;
