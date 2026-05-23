@@ -56,7 +56,7 @@ void* get_vaddr(uint64_t paddr) {
     return (void*)paddr + VMM_PHYS_MEM_BASE;
 }
 
-void* get_pml4t() {
+pt_entry_t* get_pml4t() {
     uint64_t cr3 = 0;
     __asm__ volatile("mov %0, cr3" : "+r"(cr3));
     return get_vaddr(cr3);
@@ -152,7 +152,9 @@ static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
         EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + i * memory_map->descriptor_size;
         EFI_MEMORY_DESCRIPTOR* new_entry = (void*)new_mmap + num_new_entries * memory_map->descriptor_size;
 
-        if (curr_entry->Type != EfiRuntimeServicesCode && curr_entry->Type != EfiRuntimeServicesData) continue;
+        if (curr_entry->Type != EfiRuntimeServicesCode &&
+            curr_entry->Type != EfiRuntimeServicesData)
+            continue;
 
         // Found runtime memory region; copy to buffer and update virtual address
         *new_entry = *curr_entry;

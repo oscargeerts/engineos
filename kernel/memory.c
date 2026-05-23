@@ -9,9 +9,10 @@
 void* memset(void* s, uint8_t c, size_t n){
     if (n >= PAGE_SIZE_4KB) {
         __asm__ volatile(
-            "mov rax, rsi;"
-            "mov rcx, rdx;"
             "rep stosb;"
+            : "=D"(s), "=c"(n)
+            : "0"(s), "a"(c), "1"(n)
+            : "memory"
         );
     } else {
         for (size_t i = 0; i < n; i++) {

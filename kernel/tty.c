@@ -55,7 +55,7 @@ uint32_t tty_cols() {
 }
 
 void tty_clear() {
-    memset(video_mode.framebuffer, 0, video_mode.xres*video_mode.yres*sizeof(uint32_t));
+    memset_framebuffer_non_temporal(video_mode.framebuffer, 0, video_mode.xres*video_mode.yres*sizeof(uint32_t));
     memset(frame_contents, 0, TTY_COLS*TTY_ROWS);
 }
 

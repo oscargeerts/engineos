@@ -91,7 +91,7 @@ typedef uintptr_t paddr_t;
 void PF_handler(pf_err_code_t err);
 
 void* get_vaddr(uint64_t paddr);
-void* get_pml4t();
+pt_entry_t* get_pml4t();
 paddr_t get_paddr(void* vaddr_ptr);
 
 uint64_t VMM_initialise(efi_mmap_t* memory_map);
