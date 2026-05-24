@@ -5,10 +5,7 @@
 #include "memory.h"
 
 #include "../arch/x86/io.h"
-
-#include "../drivers/bga.h"
-
-#include "../fs/ext4.h"
+#include "../arch/x86/vmm.h"
 
 static int is_printable_char(char chr);
 
@@ -19,7 +16,7 @@ static tty_video_mode_t video_mode;
 static uint8_t font_buf[TTY_FONT_DATA_SIZE];
 static font_t* font = (void*)font_buf;
 
-static uint8_t frame_contents[TTY_COLS * (TTY_ROWS + 1)];
+static uint8_t frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
 
 static uint8_t tty_cursor_lit;
 static uint32_t tty_cursor_x, tty_cursor_y;
@@ -36,37 +33,42 @@ void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* boot_font
         .xres = gop_mode->Info->HorizontalResolution,
         .yres = gop_mode->Info->VerticalResolution,
         .stride = gop_mode->Info->PixelsPerScanLine,
+
+        .tty_cols = (gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / font->glyph_width,
+        .tty_rows = (gop_mode->Info->VerticalResolution- 2*TTY_PADDING) / font->glyph_height,
     };
 
     kernel_log("TTY: Set video mode to %dx%d (Framebuffer: %x, Stride: %d, Pixel format: %d)", 
             video_mode.xres, video_mode.yres, video_mode.framebuffer, video_mode.stride, gop_mode->Info->PixelFormat);
+    kernel_log("TTY: Initialised with dimensions %dx%d characters (Font size %dx%d px)",
+            video_mode.tty_cols, video_mode.tty_rows, font->glyph_width, font->glyph_height);
 }
 
 static int is_printable_char(char chr) {
     return (chr >= 32 && chr <= 126);
 }
 
-uint32_t tty_rows() {
-    return TTY_ROWS;
+size_t tty_rows() {
+    return video_mode.tty_rows;
 }
 
-uint32_t tty_cols() {
-    return TTY_COLS;
+size_t tty_cols() {
+    return video_mode.tty_cols;
 }
 
 void tty_clear() {
     memset_framebuffer_non_temporal(video_mode.framebuffer, 0, video_mode.xres*video_mode.yres*sizeof(uint32_t));
-    memset(frame_contents, 0, TTY_COLS*TTY_ROWS);
+    memset(frame_contents, 0, video_mode.tty_cols*video_mode.tty_rows);
 }
 
 void tty_scroll() {
-    uint8_t* new_frame_contents = frame_contents + TTY_COLS;
+    uint8_t* new_frame_contents = frame_contents + video_mode.tty_cols;
 
     // memmove() can't be used here; reading from framebuffer is extremely slow.
-    for (int i = 0; i < TTY_ROWS; i++) {
-        for (int j = 0; j < TTY_COLS; j++) {
-            if (new_frame_contents[TTY_COLS * i + j] == '\0') new_frame_contents[TTY_COLS * i + j] = ' ';
-            tty_putc_at_pos(new_frame_contents[TTY_COLS * i + j], j, i);
+    for (size_t i = 0; i < video_mode.tty_rows; i++) {
+        for (size_t j = 0; j < video_mode.tty_cols; j++) {
+            if (new_frame_contents[video_mode.tty_cols * i + j] == '\0') new_frame_contents[video_mode.tty_cols * i + j] = ' ';
+            tty_putc_at_pos(new_frame_contents[video_mode.tty_cols * i + j], j, i);
         }
     }
 }
@@ -81,11 +83,11 @@ static uint64_t tty_get_position_fb_offset(uint32_t x, uint32_t y) {
 void tty_putc_at_pos(char chr, uint32_t x, uint32_t y) {
     if (!is_printable_char(chr)) return;
 
-    if (frame_contents[y * TTY_COLS + x] == chr) return;
+    if (frame_contents[y * video_mode.tty_cols + x] == chr) return;
 
     uint32_t fb_offset = tty_get_position_fb_offset(x, y);
     uint32_t font_offset = (chr-32) * font->glyph_width;
-    uint32_t font_image_width = PRINTABLE_CHARS * font->glyph_width;
+    uint32_t font_image_width = NUM_PRINT_CHARS * font->glyph_width;
 
     for (uint32_t i = 0; i < font->glyph_height; i++) {
         for (uint32_t j = 0; j < font->glyph_width; j++) {
@@ -93,7 +95,7 @@ void tty_putc_at_pos(char chr, uint32_t x, uint32_t y) {
         }
     }
 
-    frame_contents[y * TTY_COLS + x] = chr;
+    frame_contents[y * video_mode.tty_cols + x] = chr;
 }
 
 void tty_set_cursor_draw_pos(uint32_t x, uint32_t y) {

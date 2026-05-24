@@ -197,13 +197,13 @@ void sh_printf_no_draw(const char* fmt, ...) {
 }
 
 static uint64_t sh_find_frame_idx() {
-    int num_newlines = 0;
-    uint64_t idx;
-    for (idx = cursor_idx; idx > 0 && num_newlines < TTY_ROWS + scroll_lines; idx--) {
+    size_t num_newlines = 0;
+    size_t idx;
+    for (idx = cursor_idx; idx > 0 && num_newlines < tty_rows() + scroll_lines; idx--) {
         if (vterm_buf[idx] == '\n') num_newlines++;
     }
 
-    if (num_newlines == TTY_ROWS + scroll_lines) idx += 2;
+    if (num_newlines == tty_rows() + scroll_lines) idx += 2;
     return idx;
 }
 
@@ -217,7 +217,7 @@ static void sh_update_cursor() {
             default: x++;
         }
 
-        if (x == TTY_COLS) {
+        if (x == tty_cols()) {
             x = 0;
             y++;
         }
@@ -229,12 +229,12 @@ static void sh_update_cursor() {
 static void sh_draw_frame() {
     uint64_t idx = sh_find_frame_idx();
 
-    for (int y = 0; y < TTY_ROWS && vterm_buf[idx] != '\0'; y++, idx++) {
-        int x;
-        for (x = 0; x < TTY_COLS && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
+    for (size_t y = 0; y < tty_rows() && vterm_buf[idx] != '\0'; y++, idx++) {
+        size_t x;
+        for (x = 0; x < tty_cols() && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
             tty_putc_at_pos(vterm_buf[idx], x, y);
         }
-        for (; x < TTY_COLS; x++) {
+        for (; x < tty_cols(); x++) {
             tty_putc_at_pos(' ', x, y);
         }
     }
@@ -312,7 +312,7 @@ static void sh_process_command(char* cmd) {
 
     int argc = 1;
     argv[0] = cmd_buf;
-    for (int c = 0; argc < MAX_ARGS && cmd_buf[c]; c++) {
+    for (size_t c = 0; argc < MAX_ARGS && cmd_buf[c]; c++) {
         if (cmd_buf[c] != ' ') continue;
 
         cmd_buf[c] = '\0';

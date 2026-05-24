@@ -4,15 +4,13 @@
 
 #include <efi.h>
 
-#include "../arch/x86/vmm.h"
-
-#define PRINTABLE_CHARS 95
+#define NUM_PRINT_CHARS 95
 
 #define TTY_FONT_DATA_SIZE 0x55b98
 
 #define TTY_PADDING 8
-#define TTY_COLS 163
-#define TTY_ROWS 32
+#define TTY_MAX_COLS 256
+#define TTY_MAX_ROWS 64
 #define TTY_CURSOR_HEIGHT 11
 
 typedef struct {
@@ -20,6 +18,9 @@ typedef struct {
     size_t xres;
     size_t yres;
     size_t stride;
+
+    size_t tty_cols;
+    size_t tty_rows;
 } tty_video_mode_t;
 
 typedef struct {
@@ -30,8 +31,8 @@ typedef struct {
 
 void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* font_buf);
 
-uint32_t tty_rows();
-uint32_t tty_cols();
+size_t tty_rows();
+size_t tty_cols();
 
 void tty_clear();
 void tty_scroll();
