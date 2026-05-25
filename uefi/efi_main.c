@@ -30,7 +30,7 @@ static __attribute__((naked)) void efi_set_ctrl_registers();
 static void efi_initialise_hm_pdpt();
 static void outb(uint16_t port, uint8_t data);
 
-void* memset(void* s, uint8_t c, size_t n);
+void* memset(void* s, int c, size_t n);
 static void* memmove(void* dst, const void* src, size_t n);
 
 static int str16len(const CHAR16* str);
@@ -157,7 +157,7 @@ static void outb(uint16_t port, uint8_t data) {
     __asm__ volatile("out dx, al" :: "d"(port), "a"(data));
 }
 
-void* memset(void* s, uint8_t c, size_t n){
+void* memset(void* s, int c, size_t n){
     __asm__ volatile(
         "rep stosb;"
         : "=D"(s), "=c"(n)
@@ -231,7 +231,7 @@ static int sputs(CHAR16* buf, const CHAR16* str) {
 }
 
 static int sprint_hex(CHAR16* buf, uint64_t n) {
-    static const CHAR16* chr = (CHAR16*)"0123456789abcdef";
+    static const CHAR16* chr = (CHAR16*)L"0123456789abcdef";
 
     CHAR16 strbuf[U64_MAX_HEX_DIGITS + 1];
     memset(strbuf, 0, sizeof(strbuf));
@@ -317,13 +317,8 @@ static void* efi_read_bsp_file(const CHAR16* path) {
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: OpenVolume failed with status = %x", status);
 
     EFI_FILE_HANDLE file;
-    esp_root->Open(
-        esp_root,
-        &file,
-        (CHAR16*)path,
-        EFI_FILE_MODE_READ,
-        EFI_FILE_READ_ONLY | EFI_FILE_HIDDEN | EFI_FILE_SYSTEM
-    );
+    status = esp_root->Open(esp_root, &file, (CHAR16*)path, EFI_FILE_MODE_READ, EFI_FILE_READ_ONLY | EFI_FILE_HIDDEN | EFI_FILE_SYSTEM);
+    panicif(status != EFI_SUCCESS, "UEFI: Fatal: Open failed with status = %x", status);
 
     EFI_GUID fi_guid = EFI_FILE_INFO_ID;
     size_t file_info_size = 0;
@@ -401,17 +396,20 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
 static efi_mmap_t efi_handoff() {
     EFI_STATUS status;
     EFI_MEMORY_DESCRIPTOR* memory_map_entries;
-    size_t memory_map_size = 0;
-    uint64_t map_key = 0, descriptor_size = 0;
+    size_t memory_map_size = 0, map_key = 0, descriptor_size = 0;
     uint32_t descriptor_version = 0;
+
     status = system_table->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
     panicif(status != EFI_BUFFER_TOO_SMALL, "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
 
-    status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, 2*memory_map_size, (void**)&memory_map_entries);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
+    do {
+        memory_map_size *= 2;
 
-    status = system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
+        status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map_entries);
+        panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
+
+        status = system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
+    } while (status != EFI_SUCCESS);
 
     status = system_table->BootServices->ExitBootServices(system_table, map_key);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: ExitBootServices failed with status = %x", status);

@@ -6,7 +6,7 @@
 
 #include "../arch/x86/vmm.h"
 
-void* memset(void* s, uint8_t c, size_t n){
+void* memset(void* s, int c, size_t n){
     if (n >= PAGE_SIZE_4KB) {
         __asm__ volatile(
             "rep stosb;"
@@ -67,7 +67,7 @@ int memcmp(const void* s1, const void* s2, size_t n) {
     return 0;
 }
 
-int strlen(const char* str) {
+size_t strlen(const char* str) {
     uint64_t i;
     for (i = 0; str[i] != '\0'; i++);
     return i;
@@ -92,6 +92,6 @@ int strncmp(const char* s1, const char* s2, size_t n) {
     return memcmp(s1, s2, 1 + (n1 < n2 ? n1 : n2));
 }
 
-char* strcat(char* restrict s1, char* restrict s2) {
+char* strcat(char* restrict s1, const char* restrict s2) {
     return strcpy(s1 + strlen(s1), s2) - strlen(s1);
 }
