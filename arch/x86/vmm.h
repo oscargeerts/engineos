@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <efi.h>
 
+#include "pmm.h"
+
 #include "../../uefi/efi_main.h"
 
 #define PT_SIZE 0x1000
@@ -47,12 +49,6 @@ typedef struct __attribute__((packed)) {
     uint32_t:16;
 } pf_err_code_t;
 
-typedef struct __attribute__((packed)) {
-    void* base;
-    uint64_t len;
-    uint32_t type;
-} mmap_entry_t;
-
 typedef union {
     uint64_t raw;
     struct __attribute__((packed)) {
@@ -86,15 +82,13 @@ typedef union {
     };
 } vaddr_t;
 
-typedef uintptr_t paddr_t;
-
 void PF_handler(pf_err_code_t err);
 
 void* get_vaddr(uint64_t paddr);
 pt_entry_t* get_pml4t();
 paddr_t get_paddr(void* vaddr_ptr);
 
-uint64_t VMM_initialise(efi_mmap_t* memory_map);
+int VMM_initialise(efi_mmap_t* memory_map);
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
 

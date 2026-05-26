@@ -11,7 +11,6 @@
 
 static void* get_vaddr_static(uint64_t paddr);
 static paddr_t get_paddr_static(void* vaddr_ptr);
-static uint64_t VMM_parse_EFI_memory_map(efi_mmap_t* memory_map);
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
 static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map);
 
@@ -89,43 +88,6 @@ paddr_t get_paddr(void* vaddr_ptr) {
     return frame + offset;
 }
 
-static uint64_t VMM_parse_EFI_memory_map(efi_mmap_t* memory_map) {
-    kernel_log("VMM: Parsing physical memory map:");
-
-    uint64_t phys_mem_size = 0, total_free = 0, total_reserved = 0;
-    for (size_t i = 0; i < memory_map->num_entries; i++) {
-        EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + memory_map->descriptor_size * i;
-
-        paddr_t base = (paddr_t)curr_entry->PhysicalStart;
-        paddr_t limit = base + curr_entry->NumberOfPages * PAGE_SIZE_4KB;
-        switch (curr_entry->Type) {
-            // Free or reclaimable memory
-            case EfiLoaderCode:
-            case EfiLoaderData:
-            case EfiBootServicesCode:
-            case EfiBootServicesData:
-            case EfiConventionalMemory:
-                total_free += (limit - base);
-                break;
-
-            // Reserved or inaccessible memory
-            case EfiRuntimeServicesCode:
-            case EfiRuntimeServicesData:
-            case EfiACPIMemoryNVS:
-            case EfiACPIReclaimMemory:
-            case EfiReservedMemoryType:
-            case EfiMemoryMappedIO:
-                total_reserved += limit - base;
-                break;
-        }
-
-        phys_mem_size = limit > phys_mem_size ? limit : phys_mem_size;
-    }
-
-    kernel_log("VMM: Total memory: %d bytes free (%d bytes reserved)", total_free, total_reserved);
-    return phys_mem_size;
-}
-
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size) {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t pdpt[PT_ENTRIES];
 
@@ -170,7 +132,7 @@ static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
     );
 }
 
-uint64_t VMM_initialise(efi_mmap_t* memory_map) {
+int VMM_initialise(efi_mmap_t* memory_map) {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t init_pml4t[PT_ENTRIES];
     static __attribute__((aligned(PT_SIZE))) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
 
@@ -187,8 +149,7 @@ uint64_t VMM_initialise(efi_mmap_t* memory_map) {
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    uint64_t phys_mem_size = VMM_parse_EFI_memory_map(memory_map);
-    VMM_remap_phys_mem(init_pml4t, (vaddr_t){.raw = VMM_PHYS_MEM_BASE}, phys_mem_size);
+    VMM_remap_phys_mem(init_pml4t, (vaddr_t){.raw = VMM_PHYS_MEM_BASE}, PMM_get_paddr_space_max());
 
     // Replace old page tables with new
     __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_static(init_pml4t)));
@@ -198,8 +159,7 @@ uint64_t VMM_initialise(efi_mmap_t* memory_map) {
     init_pml4t[0] = (pt_entry_t){};
 
     kernel_log("VMM: Initialised.");
-
-    return phys_mem_size;
+    return 0;
 }
 
 int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
