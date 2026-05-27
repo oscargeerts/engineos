@@ -5,7 +5,16 @@
 
 #include "../../uefi/efi_main.h"
 
+#define FRAME_SIZE 0x1000
+
 typedef uintptr_t paddr_t;
 
-size_t PMM_get_paddr_space_max();
-int PMM_initialise(efi_mmap_t* memory_map);
+typedef struct {
+    size_t total_bytes_free;
+    size_t total_bytes_reserved;
+
+    size_t total_frames;
+} pmm_state_t;
+
+pmm_state_t PMM_get_state();
+int PMM_initialise(boot_info_t* boot_info);

@@ -1,7 +1,7 @@
 ENTRY(kernel_main)
-MEMORY {
-    ROM (rwx): ORIGIN = 0xffffffff80000000, LENGTH = 2047M
-}
+
+MEMORY {ROM (rwx): ORIGIN = 0xffffffff80000000, LENGTH = 2048M}
+
 SECTIONS {
     . = 0xffffffff80000000;
 

@@ -8,6 +8,8 @@
 #include "../kernel/debug.h"
 #include "../kernel/elf.h"
 
+#include "../arch/x86/vmm.h"
+
 #if ENABLE_LOGGING
 #define uefi_log(fmt, ...) do { \
     ulprintf(L##fmt __VA_OPT__(,) __VA_ARGS__); \
@@ -423,6 +425,7 @@ static efi_mmap_t efi_handoff() {
 }
 
 static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+    size_t max_addr = 0;
     elf_phdr_t* curr_phdr;
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
         curr_phdr = phdrs + i;
@@ -432,8 +435,12 @@ static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs
         void* file_addr = kernelbuf + curr_phdr->offset;
         memset(load_addr, 0, curr_phdr->memsz);
         memmove(load_addr, file_addr, curr_phdr->filesz);
+
+        size_t limit = (size_t)load_addr + curr_phdr->memsz - VMM_KERNEL_BASE_ADDR;
+        max_addr = (limit > max_addr) ? limit : max_addr;
     }
 
+    boot_info->kernel_static_size = max_addr;
     return 0;
 }
 

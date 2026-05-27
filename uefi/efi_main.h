@@ -23,6 +23,9 @@ typedef struct __attribute__((packed)) {
     EFI_SYSTEM_TABLE* system_table;
     efi_mmap_t memory_map;
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode;
+
+    size_t kernel_static_size;
+
     void* font;
 } boot_info_t;
 

@@ -10,7 +10,7 @@
 
 static int PMM_parse_EFI_memory_map(efi_mmap_t* memory_map);
 
-static size_t paddr_space_max = 0, total_bytes_free = 0, total_bytes_reserved = 0;
+static pmm_state_t PMM_state;
 
 static int PMM_parse_EFI_memory_map(efi_mmap_t* memory_map) {
     kernel_log("PMM: Parsing physical memory map:");
@@ -18,8 +18,11 @@ static int PMM_parse_EFI_memory_map(efi_mmap_t* memory_map) {
     for (size_t i = 0; i < memory_map->num_entries; i++) {
         EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + memory_map->descriptor_size * i;
 
-        paddr_t base = (paddr_t)curr_entry->PhysicalStart;
-        paddr_t limit = base + curr_entry->NumberOfPages * PAGE_SIZE_4KB;
+        PMM_state.total_frames += curr_entry->NumberOfPages;
+
+        kernel_log("%x-%x (%d) (%d)",
+                curr_entry->PhysicalStart, curr_entry->PhysicalStart + curr_entry->NumberOfPages*FRAME_SIZE, curr_entry->Type, curr_entry->NumberOfPages);
+
         switch (curr_entry->Type) {
             // Free or reclaimable memory
             case EfiLoaderCode:
@@ -27,7 +30,7 @@ static int PMM_parse_EFI_memory_map(efi_mmap_t* memory_map) {
             case EfiBootServicesCode:
             case EfiBootServicesData:
             case EfiConventionalMemory:
-                total_bytes_free += (limit - base);
+                PMM_state.total_bytes_free += curr_entry->NumberOfPages * FRAME_SIZE;
                 break;
 
             // Reserved or inaccessible memory
@@ -37,25 +40,23 @@ static int PMM_parse_EFI_memory_map(efi_mmap_t* memory_map) {
             case EfiACPIReclaimMemory:
             case EfiReservedMemoryType:
             case EfiMemoryMappedIO:
-                total_bytes_reserved += limit - base;
+                PMM_state.total_bytes_reserved += curr_entry->NumberOfPages * FRAME_SIZE;
                 break;
         }
-
-        paddr_space_max = limit > paddr_space_max ? limit : paddr_space_max;
     }
 
-    kernel_log("PMM: Total memory: %d bytes free (%d bytes reserved)", total_bytes_free, total_bytes_reserved);
+    kernel_log("PMM: Total memory: %d bytes free (%d bytes reserved)", PMM_state.total_bytes_free, PMM_state.total_bytes_reserved);
     return 0;
 }
 
-size_t PMM_get_paddr_space_max() {
-    return paddr_space_max;
+pmm_state_t PMM_get_state() {
+    return PMM_state;
 }
 
-int PMM_initialise(efi_mmap_t* memory_map) {
+int PMM_initialise(boot_info_t* boot_info) {
     kernel_log("PMM: Initialising...");
 
-    PMM_parse_EFI_memory_map(memory_map);
+    PMM_parse_EFI_memory_map(&boot_info->memory_map);
 
     kernel_log("PMM: Initialised.");
     return 0;

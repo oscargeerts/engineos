@@ -88,7 +88,7 @@ paddr_t get_paddr(void* vaddr_ptr) {
     return frame + offset;
 }
 
-static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size) {
+static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_frames) {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t pdpt[PT_ENTRIES];
 
     kernel_log("VMM: Mapping physical memory starting at %x", vaddr);
@@ -96,12 +96,12 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_m
     pml4t[vaddr.pml4] = (pt_entry_t){.addr = get_paddr_static(pdpt) >> 12, .present = 1, .writable = 1};
 
     // Physical memory region
-    for (uint64_t i = 0; i < phys_mem_size >> 30; i++) {
+    for (uint64_t i = 0; i < num_frames >> 18; i++) {
         pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .size = 1};
     }
 
     // MMIO region; disable caching
-    for (uint64_t i = phys_mem_size >> 30; i < PT_ENTRIES; i++) {
+    for (uint64_t i = num_frames >> 18; i < PT_ENTRIES; i++) {
         pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .cache_disabled = 1, .size = 1};
     }
 }
@@ -149,7 +149,7 @@ int VMM_initialise(efi_mmap_t* memory_map) {
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    VMM_remap_phys_mem(init_pml4t, (vaddr_t){.raw = VMM_PHYS_MEM_BASE}, PMM_get_paddr_space_max());
+    VMM_remap_phys_mem(init_pml4t, (vaddr_t){.raw = VMM_PHYS_MEM_BASE}, PMM_get_state().total_frames);
 
     // Replace old page tables with new
     __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_static(init_pml4t)));
