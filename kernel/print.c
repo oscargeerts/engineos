@@ -159,6 +159,7 @@ int vsprintf(char* buf, const char* fmt, va_list args) {
             case 'd': len += sprint_decimal(buf + len, va_arg(args, int64_t)); break;
             case 'x': len += sprint_hex(buf + len, va_arg(args, uint64_t)); break;
             case 's': len += sputs(buf + len, va_arg(args, const char*)); break;
+            case '%': len += sputc(buf + len, '%');
         }
         i++;
     }

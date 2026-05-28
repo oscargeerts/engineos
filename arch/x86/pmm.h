@@ -7,6 +7,9 @@
 
 #define FRAME_SIZE 0x1000
 
+#define PMM_KERNEL_PADDR_LIMIT (1ull<<31)
+#define PMM_NUM_KERNEL_FRAMES (PMM_KERNEL_PADDR_LIMIT >> 12)
+
 typedef uintptr_t paddr_t;
 
 typedef struct {
