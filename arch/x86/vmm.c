@@ -14,6 +14,8 @@ static paddr_t get_paddr_static(void* vaddr_ptr);
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
 static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map);
 
+static pt_entry_t* VMM_map_page_table(pt_entry_t* location, pt_entry_t flags);
+
 void PF_handler(pf_err_code_t err) {
     volatile vaddr_t vaddr;
     __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
@@ -162,12 +164,20 @@ int VMM_initialise(efi_mmap_t* memory_map) {
     return 0;
 }
 
+static pt_entry_t* VMM_map_page_table(pt_entry_t* location, pt_entry_t flags) {
+    paddr_t new_pdpt = PMM_alloc_kernel_frames(1);
+    memset(get_vaddr(new_pdpt), 0, PAGE_SIZE_4KB);
+
+    *location = (pt_entry_t){.raw = (new_pdpt | flags.raw)};
+
+    return get_vaddr(new_pdpt);
+}
+
 int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
     pt_entry_t* pml4t = get_pml4t();
 
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
-    // TODO: Fix this and the others dynamically.  Requires PMM.
-    errorif(pdpt == NULL, "VMM: Cannot map paddr %x to vaddr %x: Page Directory Pointer Table not found.", paddr, vaddr.raw);
+    if (pdpt == VADDR_NULL) pdpt = VMM_map_page_table(pml4t + vaddr.pml4, flags);
 
     if (size == PAGE_SIZE_1GB) {
         flags.size = 1;
@@ -176,7 +186,7 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
     }
 
     pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
-    errorif(pdt == NULL, "VMM: Cannot map paddr %x to vaddr %x: Page Directory Table not found.", paddr, vaddr.raw);
+    if (pdt == VADDR_NULL) pdt = VMM_map_page_table(pdpt + vaddr.pdp, flags);
 
     if (size == PAGE_SIZE_2MB) {
         flags.size = 1;
@@ -185,10 +195,10 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
     }
 
     pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
-    errorif(pt == NULL, "VMM: Cannot map paddr %x to vaddr %x: Page Table not found.", paddr, vaddr.raw);
+    if (pt == VADDR_NULL) pt = VMM_map_page_table(pdt + vaddr.pd, flags);
 
     flags.size = 0;
-    pdt[vaddr.pd].raw = paddr | flags.raw;
+    pt[vaddr.pt].raw = paddr | flags.raw;
     return 0;
 }
 
@@ -212,15 +222,4 @@ void* VMM_map_framebuffer(paddr_t fb_paddr) {
     };
 
     return fb_base.ptr;
-}
-
-// TODO: This shoudn't be a special case.  Requires functional VMM_map_page()
-int VMM_map_task_space(pt_entry_t pdpt[PT_ENTRIES], pt_entry_t pdt[PT_ENTRIES], uint8_t progbuf[PAGE_SIZE_2MB]) {
-    pt_entry_t* pml4t = get_pml4t();
-
-    pml4t[0] = (pt_entry_t){.addr = get_paddr(pdpt) >> 12, .present = 1, .writable = 1, .usermode = 1};
-    pdpt[0] = (pt_entry_t){.addr = get_paddr(pdt) >> 12, .present = 1, .writable = 1, .usermode = 1};
-    pdt[2] = (pt_entry_t){.addr = get_paddr(progbuf) >> 12, .present = 1, .writable = 1, .usermode = 1, .size = 1};
-
-    return 0;
 }

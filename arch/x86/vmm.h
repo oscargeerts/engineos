@@ -13,6 +13,7 @@
 #define PT_NUM_PDTS 0x4
 
 #define VMM_PHYS_MEM_BASE 0xffff800000000000
+#define VADDR_NULL ((void*)VMM_PHYS_MEM_BASE)
 #define VMM_FRAMEBUFFER_BASE 0xffffffff00000000
 #define VMM_KERNEL_BASE_ADDR 0xffffffff80000000
 
@@ -93,5 +94,3 @@ int VMM_initialise(efi_mmap_t* memory_map);
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
 
 void* VMM_map_framebuffer(paddr_t fb_paddr);
-
-int VMM_map_task_space(pt_entry_t pdpt[PT_ENTRIES], pt_entry_t pdt[PT_ENTRIES], uint8_t progbuf[PAGE_SIZE_2MB]);

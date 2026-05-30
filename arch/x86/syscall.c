@@ -84,8 +84,9 @@ uint64_t sys_exec(const char* path, int argc, char** argv) {
     void* entry = (void*)elf_load_file(progbuf, filebuf, path);
     errorif((uint64_t)entry == -1ULL, "EXEC: Could not execute %s.", path);
 
-    static pt_entry_t __attribute__((aligned(PT_SIZE))) pdpt[PT_ENTRIES], pdt[PT_ENTRIES];
-    VMM_map_task_space(pdpt, pdt, progbuf);
+    //static pt_entry_t __attribute__((aligned(PT_SIZE))) pdpt[PT_ENTRIES], pdt[PT_ENTRIES];
+    //VMM_map_task_space(pdpt, pdt, progbuf);
+    VMM_map_page(get_paddr(progbuf), (vaddr_t){.raw = 0x400000}, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_2MB);
 
     char** new_argv = (char**)(progbuf + 0x100000);
     char* curr = (char*)progbuf + 0x101000;

@@ -139,13 +139,6 @@ int PMM_initialise(boot_info_t* boot_info) {
 
     PMM_parse_EFI_memory_map(boot_info);
 
-    paddr_t new1 = PMM_alloc_kernel_frames(16);
-    paddr_t new2 = PMM_alloc_kernel_frames(1);
-    PMM_free_kernel_frames(new2, 1);
-    paddr_t new3 = PMM_alloc_kernel_frames(2);
-    paddr_t new4 = PMM_alloc_kernel_frames(524288);
-    kernel_log("%x %x %x %x", new1, new2, new3, new4);
-
     kernel_log("PMM: Initialised.");
     return 0;
 }
