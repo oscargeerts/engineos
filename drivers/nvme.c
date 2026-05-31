@@ -37,10 +37,12 @@ static void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
 
-    uint64_t addr = (bar1 << 32) | (bar0 & 0xfffffff0);
+    uint64_t paddr = (bar1 << 32) | (bar0 & 0xfffffff0);
 
-    kernel_log("NVMe: Found base address at %x.", addr);
-    return get_vaddr(addr);
+    kernel_log("NVMe: Found base address at %x.", paddr);
+
+    VMM_map_page(paddr, (vaddr_t){.ptr = get_vaddr(paddr)}, (pt_entry_t){.present = 1, .writable = 1, .cache_disabled = 1}, PAGE_SIZE_2MB);
+    return get_vaddr(paddr);
 }
 
 static void nvme_disable_controller() {

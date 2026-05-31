@@ -101,11 +101,6 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_fram
     for (uint64_t i = 0; i < num_frames >> 18; i++) {
         pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .size = 1};
     }
-
-    // MMIO region; disable caching
-    for (uint64_t i = num_frames >> 18; i < PT_ENTRIES; i++) {
-        pdpt[i] = (pt_entry_t){.addr = i << 18, .present = 1, .writable = 1, .cache_disabled = 1, .size = 1};
-    }
 }
 
 static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
@@ -174,14 +169,15 @@ static pt_entry_t* VMM_map_page_table(pt_entry_t* location, pt_entry_t flags) {
 }
 
 int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
-    pt_entry_t* pml4t = get_pml4t();
+    kernel_log("VMM: Mapping physical address %x to virtual address %x.", paddr, vaddr);
 
+    pt_entry_t* pml4t = get_pml4t();
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
     if (pdpt == VADDR_NULL) pdpt = VMM_map_page_table(pml4t + vaddr.pml4, flags);
 
     if (size == PAGE_SIZE_1GB) {
         flags.size = 1;
-        pdpt[vaddr.pdp].raw = paddr | flags.raw;
+        pdpt[vaddr.pdp].raw = (paddr & ~(PAGE_SIZE_1GB-1)) | flags.raw;
         return 0;
     }
 
@@ -190,7 +186,7 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
 
     if (size == PAGE_SIZE_2MB) {
         flags.size = 1;
-        pdt[vaddr.pd].raw = paddr | flags.raw;
+        pdt[vaddr.pd].raw = (paddr & ~(PAGE_SIZE_2MB-1)) | flags.raw;
         return 0;
     }
 
@@ -198,7 +194,7 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
     if (pt == VADDR_NULL) pt = VMM_map_page_table(pdt + vaddr.pd, flags);
 
     flags.size = 0;
-    pt[vaddr.pt].raw = paddr | flags.raw;
+    pt[vaddr.pt].raw = (paddr & ~(PAGE_SIZE_4KB-1)) | flags.raw;
     return 0;
 }
 
