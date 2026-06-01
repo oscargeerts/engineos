@@ -26,13 +26,8 @@ static volatile xhc_opp_regs_t* xhc_opp_regs = NULL;
 static volatile xhc_runtime_regs_t* xhc_runtime_regs = NULL;
 static volatile xhc_db_t* xhc_doorbells = NULL;
 
-static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_dcbaa[XHC_MAX_DEVS + 1];
-
-// TODO write physical memory allocator and determine this at boot-time
-#if XHC_SCRATCHPAD_BUFS
-static __attribute__((aligned(XHC_PAGE_SIZE))) uint8_t xhc_scratchpad_bufs[XHC_SCRATCHPAD_BUFS * XHC_PAGE_SIZE];
-static __attribute__((aligned(XHC_PAGE_SIZE))) paddr_t xhc_scratchpad_paddrs[XHC_SCRATCHPAD_BUFS];
-#endif
+static paddr_t* xhc_dcbaa = NULL;
+static __attribute__((aligned(PAGE_SIZE_4KB))) xhc_erst_entry_t xhc_erst;
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_SIZE];
 static xhc_trb_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
@@ -40,7 +35,6 @@ static xhc_trb_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs =
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_SIZE];
 static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
 
-static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_erst_entry_t event_ring_segment_table;
 
 static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
@@ -88,16 +82,23 @@ static void xhc_initialise_opp_regs() {
 }
 
 static void xhc_initialise_dcbaa() {
-    // TODO write physical memory allocator and determine this at boot-time
-#if XHC_SCRATCHPAD_BUFS
-    for (int i = 0; i < XHC_SCRATCHPAD_BUFS; i++) {
-        xhc_scratchpad_paddrs[i] = get_paddr((void*)xhc_scratchpad_bufs + i*XHC_PAGE_SIZE);
+    paddr_t xhc_dcbaa_paddr = PMM_alloc_kernel_frames(1);
+    xhc_dcbaa = get_vaddr(xhc_dcbaa_paddr);
+
+    size_t xhc_scratchpad_bufs = (xhc_cap_regs->hcsparams2.max_scratchpad_bufs_hi << 5) + xhc_cap_regs->hcsparams2.max_scratchpad_bufs_lo;
+
+    if (xhc_scratchpad_bufs) {
+        paddr_t xhc_scratchpad_array_frame = PMM_alloc_kernel_frames(1);
+
+        paddr_t* xhc_scratchpad_array = get_vaddr(xhc_scratchpad_array_frame);
+        for (size_t i = 0; i < xhc_scratchpad_bufs; i++) {
+            xhc_scratchpad_array[i] = PMM_alloc_kernel_frames(1);
+        }
+
+        xhc_dcbaa[0] = xhc_scratchpad_array_frame;
     }
 
-    xhc_dcbaa[0] = get_paddr(xhc_scratchpad_paddrs);
-#endif
-
-    xhc_opp_regs->dcbaap = get_paddr(xhc_dcbaa);
+    xhc_opp_regs->dcbaap = xhc_dcbaa_paddr;
 
     kernel_log("USB: Initialised DCBAA at %x", xhc_dcbaa);
 }
@@ -123,7 +124,7 @@ static void xhc_initialise_interrupts() {
     xhc_opp_regs->usbsts.eint = 1;
 
     // Clear all pending interrupts from BIOS
-    for (int i = 0; i < XHC_MAX_INTRS; i++) {
+    for (int i = 0; i < xhc_cap_regs->hcsparams1.maxintrs; i++) {
         if (xhc_runtime_regs->irs[i].iman.ip == 0) continue;
 
         xhc_runtime_regs->irs[i].iman.ip = 0;
@@ -136,12 +137,12 @@ static void xhc_initialise_interrupts() {
 }
 
 static void xhc_initialise_event_ring() {
-    event_ring_segment_table.segment_base_address = get_paddr(event_ring.buf);
-    event_ring_segment_table.ring_segment_size = XHC_EVENT_RING_SIZE;
+    xhc_erst.segment_base_address = get_paddr(event_ring.buf);
+    xhc_erst.ring_segment_size = XHC_EVENT_RING_SIZE;
 
     xhc_runtime_regs->irs[0].erstsz = 1;
     xhc_runtime_regs->irs[0].erdp.raw = get_paddr(event_ring.buf);
-    xhc_runtime_regs->irs[0].erstba = get_paddr((void*)&event_ring_segment_table);
+    xhc_runtime_regs->irs[0].erstba = get_paddr((void*)&xhc_erst);
 
     kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
 }

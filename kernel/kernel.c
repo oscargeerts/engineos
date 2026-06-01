@@ -55,6 +55,7 @@ __attribute__ ((noreturn)) void shutdown() {
     // TODO: This doesn't work after VMM initialisation; need to
     // pass new memory map to UEFI and call SetVirtualAddressMap
     efi_system_table->RuntimeServices->ResetSystem(EfiResetShutdown, EFI_SUCCESS, 0, NULL);
+
     die();
 }
 

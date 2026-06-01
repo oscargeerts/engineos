@@ -6,19 +6,8 @@
 
 #include "../arch/x86/vmm.h"
 
-#define XHC_MAX_DEVS 256
-#define XHC_MAX_INTRS 1024
-
 #define XHC_CMD_RING_SIZE 256
 #define XHC_EVENT_RING_SIZE 256
-
-// TODO write physical memory allocator and determine these at boot-time
-#define XHC_PAGE_SIZE 8192
-#if QEMU
-#define XHC_SCRATCHPAD_BUFS 0
-#else
-#define XHC_SCRATCHPAD_BUFS 34
-#endif
 
 #define XHC_TRB_ID_NONE 0
 #define XHC_TRB_ID_LINK 6
@@ -267,7 +256,7 @@ typedef struct {
     uint32_t:32;
     uint32_t:32;
 
-    xhc_interupt_regs_t irs[XHC_MAX_INTRS];
+    xhc_interupt_regs_t irs[];
 } xhc_runtime_regs_t;
 
 typedef struct {

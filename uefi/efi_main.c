@@ -420,7 +420,6 @@ static efi_mmap_t efi_handoff() {
         .entries = memory_map_entries,
         .num_entries = memory_map_size / descriptor_size,
         .descriptor_size = descriptor_size,
-        .descriptor_version = descriptor_version
     };
 }
 

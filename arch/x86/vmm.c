@@ -104,16 +104,13 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_fram
 }
 
 static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
-    static __attribute__((aligned(0x1000))) EFI_MEMORY_DESCRIPTOR new_mmap[MAX_EFI_RUNTIME_REGIONS] = {};
     int num_new_entries = 0;
 
     for (size_t i = 0; i < memory_map->num_entries; i++) {
         EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + i * memory_map->descriptor_size;
-        EFI_MEMORY_DESCRIPTOR* new_entry = (void*)new_mmap + num_new_entries * memory_map->descriptor_size;
+        EFI_MEMORY_DESCRIPTOR* new_entry = (void*)memory_map->entries + num_new_entries * memory_map->descriptor_size;
 
-        if (curr_entry->Type != EfiRuntimeServicesCode &&
-            curr_entry->Type != EfiRuntimeServicesData)
-            continue;
+        if (!(curr_entry->Attribute & EFI_MEMORY_RUNTIME)) continue;
 
         // Found runtime memory region; copy to buffer and update virtual address
         *new_entry = *curr_entry;
@@ -121,11 +118,11 @@ static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
         num_new_entries++;
     }
 
-    efi_system_table->RuntimeServices->SetVirtualAddressMap(
+    EFI_STATUS status = efi_system_table->RuntimeServices->SetVirtualAddressMap(
         num_new_entries * memory_map->descriptor_size,
         memory_map->descriptor_size,
-        memory_map->descriptor_version,
-        new_mmap
+        EFI_MEMORY_DESCRIPTOR_VERSION,
+        memory_map->entries
     );
 }
 
