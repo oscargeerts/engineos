@@ -43,7 +43,7 @@ static int sputc(CHAR16* buf, const CHAR16 chr);
 static int sputs(CHAR16* buf, const CHAR16* str);
 
 static int sprint_hex(CHAR16* buf, uint64_t n);
-static int sprint_decimal(CHAR16* buf, int64_t n);
+static int sprint_decimal(CHAR16* buf, uint64_t n);
 
 static int sprintf(CHAR16* buf, const CHAR16* fmt, ...);
 
@@ -248,12 +248,11 @@ static int sprint_hex(CHAR16* buf, uint64_t n) {
     return str16len(strbuf);
 }
 
-static int sprint_decimal(CHAR16* buf, int64_t n) {
-    CHAR16 strbuf[U64_MAX_DECIMAL_DIGITS + 1];
-    memset(strbuf, 0, sizeof(strbuf));
+static int sprint_decimal(CHAR16* buf, uint64_t n) {
+    CHAR16 strbuf[U64_MAX_DECIMAL_DIGITS + 1] = {};
 
-    uint8_t is_negative = (n < 0);
-    int64_t magnitude = is_negative ? -n : n;
+    uint8_t is_negative = ((int64_t)n < 0);
+    uint64_t magnitude = is_negative ? (uint64_t)-n : (uint64_t)n;
 
     uint8_t idx = U64_MAX_DECIMAL_DIGITS - 1;
     do {
@@ -262,10 +261,7 @@ static int sprint_decimal(CHAR16* buf, int64_t n) {
         idx--;
     } while (magnitude);
 
-    if (is_negative) {
-        strbuf[idx] = L'-';
-        idx--;
-    }
+    if (is_negative) strbuf[idx] = L'-';
 
     sputs(buf, strbuf + idx + 1);
     return str16len(strbuf + idx + 1);

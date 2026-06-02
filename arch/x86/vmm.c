@@ -12,7 +12,7 @@
 static void* get_vaddr_static(uint64_t paddr);
 static paddr_t get_paddr_static(void* vaddr_ptr);
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
-static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map);
+static int VMM_update_EFI_memory_map(efi_mmap_t* memory_map);
 
 static pt_entry_t* VMM_map_page_table(pt_entry_t* location, pt_entry_t flags);
 
@@ -103,7 +103,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_fram
     }
 }
 
-static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
+static int VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
     int num_new_entries = 0;
 
     for (size_t i = 0; i < memory_map->num_entries; i++) {
@@ -114,7 +114,7 @@ static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
 
         // Found runtime memory region; copy to buffer and update virtual address
         *new_entry = *curr_entry;
-        new_entry->VirtualStart = new_entry->PhysicalStart | VMM_PHYS_MEM_BASE;
+        new_entry->VirtualStart = (size_t)get_vaddr(new_entry->PhysicalStart);
         num_new_entries++;
     }
 
@@ -124,6 +124,9 @@ static void VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
         EFI_MEMORY_DESCRIPTOR_VERSION,
         memory_map->entries
     );
+    errorif(EFI_ERROR(status), "VMM: Error: SetVirtualAddressMap failed with status %d", status & ~(1ull<<63));
+
+    return 0;
 }
 
 int VMM_initialise(efi_mmap_t* memory_map) {

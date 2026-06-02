@@ -17,7 +17,7 @@ static void kp_carriage_return();
 static void kp_backspace();
 
 static int sprint_hex(char* buf, uint64_t n);
-static int sprint_decimal(char* buf, int64_t n);
+static int sprint_decimal(char* buf, uint64_t n);
 
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
@@ -115,12 +115,12 @@ static int sprint_hex(char* buf, uint64_t n) {
     return strlen(strbuf);
 }
 
-static int sprint_decimal(char* buf, int64_t n) {
+static int sprint_decimal(char* buf, uint64_t n) {
     char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
     memset(strbuf, 0, U64_MAX_DECIMAL_DIGITS + 1);
 
-    uint8_t is_negative = (n < 0);
-    int64_t magnitude = is_negative ? -n : n;
+    uint8_t is_negative = ((int64_t)n < 0);
+    uint64_t magnitude = is_negative ? (uint64_t)-n : (uint64_t)n;
 
     uint8_t idx = U64_MAX_DECIMAL_DIGITS - 1;
     do {
@@ -129,10 +129,7 @@ static int sprint_decimal(char* buf, int64_t n) {
         idx--;
     } while (magnitude);
 
-    if (is_negative) {
-        strbuf[idx] = '-';
-        idx--;
-    }
+    if (is_negative) strbuf[idx] = '-';
 
     sputs(buf, strbuf + idx + 1);
     return strlen(strbuf + idx + 1);

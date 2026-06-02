@@ -49,8 +49,8 @@ void __attribute__((naked)) syscall_entry() {
 }
 
 uint64_t __attribute__((sysv_abi)) syscall(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9) {
-    volatile uint64_t vector = -1ULL;
-    __asm__ volatile ("mov %0, rax" :: "m"(vector));
+    volatile uint64_t vector;
+    __asm__ volatile ("mov %0, rax" : "=m"(vector));
 
     switch (vector) {
         case SYS_EXEC: return sys_exec((const char*)rdi, 0, (char**)rsi);

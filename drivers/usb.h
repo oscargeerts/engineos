@@ -19,6 +19,8 @@
 
 #define XHC_EVENT_CC_SUCCESS 1
 
+#define XHC_CMD_RING_DB 0
+
 typedef union {
     uint32_t raw;
     struct {

@@ -157,13 +157,16 @@ int xhc_send_controller_command(xhc_trb_t* trb) {
 
     cmd_ring_buf[cmd_ring.tail++] = *trb;
 
-    xhc_doorbells[0] = (xhc_db_t){};
+    xhc_doorbells[XHC_CMD_RING_DB] = (xhc_db_t){};
 
     kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
-    while (!event_ring_buf[0].control.trb_type) __asm__ volatile("pause":::"memory");
+    while (!event_ring_buf[event_ring.tail].control.trb_type) __asm__ volatile("pause":::"memory");
 
-    uint8_t cc = ((xhc_command_completion_event_trb*)event_ring_buf)[0].completion_code;
+    xhc_command_completion_event_trb* completion = (xhc_command_completion_event_trb*)event_ring_buf + event_ring.tail;
+    uint8_t cc = completion->completion_code;
     errorif(cc != XHC_EVENT_CC_SUCCESS, "USB: xHC command failed with completion code %d", cc);
+
+    event_ring.tail++;
 
     if (cmd_ring.tail == XHC_CMD_RING_SIZE - 1) {
         cmd_ring.rcs ^= 1;
