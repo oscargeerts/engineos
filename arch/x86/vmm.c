@@ -9,8 +9,6 @@
 #include "../../kernel/memory.h"
 #include "../../kernel/print.h"
 
-static void* get_vaddr_static(uint64_t paddr);
-static paddr_t get_paddr_static(void* vaddr_ptr);
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
 static int VMM_update_EFI_memory_map(efi_mmap_t* memory_map);
 
@@ -45,11 +43,11 @@ void PF_handler(pf_err_code_t err) {
     die();
 }
 
-static void* get_vaddr_static(uint64_t paddr) {
+void* get_vaddr_kernel(uint64_t paddr) {
     return (void*)(paddr | VMM_KERNEL_BASE_ADDR);
 }
 
-static paddr_t get_paddr_static(void* vaddr_ptr) {
+paddr_t get_paddr_kernel(void* vaddr_ptr) {
     return (uint64_t)vaddr_ptr & ~VMM_KERNEL_BASE_ADDR;
 }
 
@@ -95,7 +93,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_fram
 
     kernel_log("VMM: Mapping physical memory starting at %x", vaddr);
 
-    pml4t[vaddr.pml4] = (pt_entry_t){.addr = get_paddr_static(pdpt) >> 12, .present = 1, .writable = 1};
+    pml4t[vaddr.pml4] = (pt_entry_t){.addr = get_paddr_kernel(pdpt) >> 12, .present = 1, .writable = 1};
 
     // Physical memory region
     for (uint64_t i = 0; i < num_frames >> 18; i++) {
@@ -142,14 +140,14 @@ int VMM_initialise(efi_mmap_t* memory_map) {
     vaddr_t kernel_base = {.raw = VMM_KERNEL_BASE_ADDR};
     memcpy(init_pml4t, pml4t, PT_SIZE);
     memcpy(init_kernel_pdpt, (void*)(pml4t[kernel_base.pml4].raw & PT_ENTRY_ADDR_MASK), PT_SIZE);
-    init_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_static(init_kernel_pdpt) >> 12, .present = 1, .writable = 1};
+    init_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_kernel(init_kernel_pdpt) >> 12, .present = 1, .writable = 1};
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
     VMM_remap_phys_mem(init_pml4t, (vaddr_t){.raw = VMM_PHYS_MEM_BASE}, PMM_get_state().total_frames);
 
     // Replace old page tables with new
-    __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_static(init_pml4t)));
+    __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_kernel(init_pml4t)));
     VMM_update_EFI_memory_map(memory_map);
 
     // Remove initial identity mapping
@@ -160,7 +158,7 @@ int VMM_initialise(efi_mmap_t* memory_map) {
 }
 
 static pt_entry_t* VMM_map_page_table(pt_entry_t* location, pt_entry_t flags) {
-    paddr_t new_pdpt = PMM_alloc_kernel_frames(1);
+    paddr_t new_pdpt = PMM_alloc_frames(1);
     memset(get_vaddr(new_pdpt), 0, PAGE_SIZE_4KB);
 
     *location = (pt_entry_t){.raw = (new_pdpt | flags.raw)};

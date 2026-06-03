@@ -9,43 +9,45 @@
 
 #include "../../uefi/efi_main.h"
 
-static void PMM_set_kernel_frame_used(size_t frame);
-static void PMM_set_kernel_frame_unused(size_t frame);
-static size_t PMM_get_kernel_frame_status(size_t frame);
-static size_t PMM_get_contiguous_kernel_frames(size_t n);
+static void PMM_set_frame_used(size_t frame);
+static void PMM_set_frame_unused(size_t frame);
+static size_t PMM_get_frame_status(size_t frame);
+static size_t PMM_get_contiguous_frames(size_t n);
 
-static void PMM_initialise_kernel_frame_bitmap();
+static size_t PMM_get_total_frames(boot_info_t* boot_info);
+
+static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry);
 static int PMM_parse_EFI_memory_map(boot_info_t* boot_info);
 
-static pmm_state_t PMM_state;
+static int PMM_initialise_memory_frame_bitmap(boot_info_t* boot_info);
 
-static size_t kernel_frame_bitmap[PMM_NUM_KERNEL_BITMAP_ENTRIES];
+static pmm_state_t PMM_state;
 
 pmm_state_t PMM_get_state() {
     return PMM_state;
 }
 
-static void PMM_set_kernel_frame_used(size_t frame) {
-    kernel_frame_bitmap[frame / 64] |= (1ULL << (frame % 64));
+static void PMM_set_frame_used(size_t frame) {
+    PMM_state.frame_bitmap[frame / (8*sizeof(size_t))] |= (1ULL << (frame % (8*sizeof(size_t))));
 }
 
-static void PMM_set_kernel_frame_unused(size_t frame) {
-    kernel_frame_bitmap[frame / 64] &= ~(1ULL << (frame % 64));
+static void PMM_set_frame_unused(size_t frame) {
+    PMM_state.frame_bitmap[frame / (8*sizeof(size_t))] &= ~(1ULL << (frame % (8*sizeof(size_t))));
 }
 
-static size_t PMM_get_kernel_frame_status(size_t frame) {
-    return kernel_frame_bitmap[frame / 64] >> frame & 1;
+static size_t PMM_get_frame_status(size_t frame) {
+    return PMM_state.frame_bitmap[frame / (8*sizeof(size_t))] >> frame & 1;
 }
 
-static size_t PMM_get_contiguous_kernel_frames(size_t n) {
-    if (n >= PMM_NUM_KERNEL_FRAMES) return -1;
+static size_t PMM_get_contiguous_frames(size_t n) {
+    if (n >= PMM_state.total_frames) return -1;
 
-    for (size_t i = 0; i <= PMM_NUM_KERNEL_FRAMES - n; i++) {
-        if (PMM_get_kernel_frame_status(i)) continue;
+    for (size_t i = PMM_state.first_free_frame; i <= PMM_state.total_frames - n; i++) {
+        if (PMM_get_frame_status(i)) continue;
 
         int found = 1;
         for (size_t j = 1; j < n; j++) {
-            found &= (PMM_get_kernel_frame_status(i+j) != 1);
+            found &= (PMM_get_frame_status(i+j) != 1);
         }
         if (found) return i;
     }
@@ -53,38 +55,76 @@ static size_t PMM_get_contiguous_kernel_frames(size_t n) {
     return -1;
 }
 
-paddr_t PMM_alloc_kernel_frames(size_t n) {
-    size_t base_frame = PMM_get_contiguous_kernel_frames(n);
+paddr_t PMM_alloc_frames(size_t n) {
+    size_t base_frame = PMM_get_contiguous_frames(n);
 
     // This may be caused by fragmentation.  TODO attempt to resolve if possible.
     errorif(base_frame == -1ULL, "PMM: Fatal: Out of memory.  Cannot allocate frame.");
 
     for (size_t i = 0; i < n; i++) {
-        PMM_set_kernel_frame_used(base_frame + i);
+        PMM_set_frame_used(base_frame + i);
     }
+
+    PMM_state.first_free_frame = PMM_get_contiguous_frames(1);
 
     return base_frame << 12;
 }
 
-void PMM_free_kernel_frames(paddr_t base, size_t n) {
-    size_t frame = base >> 12;
+void PMM_free_frames(paddr_t base, size_t n) {
+    size_t base_frame = base >> 12;
 
     for (size_t i = 0; i < n; i++) {
-        PMM_set_kernel_frame_unused(frame + i);
+        PMM_set_frame_unused(base_frame + i);
     }
+
+    if (base_frame < PMM_state.first_free_frame) PMM_state.first_free_frame = base_frame;
 }
 
-static void PMM_initialise_kernel_frame_bitmap() {
-    kernel_log("PMM: Initialising kernel frame allocation bitmap...");
+static size_t PMM_get_total_frames(boot_info_t* boot_info) {
+    efi_mmap_t* memory_map = &boot_info->memory_map;
 
-    // Set all pages to allocated state; free pages will be noted when parsing EFI memory map
-    memset(kernel_frame_bitmap, 0xff, sizeof(kernel_frame_bitmap));
+    size_t max_paddr = 0;
+    for (size_t i = 0; i < memory_map->num_entries; i++) {
+        EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + memory_map->descriptor_size * i;
+        size_t limit = curr_entry->PhysicalStart + curr_entry->NumberOfPages*FRAME_SIZE;
+
+        max_paddr = limit > max_paddr ? limit : max_paddr;
+    }
+
+    return max_paddr >> 12;
 }
 
-static int PMM_parse_EFI_memory_region(boot_info_t* boot_info, EFI_MEMORY_DESCRIPTOR* entry) {
+static int PMM_allocate_frame_bitmap(boot_info_t* boot_info) {
+    kernel_log("PMM: Allocating allocation frame bitmap...");
+    efi_mmap_t* memory_map = &boot_info->memory_map;
+
+    // (max_paddr / 4096) total frames; each frame in bitmap can record 4096*8 = 32768 frames
+    PMM_state.frame_bitmap_length_frames = ((PMM_state.total_frames >> 12) >> 3) + 1;
+
     size_t kernel_static_size = boot_info->kernel_static_size;
+    for (size_t i = 0; i < memory_map->num_entries; i++) {
+        EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + memory_map->descriptor_size * i;
+        size_t base = curr_entry->PhysicalStart, limit = curr_entry->PhysicalStart + curr_entry->NumberOfPages*FRAME_SIZE;
 
-    size_t base = entry->PhysicalStart, limit = entry->PhysicalStart + entry->NumberOfPages*FRAME_SIZE;
+        // We need low memory here because VMM hasn't mapped physical address space yet.
+        if (base < kernel_static_size || limit > PMM_KERNEL_PADDR_LIMIT) continue;
+        if (curr_entry->Type != EfiLoaderCode && curr_entry->Type != EfiLoaderData &&
+            curr_entry->Type != EfiBootServicesCode && curr_entry->Type != EfiBootServicesData &&
+            curr_entry->Type != EfiConventionalMemory) continue;
+        if (curr_entry->NumberOfPages < PMM_state.frame_bitmap_length_frames) continue;
+
+        PMM_state.frame_bitmap = get_vaddr_kernel(base);
+        kernel_log("PMM: Memory frame allocation bitmap allocated at %x.", PMM_state.frame_bitmap);
+        return 0;
+    }
+
+    kernel_log("PMM: Fatal: Could not allocate memory frame allocation bitmap; out of memory.");
+    return -1;
+}
+
+static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry) {
+    size_t base = entry->PhysicalStart;
+
     switch (entry->Type) {
         // Free or reclaimable memory
         case EfiLoaderCode: case EfiLoaderData:
@@ -92,15 +132,11 @@ static int PMM_parse_EFI_memory_region(boot_info_t* boot_info, EFI_MEMORY_DESCRI
         case EfiConventionalMemory:
             PMM_state.total_bytes_free += entry->NumberOfPages * FRAME_SIZE;
 
-            if (base > kernel_static_size && limit <= PMM_KERNEL_PADDR_LIMIT) {
-                // Region resides in kernel pages; free entries in bitmap
-                for (size_t i = 0; i < entry->NumberOfPages; i++) {
-                    PMM_set_kernel_frame_unused((base >> 12) + i);
-                }
+            for (size_t i = 0; i < entry->NumberOfPages; i++) {
+                PMM_set_frame_unused((base >> 12) + i);
             }
 
             break;
-
         // Reserved or inaccessible memory
         case EfiRuntimeServicesCode: case EfiRuntimeServicesData:
         case EfiACPIMemoryNVS: case EfiACPIReclaimMemory:
@@ -116,18 +152,33 @@ static int PMM_parse_EFI_memory_map(boot_info_t* boot_info) {
     kernel_log("PMM: Parsing physical memory map...");
 
     efi_mmap_t* memory_map = &boot_info->memory_map;
-
     for (size_t i = 0; i < memory_map->num_entries; i++) {
         EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + memory_map->descriptor_size * i;
-        PMM_parse_EFI_memory_region(boot_info, curr_entry);
+        PMM_parse_EFI_memory_region(curr_entry);
     }
 
-    size_t used_kernel_frames = 0;
-    for (size_t i = 0; i < PMM_NUM_KERNEL_FRAMES; i++) {
-        used_kernel_frames += PMM_get_kernel_frame_status(i);
+    kernel_log("PMM: %d physical memory regions detected.", memory_map->num_entries);
+    return 0;
+}
+
+static int PMM_initialise_memory_frame_bitmap(boot_info_t* boot_info) {
+    kernel_log("PMM: Initialising memory frame allocation bitmap...");
+
+    memset(PMM_state.frame_bitmap, 0xff, PMM_state.total_frames / 8);
+    PMM_state.first_free_frame = -1ull;
+
+    PMM_parse_EFI_memory_map(boot_info);
+
+    // Kernel is loaded at 0x0, and frame bitmap is ostensibly allocated immediately after
+    for (size_t i = 0; i <= boot_info->kernel_static_size / FRAME_SIZE; i++) {
+        PMM_set_frame_used(i);
     }
 
-    kernel_log("PMM: %d/%d kernel pages used (%d%%)", used_kernel_frames, PMM_NUM_KERNEL_FRAMES, (used_kernel_frames*100)/PMM_NUM_KERNEL_FRAMES);
+    size_t frame_bitmap_base_frame = get_paddr_kernel(PMM_state.frame_bitmap) >> 12;
+    for (size_t i = 0; i < PMM_state.frame_bitmap_length_frames; i++) {
+        PMM_set_frame_used(frame_bitmap_base_frame + i);
+    }
+
     kernel_log("PMM: Total memory: %d bytes free (%d bytes reserved)", PMM_state.total_bytes_free, PMM_state.total_bytes_reserved);
     return 0;
 }
@@ -135,9 +186,11 @@ static int PMM_parse_EFI_memory_map(boot_info_t* boot_info) {
 int PMM_initialise(boot_info_t* boot_info) {
     kernel_log("PMM: Initialising...");
 
-    PMM_initialise_kernel_frame_bitmap();
+    PMM_state.total_frames = PMM_get_total_frames(boot_info);
 
-    PMM_parse_EFI_memory_map(boot_info);
+    PMM_allocate_frame_bitmap(boot_info);
+
+    PMM_initialise_memory_frame_bitmap(boot_info);
 
     kernel_log("PMM: Initialised.");
     return 0;
