@@ -6,6 +6,7 @@
 #include "debug.h"
 #include "elf.h"
 #include "memory.h"
+#include "panic.h"
 #include "pci.h"
 #include "print.h"
 #include "tty.h"
@@ -33,8 +34,7 @@ EFI_SYSTEM_TABLE* efi_system_table;
 
 __attribute__ ((noreturn)) void die() {
     kernel_log("SYSTEM: Dead.");
-    __asm__ volatile("cli; hlt");
-    __builtin_unreachable();
+    for (;;) __asm__ volatile("cli; hlt");
 }
 
 __attribute__ ((noreturn)) void reboot() {
@@ -91,6 +91,8 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 #if QEMU
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
+
+    panic("Success!");
 
     kernel_log("Kernel: Initialised.");
 

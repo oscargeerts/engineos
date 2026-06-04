@@ -19,6 +19,8 @@ static size_t PMM_get_total_frames(boot_info_t* boot_info);
 static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry);
 static int PMM_parse_EFI_memory_map(boot_info_t* boot_info);
 
+static int PMM_load_kernel_frame_allocations(boot_info_t* boot_info);
+
 static int PMM_initialise_memory_frame_bitmap(boot_info_t* boot_info);
 
 static pmm_state_t PMM_state;
@@ -65,6 +67,7 @@ paddr_t PMM_alloc_frames(size_t n) {
         PMM_set_frame_used(base_frame + i);
     }
 
+    PMM_state.first_free_frame = base_frame + n;
     PMM_state.first_free_frame = PMM_get_contiguous_frames(1);
 
     return base_frame << 12;
@@ -161,6 +164,25 @@ static int PMM_parse_EFI_memory_map(boot_info_t* boot_info) {
     return 0;
 }
 
+static int PMM_load_kernel_frame_allocations(boot_info_t* boot_info) {
+    // Kernel is loaded at physcial address 0x0
+    for (size_t i = 0; i <= boot_info->kernel_static_size / FRAME_SIZE; i++) {
+        PMM_set_frame_used(i);
+    }
+
+    // Frame bitmap ostensibly located after kernel BSS
+    size_t frame_bitmap_base_frame = get_paddr_kernel(PMM_state.frame_bitmap) >> 12;
+    for (size_t i = 0; i < PMM_state.frame_bitmap_length_frames; i++) {
+        PMM_set_frame_used(frame_bitmap_base_frame + i);
+    }
+
+    // Locate first free frame
+    PMM_state.first_free_frame = 0;
+    while (PMM_get_frame_status(++PMM_state.first_free_frame));
+
+    return 0;
+}
+
 static int PMM_initialise_memory_frame_bitmap(boot_info_t* boot_info) {
     kernel_log("PMM: Initialising memory frame allocation bitmap...");
 
@@ -168,16 +190,6 @@ static int PMM_initialise_memory_frame_bitmap(boot_info_t* boot_info) {
     PMM_state.first_free_frame = -1ull;
 
     PMM_parse_EFI_memory_map(boot_info);
-
-    // Kernel is loaded at 0x0, and frame bitmap is ostensibly allocated immediately after
-    for (size_t i = 0; i <= boot_info->kernel_static_size / FRAME_SIZE; i++) {
-        PMM_set_frame_used(i);
-    }
-
-    size_t frame_bitmap_base_frame = get_paddr_kernel(PMM_state.frame_bitmap) >> 12;
-    for (size_t i = 0; i < PMM_state.frame_bitmap_length_frames; i++) {
-        PMM_set_frame_used(frame_bitmap_base_frame + i);
-    }
 
     kernel_log("PMM: Total memory: %d bytes free (%d bytes reserved)", PMM_state.total_bytes_free, PMM_state.total_bytes_reserved);
     return 0;
@@ -191,6 +203,8 @@ int PMM_initialise(boot_info_t* boot_info) {
     PMM_allocate_frame_bitmap(boot_info);
 
     PMM_initialise_memory_frame_bitmap(boot_info);
+
+    PMM_load_kernel_frame_allocations(boot_info);
 
     kernel_log("PMM: Initialised.");
     return 0;
