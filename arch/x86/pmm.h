@@ -24,6 +24,7 @@ typedef struct {
 
 pmm_state_t PMM_get_state();
 
+paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment);
 paddr_t PMM_alloc_frames(size_t n);
 void PMM_free_frames(paddr_t base, size_t n);
 

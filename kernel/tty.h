@@ -4,9 +4,11 @@
 
 #include <efi.h>
 
+#include "../uefi/efi_main.h"
+
 #define NUM_PRINT_CHARS 95
 
-#define TTY_FONT_DATA_SIZE 0x55b98
+#define TTY_MAX_FONT_DATA_SIZE 0x100000
 
 #define TTY_PADDING 8
 #define TTY_MAX_COLS 256
@@ -29,7 +31,7 @@ typedef struct {
     uint32_t font_data[]; // sizeof(font_data) == glyph_width * glyph_height * PRINTABLE_CHARS * sizeof(uint32_t)
 } font_t;
 
-void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* font_buf);
+void tty_initialise(boot_info_t* boot_info);
 
 size_t tty_rows();
 size_t tty_cols();

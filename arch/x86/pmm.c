@@ -12,7 +12,7 @@
 static void PMM_set_frame_used(size_t frame);
 static void PMM_set_frame_unused(size_t frame);
 static size_t PMM_get_frame_status(size_t frame);
-static size_t PMM_get_contiguous_frames(size_t n);
+static size_t PMM_get_contiguous_frames(size_t n, size_t alignment);
 
 static size_t PMM_get_total_frames(boot_info_t* boot_info);
 
@@ -41,10 +41,13 @@ static size_t PMM_get_frame_status(size_t frame) {
     return PMM_state.frame_bitmap[frame / (8*sizeof(size_t))] >> frame & 1;
 }
 
-static size_t PMM_get_contiguous_frames(size_t n) {
+static size_t PMM_get_contiguous_frames(size_t n, size_t alignment) {
     if (n >= PMM_state.total_frames) return -1;
 
-    for (size_t i = PMM_state.first_free_frame; i <= PMM_state.total_frames - n; i++) {
+    size_t frame_alignment = alignment >> 12;
+    size_t start = (PMM_state.first_free_frame + frame_alignment - 1) & ~(frame_alignment - 1);
+
+    for (size_t i = start; i <= PMM_state.total_frames - n; i += frame_alignment) {
         if (PMM_get_frame_status(i)) continue;
 
         int found = 1;
@@ -57,8 +60,8 @@ static size_t PMM_get_contiguous_frames(size_t n) {
     return -1;
 }
 
-paddr_t PMM_alloc_frames(size_t n) {
-    size_t base_frame = PMM_get_contiguous_frames(n);
+paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment) {
+    size_t base_frame = PMM_get_contiguous_frames(n, alignment);
 
     // This may be caused by fragmentation.  TODO attempt to resolve if possible.
     errorif(base_frame == -1ULL, "PMM: Fatal: Out of memory.  Cannot allocate frame.");
@@ -67,10 +70,13 @@ paddr_t PMM_alloc_frames(size_t n) {
         PMM_set_frame_used(base_frame + i);
     }
 
-    PMM_state.first_free_frame = base_frame + n;
-    PMM_state.first_free_frame = PMM_get_contiguous_frames(1);
+    PMM_state.first_free_frame = PMM_get_contiguous_frames(1, FRAME_SIZE);
 
     return base_frame << 12;
+}
+
+paddr_t PMM_alloc_frames(size_t n) {
+    return PMM_alloc_frames_aligned(n, FRAME_SIZE);
 }
 
 void PMM_free_frames(paddr_t base, size_t n) {
@@ -104,13 +110,13 @@ static int PMM_allocate_frame_bitmap(boot_info_t* boot_info) {
     // (max_paddr / 4096) total frames; each frame in bitmap can record 4096*8 = 32768 frames
     PMM_state.frame_bitmap_length_frames = ((PMM_state.total_frames >> 12) >> 3) + 1;
 
-    size_t kernel_static_size = boot_info->kernel_static_size;
+    size_t kernel_loaded_size = boot_info->kernel_loaded_size;
     for (size_t i = 0; i < memory_map->num_entries; i++) {
         EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + memory_map->descriptor_size * i;
         size_t base = curr_entry->PhysicalStart, limit = curr_entry->PhysicalStart + curr_entry->NumberOfPages*FRAME_SIZE;
 
         // We need low memory here because VMM hasn't mapped physical address space yet.
-        if (base < kernel_static_size || limit > PMM_KERNEL_PADDR_LIMIT) continue;
+        if (base < kernel_loaded_size || limit > PMM_KERNEL_PADDR_LIMIT) continue;
         if (curr_entry->Type != EfiLoaderCode && curr_entry->Type != EfiLoaderData &&
             curr_entry->Type != EfiBootServicesCode && curr_entry->Type != EfiBootServicesData &&
             curr_entry->Type != EfiConventionalMemory) continue;
@@ -166,7 +172,7 @@ static int PMM_parse_EFI_memory_map(boot_info_t* boot_info) {
 
 static int PMM_load_kernel_frame_allocations(boot_info_t* boot_info) {
     // Kernel is loaded at physcial address 0x0
-    for (size_t i = 0; i <= boot_info->kernel_static_size / FRAME_SIZE; i++) {
+    for (size_t i = 0; i <= boot_info->kernel_loaded_size / FRAME_SIZE; i++) {
         PMM_set_frame_used(i);
     }
 

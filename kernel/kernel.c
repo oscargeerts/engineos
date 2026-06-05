@@ -64,7 +64,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(init_stack + PAGE_SIZE_2MB));
 
     memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
-    tty_initialise(boot_info.gop_mode, boot_info.font);
+    tty_initialise(&boot_info);
     efi_system_table = boot_info.system_table;
 
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);
@@ -91,6 +91,10 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 #if QEMU
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
+
+    kernel_log("%x", VMM_alloc_page(PAGE_SIZE_4KB));
+    kernel_log("%x", VMM_alloc_page(PAGE_SIZE_2MB));
+    kernel_log("%x", VMM_alloc_page(PAGE_SIZE_1GB));
 
     panic("Success!");
 

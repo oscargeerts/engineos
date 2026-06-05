@@ -51,7 +51,7 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args);
 
 static void ulprintf(const CHAR16* fmt, ...);
 
-static void* efi_read_bsp_file(const CHAR16* path);
+static void* efi_read_bsp_file(const CHAR16* path, size_t* file_size);
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode();
 static efi_mmap_t efi_handoff();
 
@@ -76,8 +76,8 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
     boot_info->system_table = system_table;
 
-    void* kernel_buf = efi_read_bsp_file(L"\\engineos\\kernel_stripped.elf");
-    boot_info->font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin");
+    boot_info->kernel = efi_read_bsp_file(L"\\engineos\\kernel.elf", &boot_info->kernel_size);
+    boot_info->font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin", &boot_info->font_size);
 
     boot_info->gop_mode = efi_get_gop_mode();
 
@@ -85,7 +85,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     efi_initialise_hm_pdpt();
 
-    kernel_entry = elf_load_kernel(kernel_buf);
+    kernel_entry = elf_load_kernel(boot_info->kernel);
 
     kernel_jump();
 
@@ -297,7 +297,7 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
     return len;
 }
 
-static void* efi_read_bsp_file(const CHAR16* path) {
+static void* efi_read_bsp_file(const CHAR16* path, size_t* file_size) {
     EFI_STATUS status;
 
     EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
@@ -327,6 +327,7 @@ static void* efi_read_bsp_file(const CHAR16* path) {
     system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info_size, (void**)&file_info);
     status = file->GetInfo(file, &fi_guid, &file_info_size, file_info);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: GetInfo failed with status = %x", status);
+    *file_size = file_info->FileSize;
 
     void* file_buf = NULL;
     status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info->FileSize, &file_buf);
@@ -435,7 +436,7 @@ static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs
         max_addr = (limit > max_addr) ? limit : max_addr;
     }
 
-    boot_info->kernel_static_size = max_addr;
+    boot_info->kernel_loaded_size = max_addr;
     return 0;
 }
 

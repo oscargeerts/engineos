@@ -6,8 +6,9 @@
 
 #include "../arch/x86/io.h"
 #include "../arch/x86/time.h"
+#include "../arch/x86/vmm.h"
 
-void lprintf(const char* fmt, ...) {
+void debug_log_printf(const char* fmt, ...) {
     if (*fmt == '\0') return;
 
     va_list args;
@@ -27,7 +28,18 @@ void lprintf(const char* fmt, ...) {
     for (int i = 0; buf[i]; i++) {
         outb(QEMU_STDOUT_PORT, buf[i]);
     }
+    kp_puts(buf);
 #else
     kp_puts(buf);
 #endif
+}
+
+void debug_backtrace(gp_regs_t* gp_regs) {
+    stack_frame_t* curr = (void*)gp_regs->rbp;
+
+    kernel_log("SYSTEM: Performing backtrace...");
+    for (size_t d = 1; (uint64_t)curr->next > VMM_KERNEL_BASE_ADDR; d++) {
+        kernel_log("Frame %d: %x", d, curr->return_addr);
+        curr = curr->next;
+    }
 }

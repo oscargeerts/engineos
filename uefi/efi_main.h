@@ -10,23 +10,25 @@
 
 #define MAX_PRINTF_LEN 0x1000
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     EFI_MEMORY_DESCRIPTOR* entries;
     size_t num_entries;
 
     uint64_t descriptor_size;
     uint32_t descriptor_version;
-    uint32_t pad;
 } efi_mmap_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     EFI_SYSTEM_TABLE* system_table;
     efi_mmap_t memory_map;
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode;
 
-    size_t kernel_static_size;
+    void* kernel;
+    size_t kernel_size;
+    size_t kernel_loaded_size;
 
     void* font;
+    size_t font_size;
 } boot_info_t;
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable);

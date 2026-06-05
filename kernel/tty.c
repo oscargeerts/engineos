@@ -13,7 +13,7 @@ static uint64_t tty_get_position_fb_offset(uint32_t x, uint32_t y);
 
 static tty_video_mode_t video_mode;
 
-static uint8_t font_buf[TTY_FONT_DATA_SIZE];
+static uint8_t font_buf[TTY_MAX_FONT_DATA_SIZE];
 static font_t* font = (void*)font_buf;
 
 static uint8_t frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
@@ -21,25 +21,25 @@ static uint8_t frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
 static uint8_t tty_cursor_lit;
 static uint32_t tty_cursor_x, tty_cursor_y;
 
-void tty_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode, void* boot_font_buf) {
+void tty_initialise(boot_info_t* boot_info) {
     // VMM isn't initialised; in order to guarantee a valid virtual
     // address for `font`, it needs to be memcpy-ed into kernel pages
-    memcpy(font, boot_font_buf, sizeof(font_buf));
+    memcpy(font, boot_info->font, boot_info->font_size);
 
-    void *fb_vaddr = VMM_map_framebuffer(gop_mode->FrameBufferBase);
+    void *fb_vaddr = VMM_map_framebuffer(boot_info->gop_mode->FrameBufferBase);
 
     video_mode = (tty_video_mode_t){
         .framebuffer = fb_vaddr,
-        .xres = gop_mode->Info->HorizontalResolution,
-        .yres = gop_mode->Info->VerticalResolution,
-        .stride = gop_mode->Info->PixelsPerScanLine,
+        .xres = boot_info->gop_mode->Info->HorizontalResolution,
+        .yres = boot_info->gop_mode->Info->VerticalResolution,
+        .stride = boot_info->gop_mode->Info->PixelsPerScanLine,
 
-        .tty_cols = (gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / font->glyph_width,
-        .tty_rows = (gop_mode->Info->VerticalResolution- 2*TTY_PADDING) / font->glyph_height,
+        .tty_cols = (boot_info->gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / font->glyph_width,
+        .tty_rows = (boot_info->gop_mode->Info->VerticalResolution- 2*TTY_PADDING) / font->glyph_height,
     };
 
     kernel_log("TTY: Set video mode to %dx%d (Framebuffer: %x, Stride: %d, Pixel format: %d)", 
-            video_mode.xres, video_mode.yres, video_mode.framebuffer, video_mode.stride, gop_mode->Info->PixelFormat);
+            video_mode.xres, video_mode.yres, video_mode.framebuffer, video_mode.stride, boot_info->gop_mode->Info->PixelFormat);
     kernel_log("TTY: Initialised with dimensions %dx%d characters (Font size %dx%d px)",
             video_mode.tty_cols, video_mode.tty_rows, font->glyph_width, font->glyph_height);
 }

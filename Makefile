@@ -44,7 +44,7 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 
 CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -fno-strict-aliasing -fwrapv -masm=intel \
-		  -fstrict-volatile-bitfields -mno-red-zone \
+		  -fstrict-volatile-bitfields -mno-red-zone -fno-omit-frame-pointer \
 		  -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 		  $(WARNINGS)
 
@@ -80,7 +80,6 @@ run: engineos.bin
 
 # Final disk image
 engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img | mkdirs
-	@strip $(BUILD_DIR)/kernel.elf -o $(BUILD_DIR)/kernel_stripped.elf
 	@objcopy -O binary $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel.bin
 	@truncate -s 130M $@
 	@parted -s $@ \
@@ -88,7 +87,7 @@ engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img
 		mkpart ESP 1MiB 65MiB \
 		set 1 esp on \
 		mkpart root 65MiB 129MiB
-	@mcopy -o -i $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel_stripped.elf ::/engineos
+	@mcopy -o -i $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf ::/engineos
 	@dd status=none if=$(BUILD_DIR)/efi.img of=$@ bs=1M seek=1 conv=notrunc
 	@dd status=none if=$(BUILD_DIR)/root.img of=$@ bs=65M seek=1 conv=notrunc
 

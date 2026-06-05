@@ -22,7 +22,7 @@ static int elf_check_header(elf_hdr_t* hdr) {
     errorif(hdr->instruction_set != ELF_X86_64, "ELF: Unsupported instruction set.");
     errorif(hdr->header_version != ELF_VERSION_1, "ELF: Unsupported ELF version.");
     errorif(hdr->type != ELF_TYPE_EXECUTABLE, "ELF: Unsupported ELF type.");
-    
+
     return 0;
 }
 

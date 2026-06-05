@@ -4,6 +4,7 @@
 
 #include "../kernel/debug.h"
 #include "../kernel/memory.h"
+#include "../kernel/panic.h"
 #include "../kernel/pci.h"
 
 #include "../arch/x86/vmm.h"
