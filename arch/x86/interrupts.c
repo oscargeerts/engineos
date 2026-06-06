@@ -7,6 +7,7 @@
 
 #include "../../kernel/debug.h"
 #include "../../kernel/kernel.h"
+#include "../../kernel/panic.h"
 #include "../../kernel/print.h"
 
 static void PIC_disable();
@@ -92,41 +93,19 @@ void PIC_send_EOI(uint8_t IRQ_line) {
 }
 
 __attribute__((noreturn)) void placeholder_handler(uint64_t vector, uint64_t err) {
-#if QEMU
-    kp_printf("\nFATAL: Unhandled exception %d\nError code: %x\n", vector, err);
-#endif
-    kernel_log("FATAL: Unhandled exception %d.  Error code: %x", vector, err);
-    (void)(vector);
-    (void)err;
-
-    die();
+    panic("Unhandled exception %d.\nError code: %x", vector, err);
 }
 
 __attribute__((noreturn)) void placeholder_handler_no_error_code(uint64_t vector) {
-#if QEMU
-    kp_printf("\nFATAL: Unhandled exception %d\n", vector);
-#endif
-    kernel_log("FATAL: Unhandled exception %d", vector);
-    (void)vector;
-
-    die();
+    panic("Unhandled exception %d", vector);
 }
 
 void IRQ_placeholder_handler(uint8_t vector) {
-#if QEMU
-    kp_printf("WARNING: Unhandled IRQ %d\n", vector);
-#endif
     kernel_log("WARNING: Unhandled IRQ %d", vector);
 
     PIC_send_EOI(vector - PIC1_OFFSET);
 }
 
 __attribute__((noreturn)) void DF_handler(uint64_t err) {
-#if QEMU
-    kp_printf("\nFATAL: Double fault.\nError code: %x", err);
-#endif
-    kernel_log("FATAL: Double fault.  Error code: %x", err);
-    (void)err;
-
-    die();
+    panic("Double fault.\nError code: %x", err);
 }

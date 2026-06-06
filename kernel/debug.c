@@ -8,36 +8,57 @@
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
+static void debug_log_time();
+static void debug_log_output(char chr);
+
 void debug_log_printf(const char* fmt, ...) {
     if (*fmt == '\0') return;
 
     va_list args;
     va_start(args, fmt);
 
-    char buf[MAX_PRINTF_LEN] = {0};
+    char buf[MAX_PRINTF_LEN] = {};
+    int len = 0;
+    len += vsprintf(buf + len, fmt, args);
 
+    debug_log_time();
+    for (int i = 0; buf[i]; i++) {
+        debug_log_output(buf[i]);
+        if (buf[i] == '\n') debug_log_time();
+    }
+    debug_log_output('\n');
+}
+
+static void debug_log_time() {
     uint64_t time = system_clock_ms;
     uint64_t seconds = time / 1000;
     char ms_str[4] = {(time / 100 % 10) + '0', (time / 10 % 10) + '0', time % 10 + '0', '\0'};
 
-    int len = sprintf(buf, "[%d.%s] ", seconds, ms_str);
-    len += vsprintf(buf + len, fmt, args);
-    buf[len] = '\n';
+    char buf[32] = {};
+    sprintf(buf, "[%d.%s] ", seconds, ms_str);
 
-#if QEMU
     for (int i = 0; buf[i]; i++) {
-        outb(QEMU_STDOUT_PORT, buf[i]);
+        debug_log_output(buf[i]);
     }
-    kp_puts(buf);
+}
+
+static void debug_log_output(char chr) {
+#if QEMU
+    outb(QEMU_STDOUT_PORT, chr);
+    kp_putc(chr);
 #else
-    kp_puts(buf);
+    kp_putc(chr);
 #endif
+}
+
+void debug_log_registers(gp_regs_t* gp_regs) {
+    kernel_log("DEBUG: Register contents:" FOR_ALL_GP_REGS(REG_FMT) FOR_ALL_GP_REGS(REG_ARG));
 }
 
 void debug_backtrace(gp_regs_t* gp_regs) {
     stack_frame_t* curr = (void*)gp_regs->rbp;
 
-    kernel_log("SYSTEM: Performing backtrace...");
+    kernel_log("DEBUG: Performing backtrace...");
     for (size_t d = 1; (uint64_t)curr->next > VMM_KERNEL_BASE_ADDR; d++) {
         kernel_log("Frame %d: %x", d, curr->return_addr);
         curr = curr->next;

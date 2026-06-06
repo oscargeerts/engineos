@@ -44,7 +44,8 @@
     DO(r15)
 
 #define MOV_REG_TO_STRUCT_MEMBER(reg, ...) __asm__ volatile("mov %0, "#reg : "=m"(gp_regs.reg));
-#define PRINT_REG_STRUCT_MEMBER(reg, ...) kernel_log(#reg": %x", gp_regs.reg);
+#define REG_FMT(reg, ...) "\n"#reg": %x"
+#define REG_ARG(reg, ...) ,gp_regs->reg
 
 #define DECLARE_STRUCT_MEMBER(reg, ...) size_t reg;
 typedef struct {
@@ -58,4 +59,5 @@ struct stack_frame {
 };
 
 void debug_log_printf(const char* fmt, ...);
+void debug_log_registers(gp_regs_t* gp_regs);
 void debug_backtrace(gp_regs_t* gp_regs);

@@ -92,12 +92,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
 
-    kernel_log("%x", VMM_alloc_page(PAGE_SIZE_4KB));
-    kernel_log("%x", VMM_alloc_page(PAGE_SIZE_2MB));
-    kernel_log("%x", VMM_alloc_page(PAGE_SIZE_1GB));
-
-    panic("Success!");
-
     kernel_log("Kernel: Initialised.");
 
     sh_main();

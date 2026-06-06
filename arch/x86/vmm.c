@@ -7,6 +7,7 @@
 #include "../../kernel/debug.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
+#include "../../kernel/panic.h"
 #include "../../kernel/print.h"
 
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
@@ -18,21 +19,6 @@ void PF_handler(pf_err_code_t err) {
     volatile vaddr_t vaddr;
     __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
 
-    static char code_buf[MAX_PRINTF_LEN];
-    memset(code_buf, 0, sizeof(code_buf));
-
-    sprintf(code_buf, "Error: Page fault at %x. (%s-mode %s %s page)",
-        vaddr.raw,
-        err.user ? "user" : "kernel",
-        err.write ? "write to" : (err.instruction_fetch ? "instruction fetch in" : "read from"),
-        err.present ? "protected" : "non-present"
-    );
-
-#if QEMU
-    kp_printf("%s\n", code_buf);
-#endif
-    kernel_log("VMM: %s", code_buf);
-
     // TODO: If reasonable, map the requested page.
     // Could possibly use virtual address to determine type of memory requested
     // e.g.:
@@ -40,7 +26,12 @@ void PF_handler(pf_err_code_t err) {
     // VMM_PHYS_MEM_BASE + phys_mem_size to VMM_KERNEL_BASE_ADDR is MMIO
     // etc.
 
-    die();
+    panic("Unhandled Page Fault at %x.\nDetails: %s-mode %s %s page",
+        vaddr.raw,
+        err.user ? "user" : "kernel",
+        err.write ? "write to" : (err.instruction_fetch ? "instruction fetch in" : "read from"),
+        err.present ? "protected" : "non-present"
+    );
 }
 
 void* get_vaddr_kernel(uint64_t paddr) {
