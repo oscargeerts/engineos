@@ -45,7 +45,6 @@ static void debug_log_time() {
 static void debug_log_output(char chr) {
 #if QEMU
     outb(QEMU_STDOUT_PORT, chr);
-    kp_putc(chr);
 #else
     kp_putc(chr);
 #endif

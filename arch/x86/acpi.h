@@ -107,7 +107,7 @@ typedef struct __attribute__((packed)) {
     uint8_t rsvd3[3];
 
     uint64_t xfirmware_ctrl;
-    uint64_t xdsdt;
+    void* xdsdt;
 
     acpi_gas_t xpm1a_event_block;
     acpi_gas_t xpm1b_event_block;

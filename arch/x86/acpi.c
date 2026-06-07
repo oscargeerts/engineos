@@ -78,12 +78,12 @@ int ACPI_initialise() {
     errorif(ACPI_get_XSDT() == -1, "ACPI: Could not locate XSDT.");
 
     ACPI_load_table((void**)&fadt, "FACP");
+    dsdt = fadt->xdsdt;
 
     ACPI_load_table((void**)&madt, "APIC");
     lapic_initialise(madt);
 
     ACPI_load_table((void**)&hpet, "HPET");
-    ACPI_load_table((void**)&dsdt, "DSDT");
     ACPI_load_table((void**)&ssdt, "SSDT");
 
     return 0;

@@ -2,6 +2,8 @@
 #include <efi.h>
 
 #include "pmm.h"
+
+#include "time.h"
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
@@ -11,6 +13,9 @@
 
 static void PMM_set_frame_used(size_t frame);
 static void PMM_set_frame_unused(size_t frame);
+static void PMM_set_frames_used(size_t base, size_t n);
+static void PMM_set_frames_unused(size_t base, size_t n);
+
 static size_t PMM_get_frame_status(size_t frame);
 static size_t PMM_get_contiguous_frames(size_t n, size_t alignment);
 
@@ -35,6 +40,58 @@ static void PMM_set_frame_used(size_t frame) {
 
 static void PMM_set_frame_unused(size_t frame) {
     PMM_state.frame_bitmap[frame / (8*sizeof(size_t))] &= ~(1ULL << (frame % (8*sizeof(size_t))));
+}
+
+static void PMM_set_frames_used(size_t base, size_t n) {
+    const size_t entry_width = 8*sizeof(size_t);
+    if (n < entry_width) {
+        for (size_t i = 0; i < n; i++) {
+            PMM_set_frame_used(base + i);
+        }
+        return;
+    }
+
+    size_t start_offset = (base % entry_width) ? entry_width - (base % entry_width) : 0;
+    size_t end_offset = (base + n) % entry_width;
+    size_t whole_entries = (n - start_offset - end_offset) / entry_width;
+
+    for (size_t i = 0; i < start_offset; i++) {
+        PMM_set_frame_used(base + i);
+    }
+
+    for (size_t i = 0; i < whole_entries; i++) {
+        PMM_state.frame_bitmap[(base + start_offset)/entry_width + i] = SIZE_MAX;
+    }
+
+    for (size_t i = 0; i < end_offset; i++) {
+        PMM_set_frame_used(base + n - end_offset + i);
+    }
+}
+
+static void PMM_set_frames_unused(size_t base, size_t n) {
+    const size_t entry_width = 8*sizeof(size_t);
+    if (n < entry_width) {
+        for (size_t i = 0; i < n; i++) {
+            PMM_set_frame_unused(base + i);
+        }
+        return;
+    }
+
+    size_t start_offset = (base % entry_width) ? entry_width - (base % entry_width) : 0;
+    size_t end_offset = (base + n) % entry_width;
+    size_t whole_entries = (n - start_offset - end_offset) / entry_width;
+
+    for (size_t i = 0; i < start_offset; i++) {
+        PMM_set_frame_unused(base + i);
+    }
+
+    for (size_t i = 0; i < whole_entries; i++) {
+        PMM_state.frame_bitmap[(base + start_offset)/entry_width + i] = 0;
+    }
+
+    for (size_t i = 0; i < end_offset; i++) {
+        PMM_set_frame_unused(base + n - end_offset + i);
+    }
 }
 
 static size_t PMM_get_frame_status(size_t frame) {
@@ -66,9 +123,7 @@ paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment) {
     // This may be caused by fragmentation.  TODO attempt to resolve if possible.
     errorif(base_frame == -1ULL, "PMM: Fatal: Out of memory.  Cannot allocate frame.");
 
-    for (size_t i = 0; i < n; i++) {
-        PMM_set_frame_used(base_frame + i);
-    }
+    PMM_set_frames_used(base_frame, n);
 
     PMM_state.first_free_frame = PMM_get_contiguous_frames(1, FRAME_SIZE);
 
@@ -81,10 +136,7 @@ paddr_t PMM_alloc_frames(size_t n) {
 
 void PMM_free_frames(paddr_t base, size_t n) {
     size_t base_frame = base >> 12;
-
-    for (size_t i = 0; i < n; i++) {
-        PMM_set_frame_unused(base_frame + i);
-    }
+    PMM_set_frames_unused(base_frame, n);
 
     if (base_frame < PMM_state.first_free_frame) PMM_state.first_free_frame = base_frame;
 }
@@ -140,11 +192,7 @@ static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry) {
         case EfiBootServicesCode: case EfiBootServicesData:
         case EfiConventionalMemory:
             PMM_state.total_bytes_free += entry->NumberOfPages * FRAME_SIZE;
-
-            for (size_t i = 0; i < entry->NumberOfPages; i++) {
-                PMM_set_frame_unused((base >> 12) + i);
-            }
-
+            PMM_set_frames_unused(base >> 12, entry->NumberOfPages);
             break;
         // Reserved or inaccessible memory
         case EfiRuntimeServicesCode: case EfiRuntimeServicesData:
@@ -172,15 +220,11 @@ static int PMM_parse_EFI_memory_map(boot_info_t* boot_info) {
 
 static int PMM_load_kernel_frame_allocations(boot_info_t* boot_info) {
     // Kernel is loaded at physcial address 0x0
-    for (size_t i = 0; i <= boot_info->kernel_loaded_size / FRAME_SIZE; i++) {
-        PMM_set_frame_used(i);
-    }
+    PMM_set_frames_used(0, boot_info->kernel_loaded_size / FRAME_SIZE);
 
     // Frame bitmap ostensibly located after kernel BSS
     size_t frame_bitmap_base_frame = get_paddr_kernel(PMM_state.frame_bitmap) >> 12;
-    for (size_t i = 0; i < PMM_state.frame_bitmap_length_frames; i++) {
-        PMM_set_frame_used(frame_bitmap_base_frame + i);
-    }
+    PMM_set_frames_used(frame_bitmap_base_frame, PMM_state.frame_bitmap_length_frames);
 
     // Locate first free frame
     PMM_state.first_free_frame = 0;
