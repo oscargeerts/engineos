@@ -19,6 +19,9 @@ static void xhc_initialise_cmd_ring();
 static void xhc_initialise_interrupts();
 static void xhc_initialise_event_ring();
 
+static void* xhc_offset_to_ptr(void* ptr, uint32_t offset);
+static int xhc_parse_ext_caps();
+
 static void xhc_eoi(uint16_t vector);
 
 static volatile void* xhc_base_addr = NULL;
@@ -148,6 +151,38 @@ static void xhc_initialise_event_ring() {
     kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
 }
 
+static void* xhc_offset_to_ptr(void* ptr, uint32_t offset) {
+    return ptr + offset * sizeof(uint32_t);
+}
+
+static int xhc_parse_ext_caps() {
+    if (!xhc_cap_regs->hccparams1.xecp) return 0;
+
+    kernel_log("USB: Parsing xHC extended capabilities...");
+
+    xhc_ext_cap_t* curr = xhc_offset_to_ptr((void*)xhc_base_addr, xhc_cap_regs->hccparams1.xecp);
+    uint32_t next;
+
+    do {
+        kernel_log("%x %d %d %d", curr, curr->capability_id, curr->next, curr->capability_specific);
+
+        switch (curr->capability_id) {
+            case XHC_EXT_CAP_SUPPORTED_PROTOCOL:
+                xhc_supported_protocol_capability_t* spc_curr = (void*)curr;
+                kernel_log("%d %d", spc_curr->compatible_port_offset, spc_curr->compatible_port_count);
+                kernel_log("%d.%d", spc_curr->major_revision, spc_curr->minor_revision);
+                kernel_log("%d", spc_curr->psic);
+                break;
+            default: break;
+        }
+
+        next = curr->next;
+        curr = xhc_offset_to_ptr(curr, next);
+    } while (next != 0);
+
+    return 0;
+}
+
 static void xhc_eoi(uint16_t vector) {
     xhc_opp_regs->usbsts.eint = 1;
     xhc_runtime_regs->irs[vector].iman.ip = 0;
@@ -199,6 +234,8 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
     xhc_initialise_interrupts();
 
     xhc_initialise_event_ring();
+
+    xhc_parse_ext_caps();
 
     xhc_start_controller();
 

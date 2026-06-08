@@ -9,6 +9,16 @@
 #define XHC_CMD_RING_SIZE 256
 #define XHC_EVENT_RING_SIZE 256
 
+#define XHC_EXT_CAP_RESERVED 0
+#define XHC_EXT_CAP_USB_LEGACY 1
+#define XHC_EXT_CAP_SUPPORTED_PROTOCOL 2
+#define XHC_EXT_CAP_EXT_POWER_MANAGEMENT 3
+#define XHC_EXT_CAP_IO_VIRTUALISATION 4
+#define XHC_EXT_CAP_MSG_INTERRUPT 5
+#define XHC_EXT_CAP_LOCAL_MEMORY 6
+#define XHC_EXT_CAP_USB_DEBUG_CAPABILITY 10
+#define XHC_EXT_CAP_EXT_MSG_INTERRUPT 17
+
 #define XHC_TRB_ID_NONE 0
 #define XHC_TRB_ID_LINK 6
 #define XHC_TRB_ID_NOP 8
@@ -200,6 +210,47 @@ typedef struct {
     paddr_t dcbaap;
     xhc_config_t config;
 } xhc_opp_regs_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t capability_id:8;
+        uint32_t next:8;
+        uint32_t capability_specific:16;
+    };
+} xhc_ext_cap_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t psid:4;
+        uint32_t psie:2;
+        uint32_t plt:2;
+        uint32_t pfd:1;
+        uint32_t:5;
+        uint32_t lp:2;
+        uint32_t psim:16;
+    };
+} xhc_psi_t;
+
+typedef struct {
+    uint32_t capability_id:8;
+    uint32_t next:8;
+    uint32_t minor_revision:8;
+    uint32_t major_revision:8;
+
+    uint32_t name_string;
+
+    uint32_t compatible_port_offset:8;
+    uint32_t compatible_port_count:8;
+    uint32_t protocol_defined:12;
+    uint32_t psic:4;
+
+    uint32_t protocol_slot_type:5;
+    uint32_t:27;
+
+    xhc_psi_t psi_array[];
+} xhc_supported_protocol_capability_t;
 
 typedef struct {
     uint32_t portsc;
