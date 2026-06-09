@@ -19,7 +19,9 @@ static void xhc_initialise_cmd_ring();
 static void xhc_initialise_interrupts();
 static void xhc_initialise_event_ring();
 
-static void* xhc_offset_to_ptr(void* ptr, uint32_t offset);
+static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr);
+
+static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr);
 static int xhc_parse_ext_caps();
 
 static void xhc_eoi(uint16_t vector);
@@ -38,6 +40,8 @@ static xhc_trb_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs =
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_SIZE];
 static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
+
+static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
 
 static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
@@ -108,7 +112,7 @@ static void xhc_initialise_dcbaa() {
 }
 
 static void xhc_initialise_cmd_ring() {
-    paddr_t cmd_ring_paddr = get_paddr((void*)cmd_ring_buf); 
+    paddr_t cmd_ring_paddr = get_paddr_kernel((void*)cmd_ring_buf);
 
     // Set final slot in command ring to Link TRB pointing to start of command ring
     cmd_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
@@ -141,18 +145,34 @@ static void xhc_initialise_interrupts() {
 }
 
 static void xhc_initialise_event_ring() {
-    xhc_erst.segment_base_address = get_paddr(event_ring.buf);
-    xhc_erst.ring_segment_size = XHC_EVENT_RING_SIZE;
+    xhc_erst = (xhc_erst_entry_t){.segment_base_address = get_paddr_kernel(event_ring.buf), .ring_segment_size = XHC_EVENT_RING_SIZE};
 
+    // Order matters here; cannot initialise via designator
     xhc_runtime_regs->irs[0].erstsz = 1;
-    xhc_runtime_regs->irs[0].erdp.raw = get_paddr(event_ring.buf);
-    xhc_runtime_regs->irs[0].erstba = get_paddr((void*)&xhc_erst);
+    xhc_runtime_regs->irs[0].erdp.raw = get_paddr_kernel(event_ring.buf);
+    xhc_runtime_regs->irs[0].erstba = get_paddr_kernel((void*)&xhc_erst);
 
     kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
 }
 
-static void* xhc_offset_to_ptr(void* ptr, uint32_t offset) {
-    return ptr + offset * sizeof(uint32_t);
+static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr) {
+    size_t start = curr->compatible_port_offset - 1;
+    size_t end = start + curr->compatible_port_count - 1;
+
+    kernel_log("USB: %d USB %d.%d ports identified (%d-%d)",
+        curr->compatible_port_count, curr->major_revision, curr->minor_revision, start, end
+    );
+
+    if (curr->major_revision != 3) return;
+
+    for (size_t i = start; i < end; i++) {
+        port_info[i].is_usb3 = 1;
+    }
+}
+
+static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr) {
+    if (curr->next == 0) return NULL;
+    return (void*)curr + curr->next * sizeof(uint32_t);
 }
 
 static int xhc_parse_ext_caps() {
@@ -160,25 +180,18 @@ static int xhc_parse_ext_caps() {
 
     kernel_log("USB: Parsing xHC extended capabilities...");
 
-    xhc_ext_cap_t* curr = xhc_offset_to_ptr((void*)xhc_base_addr, xhc_cap_regs->hccparams1.xecp);
-    uint32_t next;
-
-    do {
-        kernel_log("%x %d %d %d", curr, curr->capability_id, curr->next, curr->capability_specific);
-
+    volatile xhc_ext_cap_t* curr = xhc_base_addr + xhc_cap_regs->hccparams1.xecp * sizeof(uint32_t);
+    while (curr) {
         switch (curr->capability_id) {
             case XHC_EXT_CAP_SUPPORTED_PROTOCOL:
-                xhc_supported_protocol_capability_t* spc_curr = (void*)curr;
-                kernel_log("%d %d", spc_curr->compatible_port_offset, spc_curr->compatible_port_count);
-                kernel_log("%d.%d", spc_curr->major_revision, spc_curr->minor_revision);
-                kernel_log("%d", spc_curr->psic);
+                xhc_parse_supported_protocal_cabability((void*)curr);
                 break;
-            default: break;
+            default:
+                break;
         }
 
-        next = curr->next;
-        curr = xhc_offset_to_ptr(curr, next);
-    } while (next != 0);
+        curr = xhc_ext_cap_next(curr);
+    }
 
     return 0;
 }
@@ -243,6 +256,4 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
     xhc_send_controller_command(&trb);
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
-
-    //for (;;);
 }

@@ -6,6 +6,8 @@
 
 #include "../arch/x86/vmm.h"
 
+#define XHC_MAX_PORTS 256
+
 #define XHC_CMD_RING_SIZE 256
 #define XHC_EVENT_RING_SIZE 256
 
@@ -30,6 +32,10 @@
 #define XHC_EVENT_CC_SUCCESS 1
 
 #define XHC_CMD_RING_DB 0
+
+typedef struct {
+    uint8_t is_usb3;
+} xhc_port_info_t;
 
 typedef union {
     uint32_t raw;
@@ -252,10 +258,79 @@ typedef struct {
     xhc_psi_t psi_array[];
 } xhc_supported_protocol_capability_t;
 
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t ccs:1;
+        uint32_t ped:1;
+        uint32_t:1;
+        uint32_t oca:1;
+        uint32_t pr:1;
+        uint32_t pls:4;
+        uint32_t pp:1;
+        uint32_t port_speed:4;
+        uint32_t pic:2;
+        uint32_t lws:1;
+        uint32_t csc:1;
+        uint32_t pec:1;
+        uint32_t wrc:1;
+        uint32_t occ:1;
+        uint32_t prc:1;
+        uint32_t plc:1;
+        uint32_t cec:1;
+        uint32_t cas:1;
+        uint32_t wce:1;
+        uint32_t wde:1;
+        uint32_t woe:1;
+        uint32_t:2;
+        uint32_t dr:1;
+        uint32_t wpr:1;
+    };
+} xhc_portsc_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t l1s:3;
+        uint32_t rwe:1;
+        uint32_t besl:4;
+        uint32_t l1_device_slot:8;
+        uint32_t hle:1;
+        uint32_t:11;
+        uint32_t test_mode:4;
+    };
+} xhc_portpmsc_usb2_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t u1_timeout:8;
+        uint32_t u2_timeout:8;
+        uint32_t fla:1;
+        uint32_t:15;
+    };
+} xhc_portpmsc_usb3_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t link_error_count:16;
+        uint32_t rlc:4;
+        uint32_t tlc:4;
+        uint32_t:8;
+    };
+} xhc_portli_usb3_t;
+
 typedef struct {
-    uint32_t portsc;
-    uint32_t portpmsc;
-    uint32_t portli;
+    xhc_portsc_t portsc;
+
+    union {
+        xhc_portpmsc_usb2_t portpmsc_usb2;
+        xhc_portpmsc_usb3_t portpmsc_usb3;
+    };
+
+    xhc_portli_usb3_t portli;
+
     uint32_t:32;
 } xhc_port_regs_t;
 
