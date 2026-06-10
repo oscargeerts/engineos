@@ -11,6 +11,8 @@
 #define XHC_CMD_RING_SIZE 256
 #define XHC_EVENT_RING_SIZE 256
 
+#define XHC_PORT_REGS_OFFSET 0x400
+
 #define XHC_EXT_CAP_RESERVED 0
 #define XHC_EXT_CAP_USB_LEGACY 1
 #define XHC_EXT_CAP_SUPPORTED_PROTOCOL 2
@@ -34,7 +36,8 @@
 #define XHC_CMD_RING_DB 0
 
 typedef struct {
-    uint8_t is_usb3;
+    uint8_t major_version;
+    uint8_t minor_version;
 } xhc_port_info_t;
 
 typedef union {

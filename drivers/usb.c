@@ -24,6 +24,9 @@ static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_proto
 static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr);
 static int xhc_parse_ext_caps();
 
+static int xhc_reset_port(size_t port);
+static int xhc_initialise_devices();
+
 static void xhc_eoi(uint16_t vector);
 
 static volatile void* xhc_base_addr = NULL;
@@ -31,6 +34,7 @@ static volatile xhc_caps_regs_t* xhc_cap_regs = NULL;
 static volatile xhc_opp_regs_t* xhc_opp_regs = NULL;
 static volatile xhc_runtime_regs_t* xhc_runtime_regs = NULL;
 static volatile xhc_db_t* xhc_doorbells = NULL;
+static volatile xhc_port_regs_t* xhc_port_regs = NULL;
 
 static paddr_t* xhc_dcbaa = NULL;
 static __attribute__((aligned(PAGE_SIZE_4KB))) xhc_erst_entry_t xhc_erst;
@@ -61,7 +65,6 @@ static void xhc_reset_controller() {
     while (!xhc_opp_regs->usbsts.hch) __asm__ volatile("pause":::"memory");
 
     xhc_opp_regs->usbcmd.hcrst = 1;
-
     while (xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr) __asm__ volatile("pause":::"memory");
 
     kernel_log("USB: xHC reset.");
@@ -163,10 +166,11 @@ static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_proto
         curr->compatible_port_count, curr->major_revision, curr->minor_revision, start, end
     );
 
-    if (curr->major_revision != 3) return;
-
     for (size_t i = start; i < end; i++) {
-        port_info[i].is_usb3 = 1;
+        port_info[i] = (xhc_port_info_t){
+            .major_version = curr->major_revision,
+            .minor_version = curr->minor_revision
+        };
     }
 }
 
@@ -193,6 +197,48 @@ static int xhc_parse_ext_caps() {
         curr = xhc_ext_cap_next(curr);
     }
 
+    return 0;
+}
+
+static int xhc_reset_port(size_t port) {
+    // If necessary, power on port
+    if (xhc_port_regs[port].portsc.pp == 0) {
+        xhc_port_regs[port].portsc.pp = 1;
+        while (xhc_port_regs[port].portsc.pp == 0) __asm__ volatile("pause" ::: "memory");
+    }
+
+    // Clear any lingering status bits
+    xhc_port_regs[port].portsc.raw |= (xhc_portsc_t){.csc = 1, .pec = 1, .prc = 1 }.raw;
+
+    // Reset port.  If USB3 port, use warn reset procedure
+    if (port_info[port].major_version == 3) {
+        kernel_log("warm reset");
+        xhc_port_regs[port].portsc.wpr = 1;
+        while (xhc_port_regs[port].portsc.wrc == 0) __asm__ volatile("pause" ::: "memory");
+    } else {
+        xhc_port_regs[port].portsc.pr = 1;
+        while (xhc_port_regs[port].portsc.prc == 0) __asm__ volatile("pause" ::: "memory");
+    }
+
+    // Clear status
+    xhc_port_regs[port].portsc.raw |= (xhc_portsc_t){.csc = 1, .pec = 1, .prc = 1, .wrc = 1}.raw;
+    xhc_port_regs[port].portsc.ped = 0;
+
+    kernel_log("USB: Port %d reset.", port);
+    return 0;
+}
+
+static int xhc_initialise_devices() {
+    kernel_log("USB: Detecting connected devices...");
+
+    for (size_t i = 0; i < xhc_cap_regs->hcsparams1.maxports; i++) {
+        if (xhc_port_regs[i].portsc.ccs == 0 || xhc_port_regs[i].portsc.csc == 0) continue;
+
+        kernel_log("USB: USB %d.%d device found on port %d.", port_info[i].major_version, port_info[i].minor_version, i);
+        xhc_reset_port(i);
+    }
+
+    kernel_log("USB: Found all connected devices.");
     return 0;
 }
 
@@ -235,6 +281,7 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
     xhc_opp_regs = xhc_base_addr + xhc_cap_regs->caplength;
     xhc_runtime_regs = xhc_base_addr + xhc_cap_regs->rtsoff;
     xhc_doorbells = xhc_base_addr + xhc_cap_regs->dboff;
+    xhc_port_regs = (void*)xhc_opp_regs + XHC_PORT_REGS_OFFSET;
 
     xhc_reset_controller();
 
@@ -254,6 +301,8 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     xhc_trb_t trb = {.control.trb_type = XHC_TRB_ID_ENABLE_SLOT};
     xhc_send_controller_command(&trb);
+
+    xhc_initialise_devices();
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
 }
