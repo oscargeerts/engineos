@@ -25,9 +25,13 @@ static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr);
 static int xhc_parse_ext_caps();
 
 static int xhc_reset_port(size_t port);
+static int xhc_allocate_input_context(size_t port);
 static int xhc_initialise_devices();
 
 static void xhc_eoi(uint16_t vector);
+
+static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* trb);
+static int xhc_enable_slot(size_t port);
 
 static volatile void* xhc_base_addr = NULL;
 static volatile xhc_caps_regs_t* xhc_cap_regs = NULL;
@@ -169,7 +173,8 @@ static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_proto
     for (size_t i = start; i < end; i++) {
         port_info[i] = (xhc_port_info_t){
             .major_version = curr->major_revision,
-            .minor_version = curr->minor_revision
+            .minor_version = curr->minor_revision,
+            .slot_type = curr->protocol_slot_type
         };
     }
 }
@@ -212,7 +217,6 @@ static int xhc_reset_port(size_t port) {
 
     // Reset port.  If USB3 port, use warn reset procedure
     if (port_info[port].major_version == 3) {
-        kernel_log("warm reset");
         xhc_port_regs[port].portsc.wpr = 1;
         while (xhc_port_regs[port].portsc.wrc == 0) __asm__ volatile("pause" ::: "memory");
     } else {
@@ -228,26 +232,12 @@ static int xhc_reset_port(size_t port) {
     return 0;
 }
 
-static int xhc_initialise_devices() {
-    kernel_log("USB: Detecting connected devices...");
-
-    for (size_t i = 0; i < xhc_cap_regs->hcsparams1.maxports; i++) {
-        if (xhc_port_regs[i].portsc.ccs == 0 || xhc_port_regs[i].portsc.csc == 0) continue;
-
-        kernel_log("USB: USB %d.%d device found on port %d.", port_info[i].major_version, port_info[i].minor_version, i);
-        xhc_reset_port(i);
-    }
-
-    kernel_log("USB: Found all connected devices.");
-    return 0;
-}
-
 static void xhc_eoi(uint16_t vector) {
     xhc_opp_regs->usbsts.eint = 1;
     xhc_runtime_regs->irs[vector].iman.ip = 0;
 }
 
-int xhc_send_controller_command(xhc_trb_t* trb) {
+static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* trb) {
     trb->control.c = cmd_ring.rcs;
 
     cmd_ring_buf[cmd_ring.tail++] = *trb;
@@ -255,11 +245,16 @@ int xhc_send_controller_command(xhc_trb_t* trb) {
     xhc_doorbells[XHC_CMD_RING_DB] = (xhc_db_t){};
 
     kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
-    while (!event_ring_buf[event_ring.tail].control.trb_type) __asm__ volatile("pause":::"memory");
+    while (event_ring_buf[event_ring.tail].control.trb_type != XHC_TRB_ID_COMMAND_COMPLETION_EVENT) {
+        if (event_ring_buf[event_ring.tail].control.trb_type != 0) event_ring.tail++; 
+        __asm__ volatile("pause" ::: "memory");
+    }
 
     xhc_command_completion_event_trb* completion = (xhc_command_completion_event_trb*)event_ring_buf + event_ring.tail;
-    uint8_t cc = completion->completion_code;
-    errorif(cc != XHC_EVENT_CC_SUCCESS, "USB: xHC command failed with completion code %d", cc);
+    if (completion->completion_code != XHC_EVENT_CC_SUCCESS) {
+        kernel_log("USB: xHC command failed with completion code %d", completion->completion_code);
+        return (xhc_command_completion_event_trb){};
+    }
 
     event_ring.tail++;
 
@@ -270,6 +265,42 @@ int xhc_send_controller_command(xhc_trb_t* trb) {
         cmd_ring.tail = 0;
     }
 
+    return *completion;
+}
+
+static int xhc_enable_slot(size_t port) {
+    xhc_enable_slot_command_trb_t trb = {
+        .trb_type = XHC_TRB_ID_ENABLE_SLOT,
+        .slot_type = port_info[port].slot_type
+    };
+
+    xhc_command_completion_event_trb completion = xhc_send_controller_command((void*)&trb);
+    port_info[port].slot = completion.slot_id;
+
+    kernel_log("USB: Port %d assigned to slot %d.", port, completion.slot_id);
+    return 0;
+}
+
+static int xhc_allocate_input_context(size_t port) {
+    (void)port;
+
+    return 0;
+}
+
+static int xhc_initialise_devices() {
+    kernel_log("USB: Detecting connected devices...");
+
+    for (size_t i = 0; i < xhc_cap_regs->hcsparams1.maxports; i++) {
+        if (xhc_port_regs[i].portsc.ccs == 0 || xhc_port_regs[i].portsc.csc == 0) continue;
+
+        kernel_log("USB: USB %d.%d device found on port %d.", port_info[i].major_version, port_info[i].minor_version, i);
+
+        xhc_reset_port(i);
+        xhc_enable_slot(i);
+        xhc_allocate_input_context(i);
+    }
+
+    kernel_log("USB: Found all connected devices.");
     return 0;
 }
 
@@ -298,9 +329,6 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
     xhc_parse_ext_caps();
 
     xhc_start_controller();
-
-    xhc_trb_t trb = {.control.trb_type = XHC_TRB_ID_ENABLE_SLOT};
-    xhc_send_controller_command(&trb);
 
     xhc_initialise_devices();
 
