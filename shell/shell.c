@@ -249,9 +249,9 @@ static void sh_recieve_input() {
     while (!sh_cmd_ready) {
         sh_key_update(keyboard_dequeue());
 
-        if (system_clock_ms < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
+        if (system_clock_ms() < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
 
-        last_blink_ms = system_clock_ms;
+        last_blink_ms = system_clock_ms();
         tty_toggle_cursor();
     }
 }
@@ -338,7 +338,7 @@ void sh_main() {
 
     sh_set_wd("/");
 
-    uint64_t boot_time = system_clock_ms;
+    uint64_t boot_time = system_clock_ms();
     uint64_t boot_seconds = boot_time / 1000;
     char boot_ms_str[4] = {(boot_time / 100 % 10) + '0', (boot_time / 10 % 10) + '0', boot_time % 10 + '0', '\0'};
     sh_printf("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);

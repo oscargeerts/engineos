@@ -6,7 +6,6 @@
 [extern DF_handler]
 [extern PF_handler]
 
-[extern PIT_ISR]
 [extern keyboard_ISR]
 
 %macro ISR_stub 1
@@ -164,7 +163,7 @@ dq ISR_stub_28              ; Hypervisor Injection Exception
 dq ISR_stub_29              ; VMM Communication Exception
 dq ISR_stub_30              ; Security Exception
 dq ISR_stub_31              ; Reserved
-dq PIT_ISR                  ; PIT
+dq IRQ_ISR_stub_0           ; PIT
 dq ISR_keyboard_stub        ; Keyboard interupt
 dq IRQ_ISR_stub_2           ; Cascade line (never used)
 dq IRQ_ISR_stub_3           ; COM2

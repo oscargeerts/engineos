@@ -4,7 +4,7 @@
 #include "debug.h"
 #include "print.h"
 
-#include "../arch/x86/io.h"
+#include "../arch/x86/asm.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
@@ -30,7 +30,7 @@ void debug_log_printf(const char* fmt, ...) {
 }
 
 static void debug_log_time() {
-    uint64_t time = system_clock_ms;
+    uint64_t time = system_clock_ms();
     uint64_t seconds = time / 1000;
     char ms_str[4] = {(time / 100 % 10) + '0', (time / 10 % 10) + '0', time % 10 + '0', '\0'};
 

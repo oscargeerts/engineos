@@ -5,7 +5,7 @@
 #include "kernel.h"
 #include "memory.h"
 
-#include "../arch/x86/io.h"
+#include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
 #include "../drivers/nvme.h"

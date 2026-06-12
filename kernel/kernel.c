@@ -12,10 +12,9 @@
 #include "tty.h"
 
 #include "../arch/x86/acpi.h"
+#include "../arch/x86/asm.h"
 #include "../arch/x86/gdt.h"
-#include "../arch/x86/io.h"
 #include "../arch/x86/interrupts.h"
-#include "../arch/x86/msr.h"
 #include "../arch/x86/syscall.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
@@ -64,6 +63,8 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(init_stack + PAGE_SIZE_2MB));
 
     memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
+    boot_tsc = boot_info.boot_tsc;
+
     tty_initialise(&boot_info);
     efi_system_table = boot_info.system_table;
 
@@ -72,8 +73,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     GDT_initialise();
 
     IDT_initialise();
-
-    PIT_initialise();
 
     PMM_initialise(&boot_info);
     VMM_initialise(&boot_info.memory_map);

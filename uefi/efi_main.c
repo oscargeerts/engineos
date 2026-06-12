@@ -8,6 +8,7 @@
 #include "../kernel/debug.h"
 #include "../kernel/elf.h"
 
+#include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
 #if ENABLE_LOGGING
@@ -30,10 +31,12 @@ static __attribute__((naked)) void kernel_jump();
 
 static __attribute__((naked)) void efi_set_ctrl_registers();
 static void efi_initialise_hm_pdpt();
-static void outb(uint16_t port, uint8_t data);
 
 void* memset(void* s, int c, size_t n);
 static void* memmove(void* dst, const void* src, size_t n);
+
+static size_t TSC_frequency();
+static size_t system_clock_ms();
 
 static int str16len(const CHAR16* str);
 
@@ -70,11 +73,11 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     image_handle = i_handle;
     system_table = s_table;
 
-    uefi_log("UEFI: Initialised control registers.");
-
     EFI_STATUS status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
+    boot_info->boot_tsc = TSC_read();
     boot_info->system_table = system_table;
+    uefi_log("UEFI: Initialised control registers, Boot TSC, and System Table.");
 
     boot_info->kernel = efi_read_bsp_file(L"\\engineos\\kernel.elf", &boot_info->kernel_size);
     boot_info->font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin", &boot_info->font_size);
@@ -155,10 +158,6 @@ static void efi_initialise_hm_pdpt() {
     __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
 }
 
-static void outb(uint16_t port, uint8_t data) {
-    __asm__ volatile("out dx, al" :: "d"(port), "a"(data));
-}
-
 void* memset(void* s, int c, size_t n){
     __asm__ volatile(
         "rep stosb;"
@@ -184,6 +183,20 @@ static void* memmove(void* dst, const void* src, size_t n) {
     return dst;
 }
 
+static size_t TSC_frequency() {
+#if QEMU
+    return MSR_read(HV_X64_MSR_TSC_FREQUENCY);
+#else
+    uint32_t eax, ebx, ecx, edx;
+    cpuid(CPUID_TSC_FREQUENCY, &eax, &ebx, &ecx, &edx);
+    return (ecx * ebx) / eax;
+#endif
+}
+
+static size_t system_clock_ms() {
+    return ((TSC_read() - boot_info->boot_tsc) * 1000) / TSC_frequency();
+}
+
 static int str16len(const CHAR16* str) {
     uint64_t i;
     for (i = 0; str[i]; i++);
@@ -206,7 +219,11 @@ static void ulprintf(const CHAR16* fmt, ...) {
     va_start(args, fmt);
 
     CHAR16 buf[MAX_PRINTF_LEN] = {0};
-    int len = sprintf(buf, L"[0.000] ");
+    uint64_t time = system_clock_ms();
+    uint64_t seconds = time / 1000;
+    CHAR16 ms_str[4] = {(time / 100 % 10) + L'0', (time / 10 % 10) + L'0', time % 10 + L'0', L'\0'};
+
+    int len = sprintf(buf, L"[%d.%s] ", seconds, ms_str);
     len += vsprintf(buf + len, fmt, args);
     buf[len] = L'\n';
 

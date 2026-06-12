@@ -4,7 +4,7 @@
 #include "debug.h"
 #include "memory.h"
 
-#include "../arch/x86/io.h"
+#include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
 static int is_printable_char(char chr);

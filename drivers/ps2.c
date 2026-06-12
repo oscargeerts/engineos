@@ -6,8 +6,8 @@
 #include "../kernel/memory.h"
 #include "../kernel/print.h"
 
+#include "../arch/x86/asm.h"
 #include "../arch/x86/interrupts.h"
-#include "../arch/x86/io.h"
 #include "../arch/x86/time.h"
 
 #include "../shell/shell.h"

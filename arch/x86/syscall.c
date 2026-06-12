@@ -1,7 +1,8 @@
 #include <stdint.h>
 
 #include "syscall.h"
-#include "msr.h"
+
+#include "asm.h"
 #include "time.h"
 #include "vmm.h"
 
@@ -137,7 +138,7 @@ uint64_t sys_print(uint64_t location, char* str) {
 }
 
 uint64_t sys_gettime() {
-    return system_clock_ms;
+    return system_clock_ms();
 }
 
 uint64_t sys_sleep_ms(uint64_t ms) {

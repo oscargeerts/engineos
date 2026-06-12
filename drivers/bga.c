@@ -10,7 +10,7 @@
 #include "../kernel/print.h"
 #include "../kernel/tty.h"
 
-#include "../arch/x86/io.h"
+#include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
 uint32_t* framebuffer = NULL;

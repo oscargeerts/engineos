@@ -3,7 +3,8 @@
 #include <efi.h>
 #include <stdint.h>
 
-#include "../kernel/debug.h"
+#define HV_X64_MSR_TSC_FREQUENCY 0x40000022
+#define CPUID_TSC_FREQUENCY 0x15
 
 #define U64_MAX_HEX_DIGITS 18
 #define U64_MAX_DECIMAL_DIGITS 20
@@ -22,6 +23,8 @@ typedef struct {
     EFI_SYSTEM_TABLE* system_table;
     efi_mmap_t memory_map;
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode;
+
+    size_t boot_tsc;
 
     void* kernel;
     size_t kernel_size;

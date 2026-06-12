@@ -60,8 +60,9 @@ UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 UEFI_LDFLAGS := -nostdlib -Wl,-dll -shared -Wl,--subsystem,10 -e efi_main
 
 QEMU := qemu-system-x86_64
-QEMUFLAGS := -machine q35 -bios /usr/share/ovmf/x64/OVMF.4m.fd -boot strict=on \
-			 -enable-kvm -cpu host \
+QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=on \
+			 -bios /usr/share/ovmf/x64/OVMF.4m.fd -boot strict=on \
+			 -cpu host,hv_time,hv_frequencies,vmware-cpuid-freq=on,migratable=no \
 			 -debugcon file:qemu.out \
 			 -smp sockets=1,cores=8,threads=2 \
 			 -m 16g \

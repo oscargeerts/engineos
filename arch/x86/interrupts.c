@@ -2,13 +2,12 @@
 #include <stdint.h>
 
 #include "interrupts.h"
+
+#include "asm.h"
 #include "gdt.h"
-#include "io.h"
 
 #include "../../kernel/debug.h"
-#include "../../kernel/kernel.h"
 #include "../../kernel/panic.h"
-#include "../../kernel/print.h"
 
 static void PIC_disable();
 static void PIC_remap();
