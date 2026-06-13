@@ -27,10 +27,8 @@
     } \
 } while (0)
 
-static __attribute__((naked)) void kernel_jump();
-
-static __attribute__((naked)) void efi_set_ctrl_registers();
-static void efi_initialise_hm_pdpt();
+static __attribute__((naked)) void efi_set_control_registers();
+static void efi_map_high_2gb();
 
 void* memset(void* s, int c, size_t n);
 static void* memmove(void* dst, const void* src, size_t n);
@@ -58,54 +56,45 @@ static void* efi_read_bsp_file(const CHAR16* path, size_t* file_size);
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode();
 static efi_mmap_t efi_handoff();
 
-static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
-static void* elf_load_kernel(void* kernelbuf);
+static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size);
 
 static EFI_HANDLE image_handle;
 static EFI_SYSTEM_TABLE* system_table;
 
-static void* kernel_entry;
-static boot_info_t* boot_info = NULL;
+static size_t boot_tsc;
 
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
-    efi_set_ctrl_registers();
+    efi_set_control_registers();
 
     image_handle = i_handle;
     system_table = s_table;
+    boot_tsc = TSC_read();
+    uefi_log("UEFI: Initialised control registers, and Boot TSC.");
 
-    EFI_STATUS status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, sizeof(boot_info_t), (void**)&boot_info);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
-    boot_info->boot_tsc = TSC_read();
-    boot_info->system_table = system_table;
-    uefi_log("UEFI: Initialised control registers, Boot TSC, and System Table.");
+    boot_info_t boot_info;
+    boot_info.boot_tsc = boot_tsc;
+    boot_info.system_table = system_table;
+    boot_info.kernel = efi_read_bsp_file(L"\\engineos\\kernel.elf", &boot_info.kernel_size);
+    boot_info.font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
+    boot_info.gop_mode = efi_get_gop_mode();
+    boot_info.memory_map = efi_handoff();
 
-    boot_info->kernel = efi_read_bsp_file(L"\\engineos\\kernel.elf", &boot_info->kernel_size);
-    boot_info->font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin", &boot_info->font_size);
+    efi_map_high_2gb();
 
-    boot_info->gop_mode = efi_get_gop_mode();
+    void* kernel_entry = elf_load_kernel(boot_info.kernel, &boot_info.kernel_loaded_size);
 
-    boot_info->memory_map = efi_handoff();
-
-    efi_initialise_hm_pdpt();
-
-    kernel_entry = elf_load_kernel(boot_info->kernel);
-
-    kernel_jump();
-
-    __builtin_unreachable();
-}
-
-static __attribute__((naked)) void kernel_jump() {
     __asm__ volatile(
         "cli;"
         "mov rdi, %0;"
         "mov rax, %1;"
         "jmp rax;"
-        :: "m"(boot_info), "m"(kernel_entry)
+        :: "r"(&boot_info), "m"(kernel_entry)
     );
+
+    __builtin_unreachable();
 }
 
-static __attribute__((naked)) void efi_set_ctrl_registers() {
+static __attribute__((naked)) void efi_set_control_registers() {
     __asm__ volatile(
         "push rax;"
 
@@ -143,7 +132,7 @@ static __attribute__((naked)) void efi_set_ctrl_registers() {
     );
 }
 
-static void efi_initialise_hm_pdpt() {
+static void efi_map_high_2gb() {
     static volatile __attribute__((aligned(0x1000))) uint64_t pml4t[512];
     static volatile __attribute__((aligned(0x1000))) uint64_t pdpt_hm[512];
 
@@ -194,7 +183,7 @@ static size_t TSC_frequency() {
 }
 
 static size_t system_clock_ms() {
-    return ((TSC_read() - boot_info->boot_tsc) * 1000) / TSC_frequency();
+    return ((TSC_read() - boot_tsc) * 1000) / TSC_frequency();
 }
 
 static int str16len(const CHAR16* str) {
@@ -231,10 +220,11 @@ static void ulprintf(const CHAR16* fmt, ...) {
     for (int i = 0; buf[i]; i++) {
         outb(QEMU_STDOUT_PORT, buf[i]);
     }
-#endif
+#else
     buf[len] = L'\r';
     buf[len+1] = L'\n';
     uputs(buf);
+#endif
 }
 
 static int sputc(CHAR16* buf, const CHAR16 chr) {
@@ -341,13 +331,15 @@ static void* efi_read_bsp_file(const CHAR16* path, size_t* file_size) {
     panicif(status != EFI_BUFFER_TOO_SMALL, "UEFI: Fatal: GetInfo failed with status = %x", status);
 
     EFI_FILE_INFO* file_info;
-    system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info_size, (void**)&file_info);
+    status = system_table->BootServices->AllocatePool(EfiBootServicesData, file_info_size, (void**)&file_info);
+    panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
+
     status = file->GetInfo(file, &fi_guid, &file_info_size, file_info);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: GetInfo failed with status = %x", status);
     *file_size = file_info->FileSize;
 
     void* file_buf = NULL;
-    status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, file_info->FileSize, &file_buf);
+    status = system_table->BootServices->AllocatePool(EfiBootServicesData, file_info->FileSize, &file_buf);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
     status = file->Read(file, &file_info->FileSize, file_buf);
@@ -370,7 +362,7 @@ static void efi_print_gop_modes(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
 
     for (int i = 0; i < num_modes; i++) {
         gop->QueryMode(gop, i, &mode_info_size, &mode_info);
-        uefi_log("[= %x = %xx= %x (= %x = %x)] ",
+        uefi_log("[%d %dx%d (%d %d)] ",
             i,
             mode_info->HorizontalResolution,
             mode_info->VerticalResolution,
@@ -389,14 +381,16 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
     status = system_table->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: LocateProtocol failed with status = %x", status);
 
-    uint64_t mode = 0; // 3440x1400
+    // Mode 0 is usually native resolution (i.e. 3440x1440).
+    // TODO find the right mode properly.  Probably by parsing monitor EDID.
+    size_t mode = 0;
 
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
     size_t mode_info_size = sizeof(*mode_info);
     status = gop->QueryMode(gop, mode, &mode_info_size, &mode_info);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: LocateProtocol failed with status = %x", status);
 
-    uefi_log("UEFI: Set video mode to %dx%d (Stride %d, Format %d)",
+    uefi_log("UEFI: Setting video mode to %dx%d (Stride %d, Format %d)",
         mode_info->HorizontalResolution,
         mode_info->VerticalResolution,
         mode_info->PixelsPerScanLine,
@@ -404,7 +398,7 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
     );
 
     status = gop->SetMode(gop, mode);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: LocateProtocol failed with status = %x", status);
+    panicif(status != EFI_SUCCESS, "UEFI: Fatal: SetMode failed with status = %x", status);
 
     return gop->Mode;
 }
@@ -430,6 +424,10 @@ static efi_mmap_t efi_handoff() {
     status = system_table->BootServices->ExitBootServices(system_table, map_key);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: ExitBootServices failed with status = %x", status);
 
+#if QEMU
+    uefi_log("UEFI: Exitted boot services.");
+#endif
+
     return (efi_mmap_t){
         .entries = memory_map_entries,
         .num_entries = memory_map_size / descriptor_size,
@@ -437,9 +435,12 @@ static efi_mmap_t efi_handoff() {
     };
 }
 
-static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
-    size_t max_addr = 0;
+static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size) {
+    elf_hdr_t* hdr = (elf_hdr_t*)kernelbuf;
+    elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
     elf_phdr_t* curr_phdr;
+
+    size_t max_addr = 0;
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
         curr_phdr = phdrs + i;
         if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
@@ -453,15 +454,10 @@ static int elf_load_psegments(void* kernelbuf, elf_hdr_t* hdr, elf_phdr_t* phdrs
         max_addr = (limit > max_addr) ? limit : max_addr;
     }
 
-    boot_info->kernel_loaded_size = max_addr;
-    return 0;
-}
+#if QEMU
+    uefi_log("UEFI: Kernel loaded at %x (entry point at %x).", VMM_KERNEL_BASE_ADDR, hdr->pentry_offset);
+#endif
 
-static void* elf_load_kernel(void* kernelbuf) {
-    elf_hdr_t* hdr = (elf_hdr_t*)kernelbuf;
-    elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
-
-    elf_load_psegments(kernelbuf, hdr, phdrs);
-
+    *kernel_loaded_size = max_addr;
     return (void*)hdr->pentry_offset;
 }
