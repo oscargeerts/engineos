@@ -52,7 +52,8 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args);
 
 static void ulprintf(const CHAR16* fmt, ...);
 
-static void* efi_read_bsp_file(const CHAR16* path, size_t* file_size);
+static void efi_open_esp(EFI_FILE_HANDLE* esp_root);
+static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* file_size);
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode();
 static efi_mmap_t efi_handoff();
 
@@ -69,14 +70,20 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     image_handle = i_handle;
     system_table = s_table;
     boot_tsc = TSC_read();
-    uefi_log("UEFI: Initialised control registers, and Boot TSC.");
+    uefi_log("UEFI: Initialised control registers and Boot TSC.");
+
+    EFI_FILE_HANDLE esp_root;
+    efi_open_esp(&esp_root);
 
     boot_info_t boot_info;
     boot_info.boot_tsc = boot_tsc;
     boot_info.system_table = system_table;
-    boot_info.kernel = efi_read_bsp_file(L"\\engineos\\kernel.elf", &boot_info.kernel_size);
-    boot_info.font = efi_read_bsp_file(L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
+    boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
+    boot_info.font = efi_read_esp_file(esp_root, L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
     boot_info.gop_mode = efi_get_gop_mode();
+
+    esp_root->Close(esp_root);
+
     boot_info.memory_map = efi_handoff();
 
     efi_map_high_2gb();
@@ -133,16 +140,18 @@ static __attribute__((naked)) void efi_set_control_registers() {
 }
 
 static void efi_map_high_2gb() {
-    static volatile __attribute__((aligned(0x1000))) uint64_t pml4t[512];
-    static volatile __attribute__((aligned(0x1000))) uint64_t pdpt_hm[512];
+    static __attribute__((aligned(FRAME_SIZE))) pt_entry_t pml4t[PT_ENTRIES];
+    static __attribute__((aligned(FRAME_SIZE))) pt_entry_t high_mem_pdpt[PT_ENTRIES];
 
-    volatile uint64_t* cr3 = NULL;
-    __asm__ volatile("mov %0, cr3" : "+r"(cr3));
+    high_mem_pdpt[PT_ENTRIES - 2] = (pt_entry_t){.present = 1, .writable = 1, .size = 1, .addr = (0) >> 12};
+    high_mem_pdpt[PT_ENTRIES - 1] = (pt_entry_t){.present = 1, .writable = 1, .size = 1, .addr = (PAGE_SIZE_1GB) >> 12};
 
-    pdpt_hm[510] = 0x183;
-    pdpt_hm[511] = 0x40000183;
-    pml4t[0] = cr3[0];
-    pml4t[511] = (uint64_t)pdpt_hm | 0x3;
+    pt_entry_t* uefi_pml4t;
+    __asm__ volatile("mov %0, cr3" : "=r"(uefi_pml4t));
+
+    // We can't place the PDPT at uefi_pml4t[511] as UEFI places its PML4T in read-only pages.
+    memmove(pml4t, uefi_pml4t, sizeof(pml4t));
+    pml4t[PT_ENTRIES - 1] = (pt_entry_t){.present = 1, .writable = 1, .addr = (size_t)high_mem_pdpt >> 12};
 
     __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
 }
@@ -159,7 +168,7 @@ void* memset(void* s, int c, size_t n){
 }
 
 static void* memmove(void* dst, const void* src, size_t n) {
-    if ((uint64_t)src > (uint64_t)dst) {
+    if ((size_t)src > (size_t)dst) {
         for (size_t i = 0; i < n; i++) {
             ((uint8_t*)dst)[i] = ((uint8_t*)src)[i];
         }
@@ -187,7 +196,7 @@ static size_t system_clock_ms() {
 }
 
 static int str16len(const CHAR16* str) {
-    uint64_t i;
+    size_t i;
     for (i = 0; str[i]; i++);
     return i;
 }
@@ -208,8 +217,8 @@ static void ulprintf(const CHAR16* fmt, ...) {
     va_start(args, fmt);
 
     CHAR16 buf[MAX_PRINTF_LEN] = {0};
-    uint64_t time = system_clock_ms();
-    uint64_t seconds = time / 1000;
+    size_t time = system_clock_ms();
+    size_t seconds = time / 1000;
     CHAR16 ms_str[4] = {(time / 100 % 10) + L'0', (time / 10 % 10) + L'0', time % 10 + L'0', L'\0'};
 
     int len = sprintf(buf, L"[%d.%s] ", seconds, ms_str);
@@ -259,7 +268,7 @@ static int sprint_decimal(CHAR16* buf, uint64_t n) {
     CHAR16 strbuf[U64_MAX_DECIMAL_DIGITS + 1] = {};
 
     uint8_t is_negative = ((int64_t)n < 0);
-    uint64_t magnitude = is_negative ? (uint64_t)-n : (uint64_t)n;
+    size_t magnitude = is_negative ? (size_t)-n : (size_t)n;
 
     uint8_t idx = U64_MAX_DECIMAL_DIGITS - 1;
     do {
@@ -304,7 +313,7 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
     return len;
 }
 
-static void* efi_read_bsp_file(const CHAR16* path, size_t* file_size) {
+static void efi_open_esp(EFI_FILE_HANDLE* esp_root) {
     EFI_STATUS status;
 
     EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
@@ -317,9 +326,12 @@ static void* efi_read_bsp_file(const CHAR16* path, size_t* file_size) {
     status = system_table->BootServices->HandleProtocol(loaded_image->DeviceHandle, &sfs_guid, (void**)&file_volume);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: HandleProtocol failed with status = %x", status);
 
-    EFI_FILE_HANDLE esp_root;
-    status = file_volume->OpenVolume(file_volume, &esp_root);
+    status = file_volume->OpenVolume(file_volume, esp_root);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: OpenVolume failed with status = %x", status);
+}
+
+static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* file_size) {
+    EFI_STATUS status;
 
     EFI_FILE_HANDLE file;
     status = esp_root->Open(esp_root, &file, (CHAR16*)path, EFI_FILE_MODE_READ, EFI_FILE_READ_ONLY | EFI_FILE_HIDDEN | EFI_FILE_SYSTEM);
@@ -406,7 +418,8 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
 static efi_mmap_t efi_handoff() {
     EFI_STATUS status;
     EFI_MEMORY_DESCRIPTOR* memory_map_entries;
-    size_t memory_map_size = 0, map_key = 0, descriptor_size = 0;
+    size_t memory_map_size = 0, map_key = 0;
+    uint64_t descriptor_size = 0;
     uint32_t descriptor_version = 0;
 
     status = system_table->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
@@ -437,7 +450,7 @@ static efi_mmap_t efi_handoff() {
 
 static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size) {
     elf_hdr_t* hdr = (elf_hdr_t*)kernelbuf;
-    elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
+    elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
     elf_phdr_t* curr_phdr;
 
     size_t max_addr = 0;
