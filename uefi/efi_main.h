@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define HV_X64_MSR_TSC_FREQUENCY 0x40000022
-#define CPUID_TSC_FREQUENCY 0x15
+#define CPUID_CLOCK_FREQUENCY 0x16
 
 #define U64_MAX_HEX_DIGITS 18
 #define U64_MAX_DECIMAL_DIGITS 20
@@ -134,7 +134,6 @@ typedef struct __attribute__((packed)) {
 typedef struct {
     EFI_SYSTEM_TABLE* system_table;
     efi_mmap_t memory_map;
-    edid_t monitor_edid;
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode;
 
     size_t boot_tsc;
@@ -145,6 +144,9 @@ typedef struct {
 
     void* font;
     size_t font_size;
+
+    edid_t* display_edid;
+    size_t display_edid_size;
 } boot_info_t;
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable);

@@ -54,6 +54,7 @@ static void ulprintf(const CHAR16* fmt, ...);
 
 static void efi_open_esp(EFI_FILE_HANDLE* esp_root);
 static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* file_size);
+static edid_t* efi_get_display_edid(size_t* edid_size);
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode();
 static efi_mmap_t efi_handoff();
 
@@ -80,6 +81,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     boot_info.system_table = system_table;
     boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
     boot_info.font = efi_read_esp_file(esp_root, L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
+    boot_info.display_edid = efi_get_display_edid(&boot_info.display_edid_size);
     boot_info.gop_mode = efi_get_gop_mode();
 
     esp_root->Close(esp_root);
@@ -186,8 +188,8 @@ static size_t TSC_frequency() {
     return MSR_read(HV_X64_MSR_TSC_FREQUENCY);
 #else
     uint32_t eax, ebx, ecx, edx;
-    cpuid(CPUID_TSC_FREQUENCY, &eax, &ebx, &ecx, &edx);
-    return (ecx * ebx) / eax;
+    cpuid(CPUID_CLOCK_FREQUENCY, &eax, &ebx, &ecx, &edx);
+    return (size_t)eax*1000000;
 #endif
 }
 
@@ -385,6 +387,30 @@ static void efi_print_gop_modes(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
     for(;;);
 }
 
+static edid_t* efi_get_display_edid(size_t* edid_size) {
+    EFI_STATUS status;
+
+    EFI_HANDLE* gop_handles;
+    size_t gop_handle_count;
+    EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
+    status = system_table->BootServices->LocateHandleBuffer(ByProtocol, &gop_guid, NULL, &gop_handle_count, &gop_handles);
+    panicif(status != EFI_SUCCESS, "UEFI: Fatal: LocateHandleBuffer failed with status = %x", status);
+
+    for (size_t i = 0; i < gop_handle_count; i++) {
+        EFI_GUID edid_guid = EFI_EDID_DISCOVERED_PROTOCOL_GUID;
+        EFI_EDID_DISCOVERED_PROTOCOL* edid;
+        status = system_table->BootServices->HandleProtocol(gop_handles[i], &edid_guid, (void**)&edid);
+        if (EFI_ERROR(status)) continue;
+
+        uefi_log("UEFI: Display EDID detected.");
+        *edid_size = edid->SizeOfEdid;
+        return (edid_t*)edid->Edid;
+    }
+
+    uefi_log("UEFI: Display EDID not available (QEMU?).");
+    return NULL;
+}
+
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
     EFI_STATUS status;
 
@@ -438,7 +464,7 @@ static efi_mmap_t efi_handoff() {
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: ExitBootServices failed with status = %x", status);
 
 #if QEMU
-    uefi_log("UEFI: Exitted boot services.");
+    uefi_log("UEFI: Exited boot services.");
 #endif
 
     return (efi_mmap_t){

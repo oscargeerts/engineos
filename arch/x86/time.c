@@ -15,8 +15,8 @@ static size_t TSC_frequency() {
     return MSR_read(HV_X64_MSR_TSC_FREQUENCY);
 #else
     uint32_t eax, ebx, ecx, edx;
-    cpuid(CPUID_TSC_FREQUENCY, &eax, &ebx, &ecx, &edx);
-    return (ecx * ebx) / eax;
+    cpuid(CPUID_CLOCK_FREQUENCY, &eax, &ebx, &ecx, &edx);
+    return (size_t)eax*1000000;
 #endif
 }
 
