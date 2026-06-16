@@ -55,7 +55,8 @@ static void ulprintf(const CHAR16* fmt, ...);
 static void efi_open_esp(EFI_FILE_HANDLE* esp_root);
 static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* file_size);
 static edid_t* efi_get_display_edid(size_t* edid_size);
-static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode();
+static size_t efi_find_best_gop_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop, edid_t* edid);
+static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(edid_t* display_edid);
 static efi_mmap_t efi_handoff();
 
 static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size);
@@ -82,7 +83,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
     boot_info.font = efi_read_esp_file(esp_root, L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
     boot_info.display_edid = efi_get_display_edid(&boot_info.display_edid_size);
-    boot_info.gop_mode = efi_get_gop_mode();
+    boot_info.gop_mode = efi_get_gop_mode(boot_info.display_edid);
 
     esp_root->Close(esp_root);
 
@@ -411,7 +412,32 @@ static edid_t* efi_get_display_edid(size_t* edid_size) {
     return NULL;
 }
 
-static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
+static size_t efi_find_best_gop_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop, edid_t* edid) {
+    EFI_STATUS status;
+
+    size_t display_xres = edid->detailed_timing_description[0].horizontal_active_hi << 4 |
+                  edid->detailed_timing_description[0].horizontal_active_time;
+    size_t display_yres = edid->detailed_timing_description[0].vertical_active_hi << 4 |
+                  edid->detailed_timing_description[0].vertical_active_time;
+
+    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
+    size_t mode_info_size = sizeof(*mode_info);
+    size_t num_modes = gop->Mode->MaxMode;
+
+    for (size_t i = 0; i < num_modes; i++) {
+        status = gop->QueryMode(gop, i, &mode_info_size, &mode_info);
+        panicif(status != EFI_SUCCESS, "UEFI: Fatal: QueryMode failed with status = %x", status);
+
+        if (mode_info->HorizontalResolution == display_xres &&
+            mode_info->VerticalResolution == display_yres)
+            return i;
+    }
+
+    uefi_log("UEFI: Could not find video mode matching display resolution.  Resorting to mode 0.");
+    return 0;
+}
+
+static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(edid_t* display_edid) {
     EFI_STATUS status;
 
     EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
@@ -419,14 +445,13 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode() {
     status = system_table->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
     panicif(status != EFI_SUCCESS, "UEFI: Fatal: LocateProtocol failed with status = %x", status);
 
-    // Mode 0 is usually native resolution (i.e. 3440x1440).
-    // TODO find the right mode properly.  Probably by parsing monitor EDID.
-    size_t mode = 0;
+    // If we have no EDID, just choose Mode 0 which is sometimes native resolution.
+    size_t mode = (display_edid == NULL) ? 0 : efi_find_best_gop_mode(gop, display_edid);
 
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
     size_t mode_info_size = sizeof(*mode_info);
     status = gop->QueryMode(gop, mode, &mode_info_size, &mode_info);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: LocateProtocol failed with status = %x", status);
+    panicif(status != EFI_SUCCESS, "UEFI: Fatal: QueryMode failed with status = %x", status);
 
     uefi_log("UEFI: Setting video mode to %dx%d (Stride %d, Format %d)",
         mode_info->HorizontalResolution,
