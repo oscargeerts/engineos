@@ -7,8 +7,6 @@
 #include "memory.h"
 #include "tty.h"
 
-#include "../drivers/bga.h"
-
 #include "../fs/ext4.h"
 
 static void kp_newline();

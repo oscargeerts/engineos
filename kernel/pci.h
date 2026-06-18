@@ -28,8 +28,6 @@
 #define PCI_DEVICE_XHCI 0x0c033000
 #define PCI_DEVICE_VGA 0x03000000
 
-#define PCI_BGA_VENDOR_DEVICE 0x11111234
-
 typedef struct __attribute__((packed)) {
     void* msg_addr;
     uint32_t msg_data;

@@ -19,7 +19,6 @@
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
-#include "../drivers/bga.h"
 #include "../drivers/nvme.h"
 #include "../drivers/ps2.h"
 
