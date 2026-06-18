@@ -35,7 +35,7 @@ void tty_initialise(boot_info_t* boot_info) {
         .stride = boot_info->gop_mode->Info->PixelsPerScanLine,
 
         .tty_cols = (boot_info->gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / font->glyph_width,
-        .tty_rows = (boot_info->gop_mode->Info->VerticalResolution- 2*TTY_PADDING) / font->glyph_height,
+        .tty_rows = (boot_info->gop_mode->Info->VerticalResolution - 2*TTY_PADDING) / font->glyph_height,
     };
 
     kernel_log("TTY: Set video mode to %dx%d (Framebuffer: %x, Stride: %d, Pixel format: %d)", 

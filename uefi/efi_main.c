@@ -106,17 +106,15 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
 static __attribute__((naked)) void efi_set_control_registers() {
     __asm__ volatile(
-        "push rax;"
-
-        // Enable PSE, PAE, PGE, OSXSAVE, FXSAVE/FXRSTOR, and SSE/AVX exceptions
+        // Enable PGE, PCID, and SSE/AVX exceptions
         "mov rax, cr4;"
-        "or eax, 0x406b0;"
+        "or eax, 0x60080;"
         "mov cr4, rax;"
 
-        // Enable syscall/sysret, long mode, and NX-pages
+        // Enable System Call Extensions
         "mov ecx, 0xc0000080;"
         "rdmsr;"
-        "or eax, 0x901;"
+        "or al, 0x1;"
         "wrmsr;"
 
         // Set PAT[6] to specify write combining
@@ -126,19 +124,13 @@ static __attribute__((naked)) void efi_set_control_registers() {
         "or edx, 0x00010000;"
         "wrmsr;"
 
-        // Enable paging, compatibility mode and SSE
-        "mov rax, cr0;"
-        "or eax, 0x80010013;"
-        "mov cr0, rax;"
-
-        // Enable x87/SSE/AVX
+        // Enable SSE and AVX
         "xor ecx, ecx;"
         "xgetbv;"
-        "or al, 7;"
+        "or al, 6;"
         "xsetbv;"
 
-        "pop rax;"
-        "ret;"
+        "ret"
     );
 }
 
@@ -208,7 +200,7 @@ static int uputs(const CHAR16* str) {
     if (str == NULL) return 0;
 
     EFI_STATUS status = system_table->ConOut->OutputString(system_table->ConOut, (CHAR16*)str);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: OutputString failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: OutputString failed with status = %x", status);
 
     return str16len(str);
 }
@@ -322,15 +314,15 @@ static void efi_open_esp(EFI_FILE_HANDLE* esp_root) {
     EFI_GUID li_guid = LOADED_IMAGE_PROTOCOL;
     EFI_LOADED_IMAGE_PROTOCOL* loaded_image;
     status = system_table->BootServices->HandleProtocol(image_handle, &li_guid, (void**)&loaded_image);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: HandleProtocol failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: HandleProtocol failed with status = %x", status);
 
     EFI_GUID sfs_guid = SIMPLE_FILE_SYSTEM_PROTOCOL;
     EFI_FILE_IO_INTERFACE* file_volume;
     status = system_table->BootServices->HandleProtocol(loaded_image->DeviceHandle, &sfs_guid, (void**)&file_volume);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: HandleProtocol failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: HandleProtocol failed with status = %x", status);
 
     status = file_volume->OpenVolume(file_volume, esp_root);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: OpenVolume failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: OpenVolume failed with status = %x", status);
 }
 
 static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* file_size) {
@@ -338,7 +330,7 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
 
     EFI_FILE_HANDLE file;
     status = esp_root->Open(esp_root, &file, (CHAR16*)path, EFI_FILE_MODE_READ, EFI_FILE_READ_ONLY | EFI_FILE_HIDDEN | EFI_FILE_SYSTEM);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: Open failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: Open failed with status = %x", status);
 
     EFI_GUID fi_guid = EFI_FILE_INFO_ID;
     size_t file_info_size = 0;
@@ -347,23 +339,23 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
 
     EFI_FILE_INFO* file_info;
     status = system_table->BootServices->AllocatePool(EfiBootServicesData, file_info_size, (void**)&file_info);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
     status = file->GetInfo(file, &fi_guid, &file_info_size, file_info);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: GetInfo failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: GetInfo failed with status = %x", status);
     *file_size = file_info->FileSize;
 
     void* file_buf = NULL;
     status = system_table->BootServices->AllocatePool(EfiBootServicesData, file_info->FileSize, &file_buf);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
     status = file->Read(file, &file_info->FileSize, file_buf);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: Read failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: Read failed with status = %x", status);
 
     status = system_table->BootServices->FreePool(file_info);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: FreePool failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: FreePool failed with status = %x", status);
     status = file->Close(file);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: Close failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: Close failed with status = %x", status);
 
     uefi_log("UEFI: EFI:%s read to %x", path, file_buf);
 
@@ -395,7 +387,7 @@ static edid_t* efi_get_display_edid(size_t* edid_size) {
     size_t gop_handle_count;
     EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
     status = system_table->BootServices->LocateHandleBuffer(ByProtocol, &gop_guid, NULL, &gop_handle_count, &gop_handles);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: LocateHandleBuffer failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: LocateHandleBuffer failed with status = %x", status);
 
     for (size_t i = 0; i < gop_handle_count; i++) {
         EFI_GUID edid_guid = EFI_EDID_DISCOVERED_PROTOCOL_GUID;
@@ -408,7 +400,7 @@ static edid_t* efi_get_display_edid(size_t* edid_size) {
         return (edid_t*)edid->Edid;
     }
 
-    uefi_log("UEFI: Display EDID not available (QEMU?).");
+    uefi_log("UEFI: Display EDID not available. (QEMU?)");
     return NULL;
 }
 
@@ -426,7 +418,7 @@ static size_t efi_find_best_gop_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop, edid_t* 
 
     for (size_t i = 0; i < num_modes; i++) {
         status = gop->QueryMode(gop, i, &mode_info_size, &mode_info);
-        panicif(status != EFI_SUCCESS, "UEFI: Fatal: QueryMode failed with status = %x", status);
+        panicif(EFI_ERROR(status), "UEFI: Fatal: QueryMode failed with status = %x", status);
 
         if (mode_info->HorizontalResolution == display_xres &&
             mode_info->VerticalResolution == display_yres)
@@ -443,7 +435,7 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(edid_t* display_edid)
     EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
     EFI_GRAPHICS_OUTPUT_PROTOCOL* gop;
     status = system_table->BootServices->LocateProtocol(&gop_guid, NULL, (void**)&gop);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: LocateProtocol failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: LocateProtocol failed with status = %x", status);
 
     // If we have no EDID, just choose Mode 0 which is sometimes native resolution.
     size_t mode = (display_edid == NULL) ? 0 : efi_find_best_gop_mode(gop, display_edid);
@@ -451,7 +443,7 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(edid_t* display_edid)
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
     size_t mode_info_size = sizeof(*mode_info);
     status = gop->QueryMode(gop, mode, &mode_info_size, &mode_info);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: QueryMode failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: QueryMode failed with status = %x", status);
 
     uefi_log("UEFI: Setting video mode to %dx%d (Stride %d, Format %d)",
         mode_info->HorizontalResolution,
@@ -460,8 +452,10 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(edid_t* display_edid)
         mode_info->PixelFormat
     );
 
-    status = gop->SetMode(gop, mode);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: SetMode failed with status = %x", status);
+    if (gop->Mode->Mode != mode) {
+        status = gop->SetMode(gop, mode);
+        panicif(EFI_ERROR(status), "UEFI: Fatal: SetMode failed with status = %x", status);
+    }
 
     return gop->Mode;
 }
@@ -480,13 +474,13 @@ static efi_mmap_t efi_handoff() {
         memory_map_size *= 2;
 
         status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map_entries);
-        panicif(status != EFI_SUCCESS, "UEFI: Fatal: AllocatePool failed with status = %x", status);
+        panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
         status = system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
-    } while (status != EFI_SUCCESS);
+    } while (EFI_ERROR(status));
 
     status = system_table->BootServices->ExitBootServices(system_table, map_key);
-    panicif(status != EFI_SUCCESS, "UEFI: Fatal: ExitBootServices failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: ExitBootServices failed with status = %x", status);
 
 #if QEMU
     uefi_log("UEFI: Exited boot services.");
