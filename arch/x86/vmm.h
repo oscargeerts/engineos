@@ -92,7 +92,7 @@ void* get_vaddr(uint64_t paddr);
 pt_entry_t* get_pml4t();
 paddr_t get_paddr(void* vaddr_ptr);
 
-int VMM_initialise(efi_mmap_t* memory_map);
+int VMM_initialise();
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
 void* VMM_alloc_page(page_size_t size);

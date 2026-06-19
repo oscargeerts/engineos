@@ -11,7 +11,6 @@
 #include "../../kernel/print.h"
 
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
-static int VMM_update_EFI_memory_map(efi_mmap_t* memory_map);
 
 static pt_entry_t* VMM_map_page_table(pt_entry_t* location, pt_entry_t flags);
 
@@ -92,33 +91,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_fram
     }
 }
 
-static int VMM_update_EFI_memory_map(efi_mmap_t* memory_map) {
-    int num_new_entries = 0;
-
-    for (size_t i = 0; i < memory_map->num_entries; i++) {
-        EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + i * memory_map->descriptor_size;
-        EFI_MEMORY_DESCRIPTOR* new_entry = (void*)memory_map->entries + num_new_entries * memory_map->descriptor_size;
-
-        if (!(curr_entry->Attribute & EFI_MEMORY_RUNTIME)) continue;
-
-        // Found runtime memory region; copy to buffer and update virtual address
-        *new_entry = *curr_entry;
-        new_entry->VirtualStart = (size_t)get_vaddr(new_entry->PhysicalStart);
-        num_new_entries++;
-    }
-
-    EFI_STATUS status = efi_system_table->RuntimeServices->SetVirtualAddressMap(
-        num_new_entries * memory_map->descriptor_size,
-        memory_map->descriptor_size,
-        EFI_MEMORY_DESCRIPTOR_VERSION,
-        memory_map->entries
-    );
-    errorif(EFI_ERROR(status), "VMM: Error: SetVirtualAddressMap failed with status %d", status & ~(1ull<<63));
-
-    return 0;
-}
-
-int VMM_initialise(efi_mmap_t* memory_map) {
+int VMM_initialise() {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t init_pml4t[PT_ENTRIES];
     static __attribute__((aligned(PT_SIZE))) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
 
@@ -137,11 +110,8 @@ int VMM_initialise(efi_mmap_t* memory_map) {
     // This allows for the simplest (and fastest) non-identity get_vaddr()
     VMM_remap_phys_mem(init_pml4t, (vaddr_t){.raw = VMM_PHYS_MEM_BASE}, PMM_get_state().total_frames);
 
-    // Replace old page tables with new
+    // Replace old page tables with new and remove initial identity mapping
     __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_kernel(init_pml4t)));
-    VMM_update_EFI_memory_map(memory_map);
-
-    // Remove initial identity mapping
     init_pml4t[0] = (pt_entry_t){};
 
     kernel_log("VMM: Initialised.");

@@ -26,7 +26,7 @@ static int ACPI_get_RSDP() {
 
     EFI_GUID acpi_guid = ACPI_20_TABLE_GUID;
     for (size_t i = 0; i < efi_system_table->NumberOfTableEntries; i++) {
-        EFI_CONFIGURATION_TABLE* curr_entry = get_vaddr((paddr_t)(efi_system_table->ConfigurationTable + i));
+        EFI_CONFIGURATION_TABLE* curr_entry = efi_system_table->ConfigurationTable + i;
 
         EFI_GUID entry_guid = curr_entry->VendorGuid;
         if (memcmp(&acpi_guid, &entry_guid, sizeof(EFI_GUID))) continue;

@@ -38,8 +38,6 @@ __attribute__ ((noreturn)) void die() {
 __attribute__ ((noreturn)) void reboot() {
     kernel_log("SYSTEM: Rebooting.");
 
-    // TODO: This doesn't work after VMM initialisation; need to
-    // pass new memory map to UEFI and call SetVirtualAddressMap
     efi_system_table->RuntimeServices->ResetSystem(EfiResetCold, EFI_SUCCESS, 0, NULL);
 
     die();
@@ -49,11 +47,9 @@ __attribute__ ((noreturn)) void shutdown() {
     kernel_log("SYSTEM: Shutting down.");
 #if QEMU
     outw(QEMU_POWER_PORT, QEMU_SHUTDOWN);
-#endif
-    // TODO: This doesn't work after VMM initialisation; need to
-    // pass new memory map to UEFI and call SetVirtualAddressMap
+#else
     efi_system_table->RuntimeServices->ResetSystem(EfiResetShutdown, EFI_SUCCESS, 0, NULL);
-
+#endif
     die();
 }
 
@@ -70,11 +66,10 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);
 
     GDT_initialise();
-
     IDT_initialise();
 
     PMM_initialise(&boot_info);
-    VMM_initialise(&boot_info.memory_map);
+    VMM_initialise();
 
     efi_system_table = get_vaddr((paddr_t)efi_system_table);
 
@@ -84,9 +79,8 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     PCI_probe_devices();
 
-    PS2_initialise();
-
 #if QEMU
+    PS2_initialise();
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
 

@@ -59,6 +59,8 @@ static size_t efi_find_best_gop_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop, edid_t* 
 static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(edid_t* display_edid);
 static efi_mmap_t efi_handoff();
 
+static void efi_update_virtual_address_map(efi_mmap_t* mmap);
+
 static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size);
 
 static EFI_HANDLE image_handle;
@@ -90,6 +92,8 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     boot_info.memory_map = efi_handoff();
 
     efi_map_high_2gb();
+
+    efi_update_virtual_address_map(&boot_info.memory_map);
 
     void* kernel_entry = elf_load_kernel(boot_info.kernel, &boot_info.kernel_loaded_size);
 
@@ -357,7 +361,7 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
     status = file->Close(file);
     panicif(EFI_ERROR(status), "UEFI: Fatal: Close failed with status = %x", status);
 
-    uefi_log("UEFI: EFI:%s read to %x", path, file_buf);
+    uefi_log("UEFI: Read EFI:%s to %x", path, file_buf);
 
     return file_buf;
 }
@@ -395,7 +399,7 @@ static edid_t* efi_get_display_edid(size_t* edid_size) {
         status = system_table->BootServices->HandleProtocol(gop_handles[i], &edid_guid, (void**)&edid);
         if (EFI_ERROR(status)) continue;
 
-        uefi_log("UEFI: Display EDID detected.");
+        uefi_log("UEFI: Detected display EDID.");
         *edid_size = edid->SizeOfEdid;
         return (edid_t*)edid->Edid;
     }
@@ -490,7 +494,35 @@ static efi_mmap_t efi_handoff() {
         .entries = memory_map_entries,
         .num_entries = memory_map_size / descriptor_size,
         .descriptor_size = descriptor_size,
+        .descriptor_version = descriptor_version
     };
+}
+
+static void efi_update_virtual_address_map(efi_mmap_t* mmap) {
+    size_t num_new_entries = 0;
+    for (size_t i = 0; i < mmap->num_entries; i++) {
+        EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)mmap->entries + i * mmap->descriptor_size;
+        EFI_MEMORY_DESCRIPTOR* new_entry = (void*)mmap->entries + num_new_entries * mmap->descriptor_size;
+
+        if (!(curr_entry->Attribute & EFI_MEMORY_RUNTIME)) continue;
+
+        // Found runtime memory region; copy to buffer and update virtual address
+        *new_entry = *curr_entry;
+        new_entry->VirtualStart = (size_t)new_entry->PhysicalStart | VMM_PHYS_MEM_BASE;
+        num_new_entries++;
+    }
+
+    EFI_STATUS status = system_table->RuntimeServices->SetVirtualAddressMap(
+        num_new_entries * mmap->descriptor_size,
+        mmap->descriptor_size,
+        mmap->descriptor_version,
+        mmap->entries
+    );
+    panicif(EFI_ERROR(status), "VMM: Error: SetVirtualAddressMap failed with status %x", status);
+
+#if QEMU
+    uefi_log("UEFI: Updated virtual address map.");
+#endif
 }
 
 static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size) {
@@ -513,7 +545,7 @@ static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size) {
     }
 
 #if QEMU
-    uefi_log("UEFI: Kernel loaded at %x (entry point at %x).", VMM_KERNEL_BASE_ADDR, hdr->pentry_offset);
+    uefi_log("UEFI: Loaded kernel at %x (entry point at %x).", VMM_KERNEL_BASE_ADDR, hdr->pentry_offset);
 #endif
 
     *kernel_loaded_size = max_addr;
