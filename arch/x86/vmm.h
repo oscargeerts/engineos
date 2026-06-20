@@ -90,6 +90,7 @@ paddr_t get_paddr_kernel(void* vaddr_ptr);
 
 void* get_vaddr(uint64_t paddr);
 pt_entry_t* get_pml4t();
+void set_pml4t(pt_entry_t* new_pml4t);
 paddr_t get_paddr(void* vaddr_ptr);
 
 int VMM_initialise();

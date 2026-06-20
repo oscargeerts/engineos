@@ -9,6 +9,7 @@
 #include "panic.h"
 #include "pci.h"
 #include "print.h"
+#include "proc.h"
 #include "tty.h"
 
 #include "../arch/x86/acpi.h"
@@ -85,6 +86,9 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 #endif
 
     kernel_log("Kernel: Initialised.");
+
+    pcb_t __attribute__((aligned(1024))) pcb;
+    proc_save_state(&pcb);
 
     sh_main();
 

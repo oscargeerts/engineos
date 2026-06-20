@@ -51,7 +51,7 @@ static void debug_log_output(char chr) {
 }
 
 void debug_log_registers(gp_regs_t* gp_regs) {
-    kernel_log("DEBUG: Register contents:" FOR_ALL_GP_REGS(REG_FMT) FOR_ALL_GP_REGS(REG_ARG));
+    kernel_log("DEBUG: Register contents:" FOR_ALL_GP_REGS(GP_REG_FMT) FOR_ALL_GP_REGS(GP_REG_ARG));
     (void)gp_regs;
 }
 

@@ -46,9 +46,14 @@ void* get_vaddr(uint64_t paddr) {
 }
 
 pt_entry_t* get_pml4t() {
-    uint64_t cr3 = 0;
-    __asm__ volatile("mov %0, cr3" : "+r"(cr3));
+    paddr_t cr3;
+    __asm__ volatile("mov %0, cr3" : "=r"(cr3));
     return get_vaddr(cr3);
+}
+
+void set_pml4t(pt_entry_t* new_pml4t) {
+    paddr_t cr3 = get_paddr(new_pml4t);
+    __asm__ volatile("mov cr3, %0" :: "r"(cr3));
 }
 
 paddr_t get_paddr(void* vaddr_ptr) {

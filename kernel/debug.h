@@ -43,14 +43,38 @@
     DO(r14) \
     DO(r15)
 
-#define MOV_REG_TO_STRUCT_MEMBER(reg, ...) __asm__ volatile("mov %0, "#reg : "=m"(gp_regs.reg));
-#define REG_FMT(reg, ...) "\n"#reg": %x"
-#define REG_ARG(reg, ...) ,gp_regs->reg
+#define FOR_ALL_AVX2_REGS(DO) \
+    DO(ymm0) \
+    DO(ymm1) \
+    DO(ymm2) \
+    DO(ymm3) \
+    DO(ymm4) \
+    DO(ymm5) \
+    DO(ymm6) \
+    DO(ymm7) \
+    DO(ymm8) \
+    DO(ymm9) \
+    DO(ymm10) \
+    DO(ymm11) \
+    DO(ymm12) \
+    DO(ymm13) \
+    DO(ymm14) \
+    DO(ymm15) \
 
-#define DECLARE_STRUCT_MEMBER(reg, ...) size_t reg;
+#define MOV_GP_REG_TO_STRUCT_MEMBER(reg, ...) __asm__ volatile("mov %0, "#reg : "=m"(gp_regs.reg));
+#define GP_REG_FMT(reg, ...) "\n"#reg": %x"
+#define GP_REG_ARG(reg, ...) ,gp_regs->reg
+
+#define DECLARE_GP_REGS_STRUCT_MEMBER(reg, ...) size_t reg;
 typedef struct {
-    FOR_ALL_GP_REGS(DECLARE_STRUCT_MEMBER)
+    FOR_ALL_GP_REGS(DECLARE_GP_REGS_STRUCT_MEMBER)
 } gp_regs_t;
+
+typedef size_t ymm_t __attribute__((vector_size(32)));
+#define DECLARE_AVX2_REGS_STRUCT_MEMBER(reg, ...) ymm_t reg;
+typedef struct __attribute__((aligned(32))) {
+    FOR_ALL_AVX2_REGS(DECLARE_AVX2_REGS_STRUCT_MEMBER)
+} avx2_regs_t;
 
 typedef struct stack_frame stack_frame_t;
 struct stack_frame {
