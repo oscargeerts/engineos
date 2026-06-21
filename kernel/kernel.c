@@ -87,9 +87,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     kernel_log("Kernel: Initialised.");
 
-    pcb_t __attribute__((aligned(1024))) pcb;
-    proc_save_state(&pcb);
-
     sh_main();
 
     die();

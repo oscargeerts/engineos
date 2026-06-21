@@ -59,7 +59,7 @@
     DO(ymm12) \
     DO(ymm13) \
     DO(ymm14) \
-    DO(ymm15) \
+    DO(ymm15)
 
 #define MOV_GP_REG_TO_STRUCT_MEMBER(reg, ...) __asm__ volatile("mov %0, "#reg : "=m"(gp_regs.reg));
 #define GP_REG_FMT(reg, ...) "\n"#reg": %x"

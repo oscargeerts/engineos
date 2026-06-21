@@ -13,9 +13,11 @@
 #define LOAD_GP_REG_STATE(reg, ...) __asm__ volatile("mov " #reg ", %0" :: "m"(pcb->gp_regs.reg));
 #define LOAD_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa " #reg ", ymmword ptr %0" :: "m"(pcb->avx2_regs.reg));
 
+typedef size_t pid_t;
+
 typedef struct pcb pcb_t;
 struct __attribute__((aligned(32))) pcb {
-    size_t pid;
+    pid_t pid;
     pcb_t* next;
     pcb_t* parent;
 
@@ -28,5 +30,7 @@ struct __attribute__((aligned(32))) pcb {
     void* proc_stack;
 };
 
-void proc_load_state(pcb_t* pcb);
-void proc_save_state(pcb_t* pcb);
+extern volatile pcb_t* curr_process;
+
+size_t proc_exec(const char* path, int argc, char** argv);
+size_t proc_exit(size_t code);
