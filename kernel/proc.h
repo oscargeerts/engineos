@@ -27,10 +27,13 @@ struct __attribute__((aligned(32))) pcb {
 
     pt_entry_t* pml4t;
 
+    void* proc_code;
     void* proc_stack;
 };
 
-extern volatile pcb_t* curr_process;
+extern void* kernel_rsp;
+extern void* kernel_rbp;
+extern pcb_t* curr_proc;
 
 size_t proc_exec(const char* path, int argc, char** argv);
 size_t proc_exit(size_t code);

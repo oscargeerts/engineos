@@ -27,6 +27,10 @@ void syscalls_initialise() {
 
 void __attribute__((naked)) syscall_entry() {
     __asm__ volatile(
+        "mov %0, rsp;"
+        "mov %1, rbp;"
+        "mov rsp, %2;"
+        "mov rbp, %3;"
         "push rdi;"
         "push rsi;"
         "push rcx;"
@@ -44,7 +48,14 @@ void __attribute__((naked)) syscall_entry() {
         "pop rcx;"
         "pop rsi;"
         "pop rdi;"
+        "mov %2, rsp;"
+        "mov %3, rbp;"
+        "mov rsp, %0;"
+        "mov rbp, %1;"
         "sysretq;"
+        : "+m"(curr_proc->gp_regs.rsp), "+m"(curr_proc->gp_regs.rbp), "+m"(kernel_rsp), "+m"(kernel_rbp)
+        :
+        : "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11" 
     );
 }
 
@@ -53,7 +64,7 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
     __asm__ volatile ("mov %0, rax" : "=m"(vector));
 
     switch (vector) {
-        case SYS_EXEC: return sys_exec((const char*)rdi, 0, (char**)rsi);
+        case SYS_EXEC: return sys_exec((const char*)rdi, (int)rsi, (char**)rdx);
         case SYS_EXIT: return sys_exit(rdi);
         case SYS_PRINT: return sys_print(rdi, (char*)rsi);
         case SYS_GETTIME: return sys_gettime();
