@@ -4,8 +4,8 @@
 
 void _start() {
     const char* str = "Hello from Userspace!\n";
-    __asm__ volatile("mov eax, 2; mov rsi, %0; syscall"::"m"(str));
+    __asm__ volatile("mov rsi, %0; mov eax, 2; syscall" :: "m"(str) : "rcx", "r11");
 
-    __asm__ volatile("mov eax, 1; xor edi, edi; syscall");
+    __asm__ volatile("xor edi, edi; mov eax, 1; syscall");
     __builtin_unreachable();
 }

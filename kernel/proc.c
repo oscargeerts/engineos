@@ -5,10 +5,8 @@
 #include "elf.h"
 #include "memory.h"
 
+#include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
-
-void* kernel_rsp;
-void* kernel_rbp;
 
 static pcb_t kernel_proc;
 pcb_t* curr_proc = &kernel_proc;
@@ -50,9 +48,13 @@ size_t proc_exec(const char* path, int argc, char** argv) {
         .pid = next_free_pid++,
         .parent = curr_proc,
         .proc_code = VMM_alloc_page(PAGE_SIZE_2MB),
+        .proc_kernel_stack = VMM_alloc_page(PAGE_SIZE_2MB),
         .proc_stack = VMM_alloc_page(PAGE_SIZE_2MB)
     };
     memset(new->proc_stack, 0, PAGE_SIZE_2MB);
+    memset(new->proc_kernel_stack, 0, PAGE_SIZE_2MB);
+    new->kernel_rsp = new->proc_kernel_stack + PAGE_SIZE_2MB;
+    MSR_write(MSR_KERNEL_GS_BASE, (size_t)new);
     curr_proc = new;
 
     void* filebuf = VMM_alloc_page(PAGE_SIZE_2MB);
@@ -60,8 +62,8 @@ size_t proc_exec(const char* path, int argc, char** argv) {
     VMM_free_page(filebuf, PAGE_SIZE_2MB);
     errorif(entry == -1ULL, "PROC: Could not execute %s.", path);
 
-    char** new_argv = (char**)(new->proc_code + 0x100000);
-    char* curr = (char*)new->proc_code + 0x101000;
+    char** new_argv = (char**)(new->proc_stack + 0x100000);
+    char* curr = (char*)new->proc_stack + 0x101000;
     for (int i = 0; i < argc; i++) {
         new_argv[i] = strcpy(curr, argv[i]);
         curr += strlen(curr) + 1;
@@ -72,17 +74,15 @@ size_t proc_exec(const char* path, int argc, char** argv) {
     VMM_map_page(get_paddr(new->proc_stack), (vaddr_t){.raw = 0x600000}, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_2MB);
 
     __asm__ volatile(
-        "mov edi, %2;"
-        "mov rsi, %3;"
-        "mov rcx, %4;"
+        "mov edi, %0;"
+        "mov rsi, %1;"
+        "mov rcx, %2;"
         "mov r11, 0x202;"
-        "mov %0, rsp;"
-        "mov %1, rbp;"
-        "mov rsp, %5;"
-        "mov rbp, %5;"
+        "mov rsp, %3;"
+        "mov rbp, %3;"
         "sysretq;"
-        : "=m"(kernel_rsp), "=m"(kernel_rbp)
-        : "r"(argc), "i"(0x500000), "m"(entry), "i"(0x5ffff8)
+        :
+        : "r"(argc), "i"(0x700000), "m"(entry), "i"(0x800000)
     );
 
     __builtin_unreachable();
@@ -100,6 +100,7 @@ size_t proc_exit(size_t code) {
 
     VMM_free_page(free->proc_code, PAGE_SIZE_2MB);
     VMM_free_page(free->proc_stack, PAGE_SIZE_2MB);
+    VMM_free_page(free->proc_kernel_stack, PAGE_SIZE_2MB);
     free_pml4t = free->pml4t;
     VMM_free_page((void*)free, PAGE_SIZE_4KB);
 

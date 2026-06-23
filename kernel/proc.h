@@ -7,6 +7,9 @@
 
 #include "../arch/x86/vmm.h"
 
+#define MSR_GS_BASE 0xc0000101
+#define MSR_KERNEL_GS_BASE 0xc0000102
+
 #define SAVE_GP_REG_STATE(reg, ...) __asm__ volatile("mov %0, " #reg : "=m"(pcb->gp_regs.reg));
 #define SAVE_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa ymmword ptr %0, " #reg : "=m"(pcb->avx2_regs.reg));
 
@@ -17,6 +20,9 @@ typedef size_t pid_t;
 
 typedef struct pcb pcb_t;
 struct __attribute__((aligned(32))) pcb {
+    void* kernel_rsp;
+    void* user_rsp;
+
     pid_t pid;
     pcb_t* next;
     pcb_t* parent;
@@ -29,10 +35,9 @@ struct __attribute__((aligned(32))) pcb {
 
     void* proc_code;
     void* proc_stack;
+    void* proc_kernel_stack;
 };
 
-extern void* kernel_rsp;
-extern void* kernel_rbp;
 extern pcb_t* curr_proc;
 
 size_t proc_exec(const char* path, int argc, char** argv);

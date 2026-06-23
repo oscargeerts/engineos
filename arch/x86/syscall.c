@@ -27,41 +27,54 @@ void syscalls_initialise() {
 
 void __attribute__((naked)) syscall_entry() {
     __asm__ volatile(
-        "mov %0, rsp;"
-        "mov %1, rbp;"
-        "mov rsp, %2;"
-        "mov rbp, %3;"
-        "push rdi;"
-        "push rsi;"
+        "swapgs;"
+        "mov [gs:0x8], rsp;"
+        "mov rsp, [gs:0x0];"
+
+        "push rbp;"
+        "mov rbp, rsp;"
+        "push rbx;"
         "push rcx;"
         "push rdx;"
+        "push rsi;"
+        "push rdi;"
         "push r8;"
         "push r9;"
         "push r10;"
         "push r11;"
+        "push r12;"
+        "push r13;"
+        "push r14;"
+        "push r15;"
+
+        "mov rcx, r10;"
         "call syscall;"
+
+        "pop r15;"
+        "pop r14;"
+        "pop r13;"
+        "pop r12;"
         "pop r11;"
         "pop r10;"
         "pop r9;"
         "pop r8;"
+        "pop rdi;"
+        "pop rsi;"
         "pop rdx;"
         "pop rcx;"
-        "pop rsi;"
-        "pop rdi;"
-        "mov %2, rsp;"
-        "mov %3, rbp;"
-        "mov rsp, %0;"
-        "mov rbp, %1;"
+        "pop rbx;"
+        "pop rbp;"
+
+        "mov rsp, [gs:0x8];"
+
+        "swapgs;"
         "sysretq;"
-        : "+m"(curr_proc->gp_regs.rsp), "+m"(curr_proc->gp_regs.rbp), "+m"(kernel_rsp), "+m"(kernel_rbp)
-        :
-        : "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11" 
     );
 }
 
-size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t rcx, size_t r8, size_t r9) {
+size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t r10, size_t r8, size_t r9) {
     volatile size_t vector;
-    __asm__ volatile ("mov %0, rax" : "=m"(vector));
+    __asm__ volatile("mov %0, rax" : "=m"(vector));
 
     switch (vector) {
         case SYS_EXEC: return sys_exec((const char*)rdi, (int)rsi, (char**)rdx);
@@ -74,7 +87,7 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
     }
 
     (void)rdx;
-    (void)rcx;
+    (void)r10;
     (void)r8;
     (void)r9;
 
