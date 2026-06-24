@@ -10,10 +10,13 @@
 #define MSR_GS_BASE 0xc0000101
 #define MSR_KERNEL_GS_BASE 0xc0000102
 
-#define SAVE_GP_REG_STATE(reg, ...) __asm__ volatile("mov %0, " #reg : "=m"(pcb->gp_regs.reg));
-#define SAVE_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa ymmword ptr %0, " #reg : "=m"(pcb->avx2_regs.reg));
+#define PROC_CODE_BASE ((void*)0x400000)
+#define PROC_STACK_BASE ((void*)0x7fc00000)
 
+#define SAVE_GP_REG_STATE(reg, ...) __asm__ volatile("mov %0, " #reg : "=m"(pcb->gp_regs.reg));
 #define LOAD_GP_REG_STATE(reg, ...) __asm__ volatile("mov " #reg ", %0" :: "m"(pcb->gp_regs.reg));
+
+#define SAVE_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa ymmword ptr %0, " #reg : "=m"(pcb->avx2_regs.reg));
 #define LOAD_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa " #reg ", ymmword ptr %0" :: "m"(pcb->avx2_regs.reg));
 
 typedef size_t pid_t;
@@ -34,8 +37,13 @@ struct __attribute__((aligned(32))) pcb {
     pt_entry_t* pml4t;
 
     void* proc_code;
+    size_t proc_code_size;
+
     void* proc_stack;
+    size_t proc_stack_size;
+
     void* proc_kernel_stack;
+    size_t proc_kernel_stack_size;
 };
 
 extern pcb_t* curr_proc;

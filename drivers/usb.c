@@ -209,15 +209,17 @@ static int xhc_reset_port(size_t port) {
     // If necessary, power on port
     if (xhc_port_regs[port].portsc.pp == 0) {
         xhc_port_regs[port].portsc.pp = 1;
+        kernel_log("USB: Powering on port %d.", port);
         while (xhc_port_regs[port].portsc.pp == 0) __asm__ volatile("pause" ::: "memory");
     }
 
     // Clear any lingering status bits
-    xhc_port_regs[port].portsc.raw |= (xhc_portsc_t){.csc = 1, .pec = 1, .prc = 1 }.raw;
+    xhc_port_regs[port].portsc.raw |= (xhc_portsc_t){.pp = 1, .csc = 1, .pec = 1, .prc = 1, .lws = 1, .pls = 7}.raw;
 
     // Reset port.  If USB3 port, use warn reset procedure
     if (port_info[port].major_version == 3) {
         xhc_port_regs[port].portsc.wpr = 1;
+        kernel_log("USB: Warm resetting port %d.", port);
         while (xhc_port_regs[port].portsc.wrc == 0) __asm__ volatile("pause" ::: "memory");
     } else {
         xhc_port_regs[port].portsc.pr = 1;
@@ -275,6 +277,7 @@ static int xhc_enable_slot(size_t port) {
     };
 
     xhc_command_completion_event_trb completion = xhc_send_controller_command((void*)&trb);
+    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, "Could not assign port %d.", port);
     port_info[port].slot = completion.slot_id;
 
     kernel_log("USB: Port %d assigned to slot %d.", port, completion.slot_id);
