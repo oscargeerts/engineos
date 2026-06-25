@@ -70,11 +70,11 @@ int PS2_initialise() {
     PS2_set_controller_configuration(0b01000111);
 
     uint8_t status = PS2_send_command(PS2_TEST_CONTROLLER);
-    errorif(status != PS2_CONTROLLER_TEST_SUCCESS, "PS2: ERROR: PS2 controller test failed with status %x", status);
+    errorif(status != PS2_CONTROLLER_TEST_SUCCESS, -1, "PS2: ERROR: PS2 controller test failed with status %x", status);
     status = PS2_send_command(PS2_TEST_FIRST_PORT);
-    errorif(status != 0, "PS2: ERROR: PS2 port 1 test failed with status %x", status);
+    errorif(status != 0, -1, "PS2: ERROR: PS2 port 1 test failed with status %x", status);
     status = PS2_send_command(PS2_TEST_SECOND_PORT);
-    errorif(status != 0, "PS2: ERROR: PS2 port 2 test failed with status %x", status);
+    errorif(status != 0, -1, "PS2: ERROR: PS2 port 2 test failed with status %x", status);
 
     PS2_send_command_no_resp(PS2_ENABLE_FIRST_PORT);
     PS2_send_command_no_resp(PS2_ENABLE_SECOND_PORT);

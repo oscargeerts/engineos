@@ -277,7 +277,7 @@ static int xhc_enable_slot(size_t port) {
     };
 
     xhc_command_completion_event_trb completion = xhc_send_controller_command((void*)&trb);
-    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, "Could not assign port %d.", port);
+    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, -1, "Could not assign port %d.", port);
     port_info[port].slot = completion.slot_id;
 
     kernel_log("USB: Port %d assigned to slot %d.", port, completion.slot_id);

@@ -94,7 +94,7 @@ size_t proc_exec(const char* path, int argc, char** argv) {
     void* filebuf = VMM_alloc_page(PAGE_SIZE_2MB);
     size_t entry = elf_load_file(new->proc_code, filebuf, path);
     VMM_free_page(filebuf, PAGE_SIZE_2MB);
-    errorif(entry == -1ULL, "PROC: Could not execute %s.", path);
+    errorif(entry == -1ULL, -1, "PROC: Could not execute %s.", path);
 
     char** new_argv = proc_init_argv(new, argc, argv);
 

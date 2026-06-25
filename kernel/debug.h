@@ -18,10 +18,10 @@
 #define kernel_log(fmt, ...)
 #endif
 
-#define errorif(exp, fmt, ...) do { \
+#define errorif(exp, ret, fmt, ...) do { \
     if (!!(exp)) { \
         kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
-        return -1; \
+        return ret; \
     } \
 } while (0)
 

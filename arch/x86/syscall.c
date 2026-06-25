@@ -104,7 +104,7 @@ size_t sys_exit(size_t code) {
 }
 
 size_t sys_print(size_t location, char* str) {
-    errorif(str == NULL, "PRINT: Invalid string pointer");
+    errorif(str == NULL, -1, "PRINT: Invalid string pointer");
 
     (void)location;
     sh_printf("%s", str);

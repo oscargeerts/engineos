@@ -16,12 +16,12 @@ static uint64_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_sy
 static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
 
 static int elf_check_header(elf_hdr_t* hdr) {
-    errorif(hdr->magic != ELF_MAGIC, "ELF: Not an ELF executable.");
-    errorif(hdr->word_size != ELF_WS_64, "ELF: Unsupported word size.");
-    errorif(hdr->endian != ELF_LITTLE_ENDIAN, "ELF: Unsupported endian-ness.");
-    errorif(hdr->instruction_set != ELF_X86_64, "ELF: Unsupported instruction set.");
-    errorif(hdr->header_version != ELF_VERSION_1, "ELF: Unsupported ELF version.");
-    errorif(hdr->type != ELF_TYPE_EXECUTABLE, "ELF: Unsupported ELF type.");
+    errorif(hdr->magic != ELF_MAGIC, -1, "ELF: Not an ELF executable.");
+    errorif(hdr->word_size != ELF_WS_64, -1, "ELF: Unsupported word size.");
+    errorif(hdr->endian != ELF_LITTLE_ENDIAN, -1, "ELF: Unsupported endian-ness.");
+    errorif(hdr->instruction_set != ELF_X86_64, -1, "ELF: Unsupported instruction set.");
+    errorif(hdr->header_version != ELF_VERSION_1, -1, "ELF: Unsupported ELF version.");
+    errorif(hdr->type != ELF_TYPE_EXECUTABLE, -1, "ELF: Unsupported ELF type.");
 
     return 0;
 }
@@ -81,24 +81,24 @@ static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_
 uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
-    errorif(ext4_read_file(filebuf, path) == -1, "ELF: Failed to read file %s", path);
-    errorif(elf_check_header(filebuf) == -1, "ELF: Failed to load %s", path);
+    errorif(ext4_read_file(filebuf, path) == -1, -1, "ELF: Failed to read file %s", path);
+    errorif(elf_check_header(filebuf) == -1, -1, "ELF: Failed to load %s", path);
 
     elf_hdr_t* hdr = (elf_hdr_t*)filebuf;
     elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
-    errorif(elf_load_psegments(progbuf, filebuf, hdr, phdrs) == -1, "ELF: Failed to load program segments.");
+    errorif(elf_load_psegments(progbuf, filebuf, hdr, phdrs) == -1, -1, "ELF: Failed to load program segments.");
 
     elf_shdr_t* shdrs = (void*)hdr + (uint64_t)hdr->shdr_offset;
     elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
     char* string_table = filebuf + str_table_shdr->offset;
 
     elf_sym_t* symtab = filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".symtab");
-    errorif(symtab == (void*)-1ULL, "ELF: Failed to find symbol table");
+    errorif(symtab == (void*)-1ULL, -1, "ELF: Failed to find symbol table");
     char* strtab = (char*)filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".strtab");
-    errorif(strtab == (void*)-1ULL, "ELF: Failed to find symbol table");
+    errorif(strtab == (void*)-1ULL, -1, "ELF: Failed to find symbol table");
 
     uint64_t program_entry = elf_find_symbol_offset(hdr, phdrs, symtab, strtab, "_start");
-    errorif(program_entry == -1ULL, "ELF: Failed to find _start");
+    errorif(program_entry == -1ULL, -1, "ELF: Failed to find _start");
 
     return hdr->pentry_offset;
 }

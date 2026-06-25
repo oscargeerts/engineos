@@ -121,7 +121,7 @@ paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment) {
     size_t base_frame = PMM_get_contiguous_frames(n, alignment);
 
     // This may be caused by fragmentation.  TODO attempt to resolve if possible.
-    errorif(base_frame == -1ULL, "PMM: Fatal: Out of memory.  Cannot allocate frame.");
+    errorif(base_frame == -1ULL, -1, "PMM: Fatal: Out of memory.  Cannot allocate frame.");
 
     PMM_set_frames_used(base_frame, n);
 

@@ -88,7 +88,7 @@ static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq,
     submq->curr_cmd_id++;
     compq->curr_cmd_id++;
 
-    errorif(compq->addr->phase_status >> 1 != 0, "NVMe: Command failed with status = %x", compq->addr->phase_status);
+    errorif(compq->addr->phase_status >> 1 != 0, -1, "NVMe: Command failed with status = %x", compq->addr->phase_status);
 
     return 0;
 }
@@ -107,7 +107,7 @@ static int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t*
     int submq_status = nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_COMP_QUEUE_OPCODE, 0, compq_cmd_data, compq_cmd_specific);
     int compq_status = nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_SUBM_QUEUE_OPCODE, 0, submq_cmd_data, submq_cmd_specific);
 
-    errorif(submq_status == -1 || compq_status == -1, "NVMe: Failed to create IO queue pair.");
+    errorif(submq_status == -1 || compq_status == -1, -1, "NVMe: Failed to create IO queue pair.");
 
     kernel_log("NVMe: IO queue pair created.  SUBM %d at %x, COMP %d at %x.", queue_id, subm->addr, queue_id, comp->addr);
     queue_id++;
@@ -125,7 +125,7 @@ int nvme_read(void* buf, uint64_t lba, uint16_t sectors) {
     uint64_t data[2] = {get_paddr(buf), get_paddr(prp_list)};
     uint32_t cmd_specific[6] = {lba, 0, sectors - 1, 0, 0, 0};
 
-    errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific) == -1,
+    errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific) == -1, -1,
           "NVMe: Failed to read %d sectors at LBA %d to %x", sectors, lba, buf);
 
     kernel_log("NVMe: Read %d sectors at LBA %d to %x", sectors, lba, buf);
@@ -137,7 +137,7 @@ int nvme_write(void* buf, uint64_t lba, uint16_t sectors) {
     uint64_t data[2] = {get_paddr(buf), (get_paddr(buf) + NVME_PAGE_SIZE) & ~(0xfffULL)};
     uint32_t cmd_specific[6] = {lba, 0, sectors - 1, 0, 0, 0};
 
-    errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific) == -1,
+    errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific) == -1, -1,
             "NVMe: Failed to write %d sectors at LBA %d from %x", sectors, lba, buf);
 
     kernel_log("NVMe: Wrote %d sectors at LBA %d from %x", sectors, lba, buf);
@@ -164,7 +164,7 @@ int nvme_initialise(uint8_t bus, uint8_t dev) {
 
     nvme_enable_controller();
 
-    errorif(nvme_create_io_queue_pair(&io_subm_queue, &io_comp_queue) == -1,
+    errorif(nvme_create_io_queue_pair(&io_subm_queue, &io_comp_queue) == -1, -1,
             "NVMe: Initialisation failed: Unable to generate IO queue.");
 
     kernel_log("NVMe: Initialisation complete.");

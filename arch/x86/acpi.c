@@ -43,7 +43,7 @@ static int ACPI_get_RSDP() {
 static int ACPI_get_XSDT() {
     kernel_log("ACPI: Locating Extended System Descriptor Table.");
 
-    errorif(ACPI_get_RSDP() == -1, "ACPI: Could not locate RSDP.");
+    errorif(ACPI_get_RSDP() == -1, -1, "ACPI: Could not locate RSDP.");
 
     xsdt = get_vaddr(rsdp->xsdt_paddr);
     if ((void*)rsdp->xsdt_paddr == NULL) xsdt = get_vaddr(rsdp->rsdt_paddr);
@@ -75,7 +75,7 @@ static int ACPI_load_table(void** table, const char* signature) {
 int ACPI_initialise() {
     kernel_log("ACPI: Initialising.");
 
-    errorif(ACPI_get_XSDT() == -1, "ACPI: Could not locate XSDT.");
+    errorif(ACPI_get_XSDT() == -1, -1, "ACPI: Could not locate XSDT.");
 
     ACPI_load_table((void**)&fadt, "FACP");
     dsdt = fadt->xdsdt;
