@@ -11,6 +11,8 @@
 
 typedef uintptr_t paddr_t;
 
+#define PADDR_INVALID ((paddr_t){-1})
+
 typedef struct {
     size_t total_frames;
 

@@ -56,8 +56,8 @@ void PIC_mask(uint8_t IRQ_line);
 void PIC_unmask(uint8_t IRQ_line);
 void PIC_send_EOI(uint8_t IRQ_line);
 
-__attribute__((noreturn)) void placeholder_handler(uint64_t vector, uint64_t err);
-__attribute__((noreturn)) void placeholder_handler_no_error_code(uint64_t vector);
+__attribute__((noreturn)) void placeholder_handler(size_t vector, size_t err);
+__attribute__((noreturn)) void placeholder_handler_no_error_code(size_t vector);
 void IRQ_placeholder_handler(uint8_t vector);
 
 __attribute__((noreturn)) void DF_handler(uint64_t err);

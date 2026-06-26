@@ -18,12 +18,22 @@
 #define kernel_log(fmt, ...)
 #endif
 
+#define likely(exp) __builtin_expect(!!(exp), 1)
+#define unlikely(exp) __builtin_expect(!!(exp), 0)
+
 #define errorif(exp, ret, fmt, ...) do { \
-    if (!!(exp)) { \
+    if (unlikely(exp)) { \
         kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
         return ret; \
     } \
 } while (0)
+
+#define panicif(exp, fmt, ...) do { \
+    if (unlikely(exp)) { \
+        panic(fmt __VA_OPT__(,) __VA_ARGS__); \
+    } \
+} while (0)
+
 
 #define FOR_ALL_GP_REGS(DO) \
     DO(rax) \

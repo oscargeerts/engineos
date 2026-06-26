@@ -18,7 +18,9 @@ extern void (*ISR_table[IDT_MAX_INTERUPTS])();
 __attribute__((aligned(IDT_ALIGNMENT))) static idt_entry_t idt[IDT_MAX_INTERUPTS];
 
 void IDT_set_ISR(uint8_t vector, void (*handler)()) {
-    uint64_t offset = (uint64_t)handler;
+    panicif(handler == NULL, "IDT: Invalid handler for vector %d.", vector);
+
+    size_t offset = (size_t)handler;
 
     idt[vector] = (idt_entry_t){
         .segment_selector = GDT_KERNEL_CS_SEGMENT,
@@ -91,11 +93,11 @@ void PIC_send_EOI(uint8_t IRQ_line) {
     outb(PIC1_COMMAND, PIC_EOI);
 }
 
-__attribute__((noreturn)) void placeholder_handler(uint64_t vector, uint64_t err) {
+__attribute__((noreturn)) void placeholder_handler(size_t vector, size_t err) {
     panic("Unhandled exception %d.\nError code: %x", vector, err);
 }
 
-__attribute__((noreturn)) void placeholder_handler_no_error_code(uint64_t vector) {
+__attribute__((noreturn)) void placeholder_handler_no_error_code(size_t vector) {
     panic("Unhandled exception %d", vector);
 }
 
@@ -105,6 +107,6 @@ void IRQ_placeholder_handler(uint8_t vector) {
     PIC_send_EOI(vector - PIC1_OFFSET);
 }
 
-__attribute__((noreturn)) void DF_handler(uint64_t err) {
+__attribute__((noreturn)) void DF_handler(size_t err) {
     panic("Double fault.\nError code: %x", err);
 }

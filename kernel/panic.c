@@ -7,8 +7,6 @@
 #include "kernel.h"
 #include "print.h"
 
-#include "../arch/x86/vmm.h"
-
 __attribute__((noreturn)) void panic(const char* fmt, ...) {
     static char print_buf[MAX_PRINTF_LEN];
 

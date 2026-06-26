@@ -58,10 +58,14 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t init_stack[PAGE_SIZE_2MB];
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(init_stack + PAGE_SIZE_2MB));
 
+    panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
     memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
-    boot_tsc = boot_info.boot_tsc;
+
+    tsc_base = boot_info.tsc_base;
+    tsc_frequency = boot_info.tsc_freqneucy;
 
     tty_initialise(&boot_info);
+    panicif(boot_info.system_table == NULL, "Kernel: Invalid EFI system table.");
     efi_system_table = boot_info.system_table;
 
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);

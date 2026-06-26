@@ -3,6 +3,7 @@
 #include "tty.h"
 #include "debug.h"
 #include "memory.h"
+#include "panic.h"
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
@@ -22,9 +23,21 @@ static uint8_t tty_cursor_lit;
 static uint32_t tty_cursor_x, tty_cursor_y;
 
 void tty_initialise(boot_info_t* boot_info) {
+    panicif(boot_info->font == NULL || boot_info->font_size == 0, "TTY: Font not found.");
+
     // VMM isn't initialised; in order to guarantee a valid virtual
     // address for `font`, it needs to be memcpy-ed into kernel pages
     memcpy(font, boot_info->font, boot_info->font_size);
+    panicif(font->glyph_height == 0 || font->glyph_width == 0, "TTY: Invalid font.");
+
+    panicif(boot_info->gop_mode == NULL, "TTY: Video mode information not found.");
+    panicif(boot_info->gop_mode->FrameBufferBase == 0, "TTY: Framebuffer not found.");
+    panicif(boot_info->gop_mode->FrameBufferSize == 0 ||
+            boot_info->gop_mode->Info == NULL ||
+            boot_info->gop_mode->SizeOfInfo == 0 ||
+            boot_info->gop_mode->Info->HorizontalResolution == 0 ||
+            boot_info->gop_mode->Info->VerticalResolution == 0,
+            "TTY: Invalid video mode.");
 
     void *fb_vaddr = VMM_map_framebuffer(boot_info->gop_mode->FrameBufferBase);
 
