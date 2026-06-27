@@ -175,15 +175,15 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
     return 0;
 }
 
-void* VMM_alloc_page(page_size_t size) {
-    paddr_t paddr = PMM_alloc_frames_aligned(size / FRAME_SIZE, size);
+void* VMM_alloc_pages(size_t n, page_size_t size) {
+    paddr_t paddr = PMM_alloc_frames_aligned(n * size / FRAME_SIZE, size);
     vaddr_t vaddr = {.ptr = get_vaddr(paddr)};
 
     return vaddr.ptr;
 }
 
-void VMM_free_page(void* base, page_size_t size) {
-    PMM_free_frames(get_paddr(base), size / FRAME_SIZE);
+void VMM_free_pages(void* base, size_t n, page_size_t size) {
+    PMM_free_frames(get_paddr(base), n * size / FRAME_SIZE);
 }
 
 void* VMM_map_framebuffer(paddr_t fb_paddr) {

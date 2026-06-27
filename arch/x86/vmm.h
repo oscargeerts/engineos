@@ -98,7 +98,7 @@ int VMM_initialise();
 pt_entry_t* VMM_alloc_pml4t();
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
-void* VMM_alloc_page(page_size_t size);
-void VMM_free_page(void* base, page_size_t size);
+void* VMM_alloc_pages(size_t n, page_size_t size);
+void VMM_free_pages(void* base, size_t n, page_size_t size);
 
 void* VMM_map_framebuffer(paddr_t fb_paddr);

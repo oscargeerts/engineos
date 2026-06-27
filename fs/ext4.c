@@ -11,26 +11,28 @@
 
 static int ext4_load_inode_table();
 
-static uint64_t ext4_lba_from_block(uint64_t block);
-static uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr);
+static size_t ext4_lba_from_block(size_t block);
+static size_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr);
 
-static uint64_t ext4_lba_from_inode(uint64_t inode);
+static size_t ext4_lba_from_inode(size_t inode);
 
 static void ext4_split_path(char** split, char* path);
 
 static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* target_filename);
 
-static uint64_t ext4_inode_from_path(const char* path);
+static size_t ext4_inode_from_path(const char* path);
 
-static int ext4_read_inode(uint8_t* buf, int inode);
+static size_t ext4_get_inode_size(int inode);
 
-static uint64_t partition_lba;
+static file_read_t ext4_read_inode(int inode);
+
+static size_t partition_lba;
 
 static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_superblock_t superblock;
 static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_block_group_descriptor_t bg_desc;
 static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_inode_t inode_table[EXT4_MAX_INODES];
 
-int ext4_set_partition(uint64_t new_partition_lba) {
+int ext4_set_partition(size_t new_partition_lba) {
     kernel_log("EXT4: Setting active partition to LBA %d", new_partition_lba);
 
     kernel_log("EXT4: Reading Ext4 superblock of partition LBA %d to %x", new_partition_lba, &superblock);
@@ -40,8 +42,8 @@ int ext4_set_partition(uint64_t new_partition_lba) {
 
     errorif(superblock.magic != EXT4_MAGIC, -1, "EXT4: Error: not an Ext4 partition.");
 
-    uint64_t num_block_groups1 = superblock.num_blocks / superblock.num_blocks_per_group; 
-    uint64_t num_block_groups2 = superblock.num_inodes / superblock.num_inodes_per_group; 
+    size_t num_block_groups1 = superblock.num_blocks / superblock.num_blocks_per_group; 
+    size_t num_block_groups2 = superblock.num_inodes / superblock.num_inodes_per_group; 
     errorif(num_block_groups1 != num_block_groups2, -1, "EXT4: Error: Inconsistant block group count.");
 
     kernel_log("EXT4: Reading Ext4 Block Group Descriptor 0 of partition LBA %d to %x", new_partition_lba, &bg_desc);
@@ -60,11 +62,11 @@ int ext4_set_partition(uint64_t new_partition_lba) {
 static int ext4_load_inode_table() {
     kernel_log("EXT4: Loading inode table at %x", inode_table);
 
-    uint64_t lba = ext4_lba_from_block(bg_desc.inode_table_addr_low);
-    uint64_t sectors = (superblock.inode_size * superblock.num_inodes_per_group) / NVME_SECTOR_SIZE;
+    size_t lba = ext4_lba_from_block(bg_desc.inode_table_addr_low);
+    size_t sectors = (superblock.inode_size * superblock.num_inodes_per_group) / NVME_SECTOR_SIZE;
 
-    for (uint64_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
-        uint64_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
+    for (size_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
+        size_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
         errorif(nvme_read((void*)inode_table + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1, -1,
                 "EXT4: Failed to read inode table.");
     }
@@ -72,22 +74,22 @@ static int ext4_load_inode_table() {
     return 0;
 }
 
-static uint64_t ext4_lba_from_block(uint64_t block) {
+static size_t ext4_lba_from_block(size_t block) {
     return partition_lba + ((1 << (superblock.block_size + 10)) / NVME_SECTOR_SIZE) * block;
 }
 
-static uint64_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
+static size_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
     errorif(extent_hdr->depth != 0, -1, "EXT4: Non-leaf extent tree headers are currently unsupported.");
 
     ext4_extent_t* extent = (void*)(extent_hdr + 1);
-    uint64_t start_block = (uint64_t)extent->start_high << 32 | extent->start_low;
+    size_t start_block = (size_t)extent->start_high << 32 | extent->start_low;
     return ext4_lba_from_block(start_block);
 }
 
-static uint64_t ext4_lba_from_inode(uint64_t inode) {
+static size_t ext4_lba_from_inode(size_t inode) {
     errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, -1, "EXT4: Error: volume does not support extent trees.");
 
-    uint64_t lba = ext4_lba_from_extent_tree(&(inode_table[inode-1].extent_hdr));
+    size_t lba = ext4_lba_from_extent_tree(&(inode_table[inode-1].extent_hdr));
     return lba;
 }
 
@@ -119,7 +121,7 @@ static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const ch
     return NULL;
 }
 
-static uint64_t ext4_inode_from_path(const char* path) {
+static size_t ext4_inode_from_path(const char* path) {
     static ext4_file_t directory_buf[256] = {};
 
     char path_copy[EXT4_MAX_PATH_LEN] = {};
@@ -132,9 +134,9 @@ static uint64_t ext4_inode_from_path(const char* path) {
     strcpy(path_copy, path);
     ext4_split_path(path_split, path_copy);
 
-    uint64_t curr_inode = EXT4_ROOT_INODE;
+    size_t curr_inode = EXT4_ROOT_INODE;
     for (int i = 0; path_split[i] && i < EXT4_MAX_FILE_DEPTH; i++) {
-        uint64_t curr_directory_lba = ext4_lba_from_inode(curr_inode);
+        size_t curr_directory_lba = ext4_lba_from_inode(curr_inode);
         errorif(curr_directory_lba == -1ULL, -1, "EXT4: Failed to resolve LBA of inode %d", curr_inode);
 
         errorif(nvme_read(directory_buf, curr_directory_lba, 8) == -1, -1,
@@ -150,61 +152,79 @@ static uint64_t ext4_inode_from_path(const char* path) {
 }
 
 int ext4_is_directory(const char* path) {
-    uint64_t inode = ext4_inode_from_path(path);
+    size_t inode = ext4_inode_from_path(path);
 
     return inode_table[inode-1].file_mode & EXT4_INODE_DIRECTORY_TYPE;
 }
 
-static int ext4_read_inode(uint8_t* buf, int inode) {
-    kernel_log("EXT4: Reading data of inode %d to %x", inode, buf);
+static size_t ext4_get_inode_size(int inode) {
+    ext4_extent_header_t* extent_header = &inode_table[inode-1].extent_hdr;
+    ext4_extent_t* extents = (void*)(extent_header + 1);
 
-    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, -1,
+    size_t size = 0;
+    for (int i = 0; i < extent_header->entries; i++) {
+        size += extents[i].length << (superblock.block_size + 10) / FRAME_SIZE;
+    }
+    return size;
+}
+
+static file_read_t ext4_read_inode(int inode) {
+    kernel_log("EXT4: Reading data of inode %d.", inode);
+
+    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, FILE_INVALID,
             "EXT4: Error: volume does not support extent trees.");
 
     ext4_extent_header_t* extent_header = &inode_table[inode-1].extent_hdr;
     ext4_extent_t* extents = (void*)(extent_header + 1);
 
+    size_t frames = ext4_get_inode_size(inode);
+    void* buf = VMM_alloc_pages(frames, PAGE_SIZE_4KB);
+    void* tmp_buf = buf;
+
     kernel_log("EXT4: %d extents found for inode %d", extent_header->entries, inode);
     for (int i = 0; i < extent_header->entries; i++) {
-        uint64_t lba = ext4_lba_from_block((uint64_t)extents[i].start_high << 32 | extents[i].start_low);
-        uint64_t sectors = extents[i].length * (1 << (superblock.block_size + 10)) / NVME_SECTOR_SIZE;
+        size_t lba = ext4_lba_from_block((size_t)extents[i].start_high << 32 | extents[i].start_low);
+        size_t sectors = (extents[i].length << (superblock.block_size + 10)) / NVME_SECTOR_SIZE;
 
         // Ensure page-aligmnent of buffer for the larger reads.
-        while((uint64_t)buf & 0xfff) {
-            nvme_read(buf, lba++, 1);
-            buf += NVME_SECTOR_SIZE;
+        while((size_t)tmp_buf & (PAGE_SIZE_4KB - 1)) {
+            nvme_read(tmp_buf, lba++, 1);
+            tmp_buf += NVME_SECTOR_SIZE;
             sectors--;
         }
 
-        for (uint64_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
-            uint64_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
-            errorif(nvme_read(buf + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1, -1,
+        for (size_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
+            size_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
+            errorif(nvme_read(tmp_buf + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1, FILE_INVALID,
                     "EXT4: Failed to read inode %d", inode);
         }
 
-        buf += sectors * NVME_SECTOR_SIZE;
+        tmp_buf += sectors * NVME_SECTOR_SIZE;
     }
 
-    return 0;
+    return (file_read_t){.frames = frames, .buf = buf};
 }
 
-int ext4_read_file(uint8_t* buf, const char* path) {
-    kernel_log("EXT4: Reading file %s to %x", path, buf);
+file_read_t ext4_read_file(const char* path) {
+    kernel_log("EXT4: Reading file %s.", path);
 
-    uint64_t file_inode = ext4_inode_from_path(path);
-    errorif(file_inode == -1ULL, -1, "EXT4: Cannot locate %s.", path);
+    size_t file_inode = ext4_inode_from_path(path);
+    errorif(file_inode == -1ULL, FILE_INVALID, "EXT4: Cannot locate %s.", path);
 
-    ext4_read_inode(buf, file_inode);
+    file_read_t ret = ext4_read_inode(file_inode);
+    errorif(file_is_invalid(ret), FILE_INVALID, "EXT4: Could not read %s", path);
 
-    kernel_log("EXT4: Read file %s to %x", path, buf);
-    return 0;
+    kernel_log("EXT4: Successfully Read %s to %x.", path, ret.buf);
+    return ret;
 }
 
 int ext4_list_directory_contents(const char* path) {
     __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t dir_buf[NVME_PAGE_SIZE];
 
     errorif(!ext4_is_directory(path), -1, "EXT4: Error: cannot list contents of non-directory \"%s\"", path);
-    errorif(ext4_read_file(dir_buf, path) == -1, -1, "EXT4: Could not read directory \"%s\"", path);
+
+    file_read_t dir = ext4_read_file(path);
+    errorif(file_is_invalid(dir), -1, "EXT4: Could not read directory \"%s\"", path);
 
     ext4_file_t* directory = (void*)dir_buf;
     char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
@@ -217,4 +237,8 @@ int ext4_list_directory_contents(const char* path) {
     }
 
     return 0;
+}
+
+void ext4_close_file(file_read_t file) {
+    VMM_free_pages(file.buf, file.frames, PAGE_SIZE_4KB);
 }

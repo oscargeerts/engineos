@@ -84,4 +84,4 @@ typedef struct __attribute__((packed)) {
     uint64_t size;
 } elf_sym_t;
 
-uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path);
+uint64_t elf_load_file(void* filebuf, const char* path);

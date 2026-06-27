@@ -44,16 +44,16 @@ static inline void __attribute__((always_inline)) proc_load_state(pcb_t* pcb) {
 }
 
 static pcb_t* proc_new_pcb() {
-    pcb_t* new = VMM_alloc_page(PAGE_SIZE_4KB);
+    pcb_t* new = VMM_alloc_pages(1, PAGE_SIZE_4KB);
 
     *new = (pcb_t){
         .pid = next_free_pid,
         .parent = curr_proc,
-        .proc_code = VMM_alloc_page(PAGE_SIZE_2MB),
+        .proc_code = VMM_alloc_pages(1, PAGE_SIZE_2MB),
         .proc_code_size = PAGE_SIZE_2MB,
-        .proc_stack = VMM_alloc_page(PAGE_SIZE_2MB),
+        .proc_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
         .proc_stack_size = PAGE_SIZE_2MB,
-        .proc_kernel_stack = VMM_alloc_page(PAGE_SIZE_2MB),
+        .proc_kernel_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
         .proc_kernel_stack_size = PAGE_SIZE_2MB
     };
 
@@ -91,9 +91,7 @@ size_t proc_exec(const char* path, int argc, char** argv) {
     MSR_write(MSR_KERNEL_GS_BASE, (size_t)new);
     curr_proc = new;
 
-    void* filebuf = VMM_alloc_page(PAGE_SIZE_2MB);
-    size_t entry = elf_load_file(new->proc_code, filebuf, path);
-    VMM_free_page(filebuf, PAGE_SIZE_2MB);
+    size_t entry = elf_load_file(new->proc_code, path);
     errorif(entry == -1ULL, -1, "PROC: Could not execute %s.", path);
 
     char** new_argv = proc_init_argv(new, argc, argv);
@@ -127,15 +125,15 @@ size_t proc_exit(size_t code) {
     pcb_t* free = curr_proc;
     curr_proc = curr_proc->parent;
 
-    VMM_free_page(free->proc_code, PAGE_SIZE_2MB);
-    VMM_free_page(free->proc_stack, PAGE_SIZE_2MB);
-    VMM_free_page(free->proc_kernel_stack, PAGE_SIZE_2MB);
+    VMM_free_pages(free->proc_code, 1, PAGE_SIZE_2MB);
+    VMM_free_pages(free->proc_stack, 1, PAGE_SIZE_2MB);
+    VMM_free_pages(free->proc_kernel_stack, 1, PAGE_SIZE_2MB);
     free_pml4t = free->pml4t;
-    VMM_free_page((void*)free, PAGE_SIZE_4KB);
+    VMM_free_pages((void*)free, 1, PAGE_SIZE_4KB);
 
     proc_load_state(curr_proc);
 
-    VMM_free_page(free_pml4t, PAGE_SIZE_4KB);
+    VMM_free_pages(free_pml4t, 1, PAGE_SIZE_4KB);
 
     return exit_code;
 }

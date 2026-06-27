@@ -78,27 +78,30 @@ static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_
     return 0;
 }
 
-uint64_t elf_load_file(void* progbuf, void* filebuf, const char* path) {
+uint64_t elf_load_file(void* progbuf, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
-    errorif(ext4_read_file(filebuf, path) == -1, -1, "ELF: Failed to read file %s", path);
-    errorif(elf_check_header(filebuf) == -1, -1, "ELF: Failed to load %s", path);
+    file_read_t file = ext4_read_file(path);
+    errorif(file_is_invalid(file), -1, "ELF: Failed to read file %s", path);
+    errorif(elf_check_header(file.buf) == -1, -1, "ELF: Failed to load %s", path);
 
-    elf_hdr_t* hdr = (elf_hdr_t*)filebuf;
+    elf_hdr_t* hdr = (elf_hdr_t*)file.buf;
     elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
-    errorif(elf_load_psegments(progbuf, filebuf, hdr, phdrs) == -1, -1, "ELF: Failed to load program segments.");
+    errorif(elf_load_psegments(progbuf, file.buf, hdr, phdrs) == -1, -1, "ELF: Failed to load program segments.");
 
     elf_shdr_t* shdrs = (void*)hdr + (uint64_t)hdr->shdr_offset;
     elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
-    char* string_table = filebuf + str_table_shdr->offset;
+    char* string_table = file.buf + str_table_shdr->offset;
 
-    elf_sym_t* symtab = filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".symtab");
+    elf_sym_t* symtab = file.buf + elf_find_section_offset(string_table, hdr, shdrs, ".symtab");
     errorif(symtab == (void*)-1ULL, -1, "ELF: Failed to find symbol table");
-    char* strtab = (char*)filebuf + elf_find_section_offset(string_table, hdr, shdrs, ".strtab");
+    char* strtab = (char*)file.buf + elf_find_section_offset(string_table, hdr, shdrs, ".strtab");
     errorif(strtab == (void*)-1ULL, -1, "ELF: Failed to find symbol table");
 
     uint64_t program_entry = elf_find_symbol_offset(hdr, phdrs, symtab, strtab, "_start");
     errorif(program_entry == -1ULL, -1, "ELF: Failed to find _start");
+
+    ext4_close_file(file);
 
     return hdr->pentry_offset;
 }
