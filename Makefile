@@ -29,8 +29,8 @@ UEFI_OBJS := $(patsubst %.c,%.o,$(UEFI_SRCS))
 UEFI_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(UEFI_SRCS))
 
 
-CC := x86_64-elf-gcc
-LD := x86_64-elf-ld
+CC := x86_64-engineos-gcc
+LD := x86_64-engineos-ld
 ASM := nasm
 
 UEFI_CC := x86_64-w64-mingw32-gcc
@@ -44,7 +44,7 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 
 CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -fno-strict-aliasing -fwrapv -masm=intel \
-		  -fstrict-volatile-bitfields -mno-red-zone -fno-omit-frame-pointer \
+		  -mno-red-zone -fno-omit-frame-pointer \
 		  -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 		  $(WARNINGS)
 
@@ -53,8 +53,8 @@ LDFLAGS := -T $(LDSCRIPT) -nostdlib
 ASMFLAGS := -f elf64
 
 UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
-			   -fno-common -fno-strict-aliasing -fwrapv -fstrict-volatile-bitfields \
-			   -fshort-wchar -mno-red-zone -masm=intel \
+			   -fno-common -fno-strict-aliasing -fwrapv -fshort-wchar \
+			   -mno-red-zone -masm=intel \
 			   -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 			   $(WARNINGS) -Wno-redundant-decls
 UEFI_LDFLAGS := -nostdlib -Wl,-dll -shared -Wl,--subsystem,10 -e efi_main

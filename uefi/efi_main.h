@@ -136,8 +136,8 @@ typedef struct {
     efi_mmap_t memory_map;
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode;
 
-    size_t tsc_base;
-    size_t tsc_freqneucy;
+    size_t TSC_base;
+    size_t TSC_freqneucy;
 
     void* kernel;
     size_t kernel_size;

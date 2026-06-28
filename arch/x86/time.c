@@ -4,11 +4,11 @@
 
 #include "asm.h"
 
-size_t tsc_base;
-size_t tsc_frequency;
+size_t TSC_base;
+size_t TSC_frequency;
 
 size_t system_clock_ms() {
-    return ((TSC_read() - tsc_base) * 1000) / tsc_frequency;
+    return ((TSC_read() - TSC_base) * 1000) / TSC_frequency;
 }
 
 void sleep_ms(size_t ms) {

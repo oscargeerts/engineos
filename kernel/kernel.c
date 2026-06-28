@@ -61,8 +61,8 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
     memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
 
-    tsc_base = boot_info.tsc_base;
-    tsc_frequency = boot_info.tsc_freqneucy;
+    TSC_base = boot_info.TSC_base;
+    TSC_frequency = boot_info.TSC_freqneucy;
 
     tty_initialise(&boot_info);
     panicif(boot_info.system_table == NULL, "Kernel: Invalid EFI system table.");

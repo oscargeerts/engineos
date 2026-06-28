@@ -66,22 +66,22 @@ static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size);
 static EFI_HANDLE image_handle;
 static EFI_SYSTEM_TABLE* system_table;
 
-static size_t tsc_base;
+static size_t TSC_base;
 
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     efi_set_control_registers();
 
     image_handle = i_handle;
     system_table = s_table;
-    tsc_base = TSC_read();
+    TSC_base = TSC_read();
     uefi_log("UEFI: Initialised control registers and Boot TSC.");
 
     EFI_FILE_HANDLE esp_root;
     efi_open_esp(&esp_root);
 
     boot_info_t boot_info;
-    boot_info.tsc_base = tsc_base;
-    boot_info.tsc_freqneucy = TSC_frequency();
+    boot_info.TSC_base = TSC_base;
+    boot_info.TSC_freqneucy = TSC_frequency();
     boot_info.system_table = system_table;
     boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
     boot_info.font = efi_read_esp_file(esp_root, L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
@@ -193,7 +193,7 @@ static size_t TSC_frequency() {
 }
 
 static size_t system_clock_ms() {
-    return ((TSC_read() - tsc_base) * 1000) / TSC_frequency();
+    return ((TSC_read() - TSC_base) * 1000) / TSC_frequency();
 }
 
 static int str16len(const CHAR16* str) {
