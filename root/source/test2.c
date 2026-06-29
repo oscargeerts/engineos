@@ -1,7 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-//x86_64-elf-gcc -ffreestanding -static -O3 -fPIE -nostdlib -masm=intel -o root/bin/test2 root/source/test2.c
+//x86_64-engineos-gcc -ffreestanding -nostdlib -masm=intel -o root/bin/test2 root/source/test2.c
 
 void sys_exit(int code) {
     __asm__ volatile("xor edi, edi; mov eax, 1; syscall");

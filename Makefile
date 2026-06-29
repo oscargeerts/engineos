@@ -125,7 +125,7 @@ $(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c $(UEFI_HDRS) $(HDRS) | mkdirs
 # Root filesystem
 $(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) | mkdirs
 	@truncate -s 64M $@
-	@mkfs.ext4 -q -d $< $@
+	@mkfs.ext4 -F -F -q -d $< $@ > /dev/null 2>&1
 
 # Other
 mkdirs:

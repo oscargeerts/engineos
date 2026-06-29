@@ -1,3 +1,6 @@
 #pragma once
 
-typedef int pid_t;
+#include <stddef.h>
+
+typedef size_t pid_t;
+typedef size_t off_t;

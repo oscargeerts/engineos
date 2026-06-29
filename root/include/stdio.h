@@ -5,7 +5,10 @@
 
 #define SEEK_SET 0
 
-typedef size_t FILE;
+typedef struct _IO_FILE FILE;
+
+extern FILE* stderr;
+#define stderr stderr
 
 FILE* fopen(const char* restrict filename, const char* restrict mode);
 size_t fread(void* restrict ptr, size_t size, size_t nitems, FILE* restrict stream);
@@ -14,6 +17,9 @@ int fclose(FILE* stream);
 
 int fseek(FILE* stream, long offset, int whence);
 long ftell(FILE* stream);
+int feof(FILE* stream);
+
+FILE* fdopen(int fd, const char* mode);
 
 void setbuf(FILE* restrict stream, char* restrict buf);
 

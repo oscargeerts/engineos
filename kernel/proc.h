@@ -10,7 +10,7 @@
 #define MSR_GS_BASE 0xc0000101
 #define MSR_KERNEL_GS_BASE 0xc0000102
 
-#define PROC_CODE_BASE ((void*)0x400000)
+#define PROC_CODE_BASE ((void*)0x200000)
 #define PROC_STACK_BASE ((void*)0x7fc00000)
 
 #define SAVE_GP_REG_STATE(reg, ...) __asm__ volatile("mov %0, " #reg : "=m"(pcb->gp_regs.reg));

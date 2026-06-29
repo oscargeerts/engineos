@@ -21,25 +21,25 @@ static void sh_handle_control_keys(uint8_t key);
 static void sh_backspace();
 
 static void sh_add_cmd_to_history(char* cmd_buf);
-static void sh_history_access(uint64_t idx);
+static void sh_history_access(size_t idx);
 static void sh_history_prev();
 static void sh_history_next();
 
 static void sh_scroll_vterm_buffer();
 
-static uint64_t sh_find_frame_idx();
-static void sh_get_cursor_draw_pos(uint64_t* x, uint64_t* y);
+static size_t sh_find_frame_idx();
+static void sh_get_cursor_draw_pos(size_t* x, size_t* y);
 static void sh_draw_frame();
 
 extern font_t* font;
 
 static char vterm_buf[VTERM_BUF_SIZE + VTERM_PADDING];
-static uint64_t cursor_idx = 0;
-static uint64_t cmd_buf_idx = 0;
+static size_t cursor_idx = 0;
+static size_t cmd_buf_idx = 0;
 
 static char cmd_history[MAX_CMD_LEN * MAX_CMD_HISTORY];
-static uint64_t cmd_history_size = 0;
-static uint64_t history_idx = 0;
+static size_t cmd_history_size = 0;
+static size_t history_idx = 0;
 
 static char wd[MAX_CMD_LEN];
 
@@ -136,7 +136,7 @@ static void sh_add_cmd_to_history(char* cmd_buf) {
     history_idx = cmd_history_size;
 }
 
-static void sh_history_access(uint64_t idx) {
+static void sh_history_access(size_t idx) {
     static char curr_cmd_buf[MAX_CMD_LEN];
 
     if (history_idx == cmd_history_size) {
@@ -167,7 +167,7 @@ static void sh_history_next() {
 }
 
 static void sh_scroll_vterm_buffer() {
-    uint64_t exceed_amount = cursor_idx - VTERM_BUF_SIZE;
+    size_t exceed_amount = cursor_idx - VTERM_BUF_SIZE;
 
     memmove(vterm_buf, vterm_buf + exceed_amount, VTERM_BUF_SIZE);
     memset(vterm_buf + VTERM_BUF_SIZE, 0, exceed_amount);
@@ -196,7 +196,7 @@ void sh_printf_no_draw(const char* fmt, ...) {
     if (cursor_idx >= VTERM_BUF_SIZE) sh_scroll_vterm_buffer();
 }
 
-static uint64_t sh_find_frame_idx() {
+static size_t sh_find_frame_idx() {
     size_t num_newlines = 0;
     size_t idx;
     for (idx = cursor_idx; idx > 0 && num_newlines < tty_rows() + scroll_lines; idx--) {
@@ -208,9 +208,9 @@ static uint64_t sh_find_frame_idx() {
 }
 
 static void sh_update_cursor() {
-    uint64_t x = 0, y = 0;
+    size_t x = 0, y = 0;
 
-    for (uint64_t idx = sh_find_frame_idx(); idx < cursor_idx && vterm_buf[idx]; idx++) {
+    for (size_t idx = sh_find_frame_idx(); idx < cursor_idx && vterm_buf[idx]; idx++) {
         switch (vterm_buf[idx]) {
             case '\n': x = 0; y++; break;
             case '\t': x +=  4 - (x % 4); break;
@@ -227,7 +227,7 @@ static void sh_update_cursor() {
 }
 
 static void sh_draw_frame() {
-    uint64_t idx = sh_find_frame_idx();
+    size_t idx = sh_find_frame_idx();
 
     for (size_t y = 0; y < tty_rows() && vterm_buf[idx] != '\0'; y++, idx++) {
         size_t x;
@@ -243,7 +243,7 @@ static void sh_draw_frame() {
 }
 
 static void sh_recieve_input() {
-    uint64_t last_blink_ms = 0;
+    size_t last_blink_ms = 0;
 
     sh_cmd_ready = 0;
     while (!sh_cmd_ready) {
@@ -338,8 +338,8 @@ void sh_main() {
 
     sh_set_wd("/");
 
-    uint64_t boot_time = system_clock_ms();
-    uint64_t boot_seconds = boot_time / 1000;
+    size_t boot_time = system_clock_ms();
+    size_t boot_seconds = boot_time / 1000;
     char boot_ms_str[4] = {(boot_time / 100 % 10) + '0', (boot_time / 10 % 10) + '0', boot_time % 10 + '0', '\0'};
     sh_printf("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);
 

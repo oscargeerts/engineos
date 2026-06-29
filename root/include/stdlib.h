@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 
+__attribute__((noreturn)) void exit(int status);
 __attribute__((noreturn)) void abort();
 
 void free(void* p);

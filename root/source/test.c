@@ -1,6 +1,6 @@
 #include <stdint.h>
 
-//x86_64-elf-gcc -ffreestanding -static -O3 -fPIE -nostdlib -masm=intel -o root/bin/test root/source/test.c
+// x86_64-engineos-gcc -ffreestanding -nostdlib -masm=intel -o root/bin/test root/source/test.c
 
 void _start() {
     const char* str = "Hello from Userspace!\n";

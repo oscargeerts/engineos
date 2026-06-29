@@ -1,6 +1,7 @@
+#include <stddef.h>
 #include <stdint.h>
 
-//x86_64-elf-gcc -ffreestanding -static -O3 -nostdlib -masm=intel -mno-red-zone -ggdb3 -o root/bin/wheel root/source/wheel.c
+// x86_64-engineos-gcc -ffreestanding -nostdlib -O3 -masm=intel -o root/bin/wheel root/source/wheel.c
 
 void sys_exit(int code) {
     __asm__ volatile("xor edi, edi; mov eax, 1; syscall" ::: "rcx", "r11");
@@ -10,7 +11,7 @@ void puts(char* str) {
     __asm__ volatile("push rsi; mov rsi, %0; mov eax, 2; syscall; pop rsi" :: "m"(str) : "rcx", "r11");
 }
 
-uint64_t __attribute__((naked)) gettime() {
+size_t __attribute__((naked)) gettime() {
     __asm__ volatile("mov eax, 3; syscall; ret" ::: "rcx", "r11");
 }
 
