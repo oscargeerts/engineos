@@ -8,40 +8,19 @@
 #include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
-static inline void __attribute__((always_inline)) proc_save_state(pcb_t* pcb);
-static inline void __attribute__((always_inline)) proc_load_state(pcb_t* pcb);
+static size_t proc_exec(const char* path, int argc, char** argv);
 
 static pcb_t* proc_new_pcb();
+
+static size_t __attribute__((naked)) proc_exit_final();
 
 static pcb_t kernel_proc;
 pcb_t* curr_proc = &kernel_proc;
 
 static pid_t next_free_pid = 1;
 
-static inline void __attribute__((always_inline)) proc_save_state(pcb_t* pcb) {
-    // This is a disgusting hack.  Loading the state uses $rax for addressing the struct,
-    // meaning that once $rax is loaded the remaining registers are wrong.
-    // So, just set pcb->gp_regs.rax = $rax before saving the state
-    // This makes everything else far cleaner (i.e. saves having multiple 
-    // different X macros), but obviously this needs a better solution.
-    __asm__ volatile("mov rax, %0" :: "m"(pcb));
-
-    FOR_ALL_GP_REGS(SAVE_GP_REG_STATE);
-    FOR_ALL_AVX2_REGS(SAVE_AVX2_REG_STATE);
-
-    __asm__ volatile("pushfq; pop %0" : "=m"(pcb->rflags));
-
-    pcb->pml4t = get_pml4t();
-}
-
-static inline void __attribute__((always_inline)) proc_load_state(pcb_t* pcb) {
-    FOR_ALL_GP_REGS(LOAD_GP_REG_STATE);
-    FOR_ALL_AVX2_REGS(LOAD_AVX2_REG_STATE);
-
-    __asm__ volatile("push %0; popfq" :: "m"(pcb->rflags));
-
-    set_pml4t(pcb->pml4t);
-}
+static size_t exit_code;
+static pt_entry_t* free_pml4t;
 
 static pcb_t* proc_new_pcb() {
     pcb_t* new = VMM_alloc_pages(1, PAGE_SIZE_4KB);
@@ -66,7 +45,7 @@ static pcb_t* proc_new_pcb() {
     return new;
 }
 
-static char** proc_init_argv(pcb_t* new, int argc, char** argv) {
+static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
     size_t argv_len = 0;
     for (int i = 0; i < argc; i++) {
         argv_len += strlen(argv[i]) + 1;
@@ -82,9 +61,34 @@ static char** proc_init_argv(pcb_t* new, int argc, char** argv) {
     return new_argv;
 }
 
-size_t proc_exec(const char* path, int argc, char** argv) {
-    proc_save_state(curr_proc);
+size_t __attribute__((naked)) proc_exec_initial(const char*, int, char**) {
+    __asm__ volatile(
+        "push rbp;"
+        "mov rbp, rsp;"
+    );
 
+    // The macros for loading state use $rax to address the struct fields,
+    // which causes problems when it gets restored to some other value.
+    // To get around this, set curr_proc->gp_regs.rax = curr_proc
+    __asm__ volatile("mov rax, %0;" :: "m"(curr_proc));
+    FOR_ALL_GP_REGS(SAVE_GP_REG_STATE);
+    FOR_ALL_AVX2_REGS(SAVE_AVX2_REG_STATE);
+
+    __asm__ volatile(
+        "pushf;"
+        "pop %0;"
+
+        "mov rax, cr3;"
+        "mov %1, rax;"
+
+        "jmp %2;"
+        : "=m"(curr_proc->rflags), "=m"(curr_proc->pml4t)
+        : "g"(proc_exec)
+        : "rax", "rdx", "rsi", "rdi"
+    );
+}
+
+static size_t proc_exec(const char* path, int argc, char** argv) {
     kernel_log("PROC: Attempting to execute %s.", path);
 
     pcb_t* new = proc_new_pcb();
@@ -94,7 +98,7 @@ size_t proc_exec(const char* path, int argc, char** argv) {
     size_t entry = elf_load_file(new->proc_code, path);
     errorif(entry == -1ULL, -1, "PROC: Could not execute %s.", path);
 
-    char** new_argv = proc_init_argv(new, argc, argv);
+    char** new_argv = proc_populate_argv(new, argc, argv);
 
     curr_proc->pml4t = VMM_alloc_pml4t();
     VMM_map_page(get_paddr(new->proc_code), (vaddr_t){.ptr = PROC_CODE_BASE}, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_2MB);
@@ -116,14 +120,12 @@ size_t proc_exec(const char* path, int argc, char** argv) {
 }
 
 size_t proc_exit(size_t code) {
-    static size_t exit_code;
-    static pt_entry_t* free_pml4t;
-
     kernel_log("PROC: Process %d exiting with code %d.", curr_proc->pid, code);
 
     exit_code = code;
     pcb_t* free = curr_proc;
     curr_proc = curr_proc->parent;
+    MSR_write(MSR_KERNEL_GS_BASE, (size_t)curr_proc);
 
     VMM_free_pages(free->proc_code, 1, PAGE_SIZE_2MB);
     VMM_free_pages(free->proc_stack, 1, PAGE_SIZE_2MB);
@@ -131,9 +133,30 @@ size_t proc_exit(size_t code) {
     free_pml4t = free->pml4t;
     VMM_free_pages((void*)free, 1, PAGE_SIZE_4KB);
 
-    proc_load_state(curr_proc);
+    __asm__ volatile("jmp %0" :: "g"(proc_exit_final));
+    __builtin_unreachable();
+}
 
-    VMM_free_pages(free_pml4t, 1, PAGE_SIZE_4KB);
+static size_t __attribute__((naked)) proc_exit_final() {
+    FOR_ALL_GP_REGS(LOAD_GP_REG_STATE);
+    FOR_ALL_AVX2_REGS(LOAD_AVX2_REG_STATE);
 
-    return exit_code;
+    __asm__ volatile(
+        "push %1;"
+        "popf;"
+
+        "mov rax, %2;"
+        "mov cr3, rax;"
+
+        "mov rdi, %3;"
+        "mov esi, 1;"
+        "mov edx, %4;"
+        "call VMM_free_pages;"
+
+        "mov rax, %0;"
+        "leave;"
+        "ret;"
+        : "=m"(exit_code)
+        : "m"(curr_proc->rflags), "m"(curr_proc->pml4t), "m"(free_pml4t), "i"(PAGE_SIZE_4KB)
+    );
 }

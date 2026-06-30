@@ -13,11 +13,11 @@
 #define PROC_CODE_BASE ((void*)0x200000)
 #define PROC_STACK_BASE ((void*)0x7fc00000)
 
-#define SAVE_GP_REG_STATE(reg, ...) __asm__ volatile("mov %0, " #reg : "=m"(pcb->gp_regs.reg));
-#define LOAD_GP_REG_STATE(reg, ...) __asm__ volatile("mov " #reg ", %0" :: "m"(pcb->gp_regs.reg));
+#define SAVE_GP_REG_STATE(reg, ...) __asm__ volatile("mov %0, " #reg : "=m"(curr_proc->gp_regs.reg));
+#define LOAD_GP_REG_STATE(reg, ...) __asm__ volatile("mov " #reg ", %0" :: "m"(curr_proc->gp_regs.reg));
 
-#define SAVE_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa ymmword ptr %0, " #reg : "=m"(pcb->avx2_regs.reg));
-#define LOAD_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa " #reg ", ymmword ptr %0" :: "m"(pcb->avx2_regs.reg));
+#define SAVE_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa ymmword ptr %0, " #reg : "=m"(curr_proc->avx2_regs.reg));
+#define LOAD_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa " #reg ", ymmword ptr %0" :: "m"(curr_proc->avx2_regs.reg));
 
 typedef size_t pid_t;
 
@@ -48,5 +48,5 @@ struct __attribute__((aligned(32))) pcb {
 
 extern pcb_t* curr_proc;
 
-size_t proc_exec(const char* path, int argc, char** argv);
+size_t __attribute__((naked)) proc_exec_initial(const char* path, int argc, char** argv);
 size_t proc_exit(size_t code);

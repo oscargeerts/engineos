@@ -1,5 +1,7 @@
 engineos.bin
 build
+root/bin
+root/libc
 root/nvidia/gsp_tu10x.bin
 *.gch
 *.log

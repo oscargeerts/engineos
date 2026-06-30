@@ -30,9 +30,11 @@ void __attribute__((naked)) syscall_entry() {
         "swapgs;"
         "mov [gs:0x8], rsp;"
         "mov rsp, [gs:0x0];"
+        "swapgs;"
 
         "push rbp;"
         "mov rbp, rsp;"
+
         "push rbx;"
         "push rcx;"
         "push rdx;"
@@ -46,10 +48,12 @@ void __attribute__((naked)) syscall_entry() {
         "push r13;"
         "push r14;"
         "push r15;"
+        "pushf;"
 
         "mov rcx, r10;"
         "call syscall;"
 
+        "popf;"
         "pop r15;"
         "pop r14;"
         "pop r13;"
@@ -63,11 +67,13 @@ void __attribute__((naked)) syscall_entry() {
         "pop rdx;"
         "pop rcx;"
         "pop rbx;"
-        "pop rbp;"
 
-        "mov rsp, [gs:0x8];"
+        "leave;"
 
         "swapgs;"
+        "mov rsp, [gs:0x8];"
+        "swapgs;"
+
         "sysretq;"
     );
 }
@@ -96,7 +102,7 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
 }
 
 size_t sys_exec(const char* path, int argc, char** argv) {
-    return proc_exec(path, argc, argv);
+    return proc_exec_initial(path, argc, argv);
 }
 
 size_t sys_exit(size_t code) {

@@ -1,14 +1,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// x86_64-engineos-gcc -ffreestanding -nostdlib -O3 -masm=intel -o root/bin/wheel root/source/wheel.c
+// x86_64-engineos-gcc -masm=intel -o root/bin/wheel root/source/wheel.c
 
 void sys_exit(int code) {
     __asm__ volatile("xor edi, edi; mov eax, 1; syscall" ::: "rcx", "r11");
 }
 
-void puts(char* str) {
-    __asm__ volatile("push rsi; mov rsi, %0; mov eax, 2; syscall; pop rsi" :: "m"(str) : "rcx", "r11");
+int __attribute__((naked)) puts(const char* str) {
+    __asm__ volatile("mov rsi, rdi; mov eax, 2; syscall; ret" ::: "rcx", "r11" , "memory");
 }
 
 size_t __attribute__((naked)) gettime() {
@@ -46,14 +46,4 @@ int main(int argc, char** argv) {
         sleep_ms((i-result)*(i-result));
     }
     puts("\n");
-
-    return 0;
-}
-
-void _start() {
-    int argc;
-    char** argv;
-    __asm__ volatile("mov %0, edi; mov %1, rsi" :: "m"(argc), "m"(argv));
-
-    sys_exit(main(argc, argv));
 }

@@ -1,37 +1,51 @@
-DIRS := kernel arch/x86 drivers fs shell
+SYSROOT := $(shell find . -type d -name "root")
+SYSROOT_CONTENTS := $(shell find $(SYSROOT) -type f)
+
 BUILD_DIR := build
-BUILD_DIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(DIRS))
+
+KERNEL_DIRS := kernel arch/x86 drivers fs shell
+KERNEL_BUILD_DIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(KERNEL_DIRS))
 
 UEFI_DIR := uefi
 UEFI_BUILD_DIR := $(addprefix $(BUILD_DIR)/, $(UEFI_DIR))
 
+LIBC_DIR := libc
+LIBC_BUILD_DIR := $(addprefix $(BUILD_DIR)/, $(LIBC_DIR))
+LIBC_INSTALL_DIR := root/libc
 
-SRCS := $(shell find $(DIRS) -type f -name "*.c")
-HDRS := $(shell find $(DIRS) -type f -name "*.h")
-ASM_SRCS := $(shell find $(DIRS) -type f -name "*.asm" -not -name "boot.asm")
+PROGRAM_DIR := root/source
+PROGRAM_BUILD_DIR := root/bin
+
+
+KERNEL_SRCS := $(shell find $(KERNEL_DIRS) -type f -name "*.c")
+KERNEL_HDRS := $(shell find $(KERNEL_DIRS) -type f -name "*.h")
+KERNEL_ASM_SRCS := $(shell find $(KERNEL_DIRS) -type f -name "*.asm" -not -name "boot.asm")
+KERNEL_LDSCRIPT := link.ld
 
 UEFI_SRCS := $(shell find $(UEFI_DIR) -type f -name "*.c")
 UEFI_HDRS := $(shell find $(UEFI_DIR) -type f -name "*.h")
 
-BOOTASM := $(shell find $(INIT_DIRS) -type f -name "boot.asm")
+LIBC_SRCS := $(shell find $(LIBC_DIR) -type f -name "*.c")
+LIBC_ASM_SRCS := $(shell find $(LIBC_DIR) -type f -name "*.asm")
 
-LDSCRIPT := link.ld
+PROGRAM_SRCS := $(shell find $(PROGRAM_DIR) -type f -name "*.c")
 
-SYSROOT := $(shell find . -type d -name "root")
-SYSROOT_CONTENTS := $(shell find $(SYSROOT) -type f)
 
-OBJS := $(patsubst %.c,%.o,$(SRCS))
-OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(SRCS))
-ASM_OBJS := $(patsubst %.asm,%.o,$(ASM_SRCS))
-ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(ASM_SRCS))
+KERNEL_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(KERNEL_SRCS))
+KERNEL_ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(KERNEL_ASM_SRCS))
 
-UEFI_OBJS := $(patsubst %.c,%.o,$(UEFI_SRCS))
 UEFI_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(UEFI_SRCS))
+
+LIBC_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(LIBC_SRCS))
+LIBC_ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(LIBC_SRCS))
+
+PROGRAMS_BUILT := $(patsubst $(PROGRAM_DIR)/%.c,$(PROGRAM_BUILD_DIR)/%,$(PROGRAM_SRCS))
 
 
 CC := x86_64-engineos-gcc
 LD := x86_64-engineos-ld
 ASM := nasm
+AR := x86_64-engineos-ar
 
 UEFI_CC := x86_64-w64-mingw32-gcc
 
@@ -42,15 +56,15 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
 			-Wno-unused-function -Wno-pointer-arith -Wno-implicit-fallthrough
 
-CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
+KERNEL_CFLAGS := -O2 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -fno-strict-aliasing -fwrapv -masm=intel \
 		  -mno-red-zone -fno-omit-frame-pointer \
 		  -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 		  $(WARNINGS)
 
-LDFLAGS := -T $(LDSCRIPT) -nostdlib
+KERNEL_LDFLAGS := -T $(KERNEL_LDSCRIPT) -nostdlib
 
-ASMFLAGS := -f elf64
+KERNEL_ASMFLAGS := -f elf64
 
 UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 			   -fno-common -fno-strict-aliasing -fwrapv -fshort-wchar \
@@ -80,7 +94,7 @@ run: engineos.bin
 	@$(QEMU) $(QEMUFLAGS)
 
 # Final disk image
-engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img | mkdirs
+engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(LIBC_INSTALL_DIR)/libc.a $(PROGRAM_BUILD_DIR)/programs.a $(BUILD_DIR)/root.img | mkdirs
 	@objcopy -O binary $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel.bin
 	@truncate -s 130M $@
 	@parted -s $@ \
@@ -93,17 +107,14 @@ engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/root.img
 	@dd status=none if=$(BUILD_DIR)/root.img of=$@ bs=65M seek=1 conv=notrunc
 
 # Kernel binary
-$(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(ASM_OBJS_BUILT) $(OBJS_BUILT) | mkdirs
-	@$(LD) $(LDFLAGS) $(ASM_OBJS_BUILT) $(OBJS_BUILT) -o $@
+$(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(KERNEL_ASM_OBJS_BUILT) $(KERNEL_OBJS_BUILT) | mkdirs
+	@$(LD) $(KERNEL_LDFLAGS) $(KERNEL_ASM_OBJS_BUILT) $(KERNEL_OBJS_BUILT) -o $@
 
-$(BUILD_DIR)/%.o: %.c $(HDRS) | mkdirs
-	@$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/%.o: %.c $(KERNEL_HDRS) | mkdirs
+	@$(CC) $(KERNEL_CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/%.o: %.asm | mkdirs
-	@$(ASM) $(ASMFLAGS) $< -o $@
-
-$(BUILD_DIR)/boot.bin: $(BOOTASM) | mkdirs
-	@nasm -f bin $< -o $@
+	@$(ASM) $(KERNEL_ASMFLAGS) $< -o $@
 
 # Bootloader EFI application
 $(BUILD_DIR)/efi.img: $(UEFI_BUILD_DIR)/bootx64.efi | mkdirs
@@ -122,11 +133,29 @@ $(UEFI_BUILD_DIR)/bootx64.efi: $(UEFI_OBJS_BUILT) | mkdirs
 $(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c $(UEFI_HDRS) $(HDRS) | mkdirs
 	@$(UEFI_CC) $(UEFI_CFLAGS) -c $< -o $@
 
+# C library
+$(LIBC_INSTALL_DIR)/libc.a: $(LIBC_OBJECTS_BUILT) $(LIBC_ASM_OBJECTS_BUILT) | mkdirs
+	@cp $(LIBC_BUILD_DIR)/* $(LIBC_INSTALL_DIR)
+	@$(AR) rcs $@ $(LIBC_OBJECTS_BUILT) $(LIBC_ASM_OBJECTS_BUILT)
+
+$(LIBC_BUILD_DIR)/%.o: $(LIBC_DIR)/%.c | mkdirs
+	@$(CC) -c $< -o $@
+
+$(LIBC_BUILD_DIR)/%.o: $(LIBC_DIR)/%.asm | mkdirs
+	@$(ASM) -f elf64 $< -o $@
+
+# Programs
+$(PROGRAM_BUILD_DIR)/programs.a: $(PROGRAMS_BUILT) | mkdirs
+	@$(AR) rcs $@ $(PROGRAMS_BUILT)
+
+$(PROGRAM_BUILD_DIR)/%: $(PROGRAM_DIR)/%.c libc | mkdirs
+	@$(CC) -masm=intel $< -o $@
+
 # Root filesystem
-$(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) | mkdirs
+$(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) libc | mkdirs
 	@truncate -s 64M $@
 	@mkfs.ext4 -F -F -q -d $< $@ > /dev/null 2>&1
 
 # Other
 mkdirs:
-	@mkdir -p $(BUILD_DIRS) $(UEFI_BUILD_DIR)
+	@mkdir -p $(KERNEL_BUILD_DIRS) $(UEFI_BUILD_DIR) $(LIBC_BUILD_DIR) $(PROGRAM_BUILD_DIR)

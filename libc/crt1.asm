@@ -1,3 +1,5 @@
+%define SYS_EXIT 1
+
 extern main
 
 section .text
@@ -7,5 +9,5 @@ _start:
     call main
     
     mov rdi, rax
-    mov eax, 1
+    mov eax, SYS_EXIT
     syscall
