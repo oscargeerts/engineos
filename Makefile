@@ -1,3 +1,5 @@
+.EXTRA_PREREQS += $(MAKEFILE_LIST)
+
 SYSROOT := $(shell find . -type d -name "root")
 SYSROOT_CONTENTS := $(shell find $(SYSROOT) -type f)
 
@@ -145,9 +147,6 @@ $(LIBC_BUILD_DIR)/%.o: $(LIBC_DIR)/%.asm | mkdirs
 	@$(ASM) -f elf64 $< -o $@
 
 # Programs
-$(PROGRAM_BUILD_DIR)/programs.a: $(PROGRAMS_BUILT) | mkdirs
-	@$(AR) rcs $@ $(PROGRAMS_BUILT)
-
 $(PROGRAM_BUILD_DIR)/%: $(PROGRAM_DIR)/%.c libc | mkdirs
 	@$(CC) -masm=intel $< -o $@
 

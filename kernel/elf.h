@@ -39,7 +39,7 @@ typedef struct __attribute__((packed)) {
     uint16_t type;
     uint16_t instruction_set;
     uint32_t elf_version;
-    uint64_t pentry_offset;
+    void* pentry_offset;
     uint64_t phdr_offset;
     uint64_t shdr_offset;
     uint32_t flags;
@@ -84,4 +84,4 @@ typedef struct __attribute__((packed)) {
     uint64_t size;
 } elf_sym_t;
 
-uint64_t elf_load_file(void* filebuf, const char* path);
+void* elf_load_file(void* filebuf, const char* path);

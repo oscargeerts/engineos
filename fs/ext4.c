@@ -219,14 +219,12 @@ file_read_t ext4_read_file(const char* path) {
 }
 
 int ext4_list_directory_contents(const char* path) {
-    __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t dir_buf[NVME_PAGE_SIZE];
-
     errorif(!ext4_is_directory(path), -1, "EXT4: Error: cannot list contents of non-directory \"%s\"", path);
 
     file_read_t dir = ext4_read_file(path);
     errorif(file_is_invalid(dir), -1, "EXT4: Could not read directory \"%s\"", path);
 
-    ext4_file_t* directory = (void*)dir_buf;
+    ext4_file_t* directory = (void*)dir.buf;
     char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
     while (directory->inode != 0) {
         memset(filename_buf, 0, EXT4_MAX_FILENAME_LEN + 1);

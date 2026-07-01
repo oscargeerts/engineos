@@ -102,7 +102,7 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
 }
 
 size_t sys_exec(const char* path, int argc, char** argv) {
-    return proc_exec_initial(path, argc, argv);
+    return proc_exec(path, argc, argv);
 }
 
 size_t sys_exit(size_t code) {

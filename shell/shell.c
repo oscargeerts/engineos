@@ -54,12 +54,12 @@ static void sh_key_update(uint8_t key) {
 
     tty_disable_cursor();
 
-    if (key & IS_CONTROL_KEY) {sh_handle_control_keys(key); goto done;}
+    if (IS_CKEY(key)) {sh_handle_control_keys(key); goto done;}
 
     scroll_lines = 0;
 
     if (key == KEY_BACKSPACE) {sh_backspace(); goto done;}
-    if (key == KEY_ENTER && !sh_cmd_ready) {sh_cmd_ready = 1; goto done;}
+    if ((key == KEY_ENTER || key == KEY_NP_ENTER) && !sh_cmd_ready) {sh_cmd_ready = 1; goto done;}
 
     if (vterm_buf[cursor_idx] != '\0') strmove(vterm_buf + cursor_idx + 1, vterm_buf + cursor_idx);
     vterm_buf[cursor_idx] = key_get_char(key);
@@ -270,7 +270,7 @@ static void sh_clear() {
 static int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) return sh_exit();
     if (strcmp(cmd, "reboot") == 0) sys_reboot();
-    if (strcmp(cmd, "c") == 0) sh_clear();
+    if (strcmp(cmd, "c") == 0) {sh_clear(); return 0;}
     if (strcmp(cmd, "cd") == 0) return sh_cd(argc, argv);
     if (strcmp(cmd, "echo") == 0) return sh_echo(argc, argv);
     if (strcmp(cmd, "x") == 0) return sh_x(argc, argv);

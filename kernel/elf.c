@@ -78,30 +78,31 @@ static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_
     return 0;
 }
 
-uint64_t elf_load_file(void* progbuf, const char* path) {
+void* elf_load_file(void* progbuf, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
     file_read_t file = ext4_read_file(path);
-    errorif(file_is_invalid(file), -1, "ELF: Failed to read file %s", path);
-    errorif(elf_check_header(file.buf) == -1, -1, "ELF: Failed to load %s", path);
+    errorif(file_is_invalid(file), NULL, "ELF: Failed to read file %s", path);
+    errorif(elf_check_header(file.buf) == -1, NULL, "ELF: Failed to load %s", path);
 
     elf_hdr_t* hdr = (elf_hdr_t*)file.buf;
     elf_phdr_t* phdrs = (void*)hdr + (uint64_t)hdr->phdr_offset;
-    errorif(elf_load_psegments(progbuf, file.buf, hdr, phdrs) == -1, -1, "ELF: Failed to load program segments.");
+    errorif(elf_load_psegments(progbuf, file.buf, hdr, phdrs) == -1, NULL, "ELF: Failed to load program segments.");
 
     elf_shdr_t* shdrs = (void*)hdr + (uint64_t)hdr->shdr_offset;
     elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
     char* string_table = file.buf + str_table_shdr->offset;
 
     elf_sym_t* symtab = file.buf + elf_find_section_offset(string_table, hdr, shdrs, ".symtab");
-    errorif(symtab == (void*)-1ULL, -1, "ELF: Failed to find symbol table");
+    errorif(symtab == (void*)-1ULL, NULL, "ELF: Failed to find symbol table");
     char* strtab = (char*)file.buf + elf_find_section_offset(string_table, hdr, shdrs, ".strtab");
-    errorif(strtab == (void*)-1ULL, -1, "ELF: Failed to find symbol table");
+    errorif(strtab == (void*)-1ULL, NULL, "ELF: Failed to find symbol table");
 
     uint64_t program_entry = elf_find_symbol_offset(hdr, phdrs, symtab, strtab, "_start");
-    errorif(program_entry == -1ULL, -1, "ELF: Failed to find _start");
+    errorif(program_entry == -1ULL, NULL, "ELF: Failed to find _start");
 
     ext4_close_file(file);
 
+    kernel_log("ELF: Successfully loaded executable %s to %x", path, progbuf);
     return hdr->pentry_offset;
 }

@@ -48,5 +48,5 @@ struct __attribute__((aligned(32))) pcb {
 
 extern pcb_t* curr_proc;
 
-size_t __attribute__((naked)) proc_exec_initial(const char* path, int argc, char** argv);
+size_t proc_exec(const char* path, int argc, char** argv);
 size_t proc_exit(size_t code);

@@ -69,11 +69,12 @@ static EFI_SYSTEM_TABLE* system_table;
 static size_t TSC_base;
 
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
+    TSC_base = TSC_read();
+
     efi_set_control_registers();
 
     image_handle = i_handle;
     system_table = s_table;
-    TSC_base = TSC_read();
     uefi_log("UEFI: Initialised control registers and Boot TSC.");
 
     EFI_FILE_HANDLE esp_root;

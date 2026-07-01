@@ -8,9 +8,13 @@
 #include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
-static size_t proc_exec(const char* path, int argc, char** argv);
+#include "../shell/shell.h"
 
-static pcb_t* proc_new_pcb();
+static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size);
+static char** proc_populate_argv(pcb_t* new, int argc, char** argv);
+
+static size_t __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**);
+static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, int argc, char** argv);
 
 static size_t __attribute__((naked)) proc_exit_final();
 
@@ -22,14 +26,26 @@ static pid_t next_free_pid = 1;
 static size_t exit_code;
 static pt_entry_t* free_pml4t;
 
-static pcb_t* proc_new_pcb() {
+size_t proc_exec(const char* path, int argc, char** argv) {
+    kernel_log("PROC: Attempting to execute %s.", path);
+
+    void* proc_code = VMM_alloc_pages(1, PAGE_SIZE_2MB);
+    size_t proc_code_size = PAGE_SIZE_2MB;
+
+    void* entry = elf_load_file(proc_code, path);
+    errorif(entry == NULL, SH_NOT_FOUND, "PROC: Could not execute %s.", path);
+
+    return proc_spawn_initial(entry, proc_code, proc_code_size, argc, argv);
+}
+
+static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
     pcb_t* new = VMM_alloc_pages(1, PAGE_SIZE_4KB);
 
     *new = (pcb_t){
         .pid = next_free_pid,
         .parent = curr_proc,
-        .proc_code = VMM_alloc_pages(1, PAGE_SIZE_2MB),
-        .proc_code_size = PAGE_SIZE_2MB,
+        .proc_code = proc_code,
+        .proc_code_size = proc_code_size,
         .proc_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
         .proc_stack_size = PAGE_SIZE_2MB,
         .proc_kernel_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
@@ -61,7 +77,7 @@ static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
     return new_argv;
 }
 
-size_t __attribute__((naked)) proc_exec_initial(const char*, int, char**) {
+static size_t __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**) {
     __asm__ volatile(
         "push rbp;"
         "mov rbp, rsp;"
@@ -83,20 +99,17 @@ size_t __attribute__((naked)) proc_exec_initial(const char*, int, char**) {
 
         "jmp %2;"
         : "=m"(curr_proc->rflags), "=m"(curr_proc->pml4t)
-        : "g"(proc_exec)
-        : "rax", "rdx", "rsi", "rdi"
+        : "g"(proc_spawn)
+        : "rax", "rdi", "rsi", "rdx", "rcx", "r8", "r9"
     );
 }
 
-static size_t proc_exec(const char* path, int argc, char** argv) {
-    kernel_log("PROC: Attempting to execute %s.", path);
-
-    pcb_t* new = proc_new_pcb();
+static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, int argc, char** argv) {
+    pcb_t* new = proc_new_pcb(proc_code, proc_code_size);
     MSR_write(MSR_KERNEL_GS_BASE, (size_t)new);
     curr_proc = new;
 
-    size_t entry = elf_load_file(new->proc_code, path);
-    errorif(entry == -1ULL, -1, "PROC: Could not execute %s.", path);
+    kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
     char** new_argv = proc_populate_argv(new, argc, argv);
 
