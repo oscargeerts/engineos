@@ -53,7 +53,7 @@ UEFI_CC := x86_64-w64-mingw32-gcc
 
 
 WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
-			-Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wwrite-strings \
+			-Wall -Wextra -Wshadow -Wcast-align -Wwrite-strings \
 			-Wmissing-prototypes -Wmissing-declarations -Wredundant-decls \
 			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
 			-Wno-unused-function -Wno-pointer-arith -Wno-implicit-fallthrough

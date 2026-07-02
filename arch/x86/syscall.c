@@ -13,6 +13,8 @@
 #include "../../kernel/memory.h"
 #include "../../kernel/proc.h"
 
+#include "../../drivers/ps2.h"
+
 #include "../../shell/shell.h"
 
 void syscalls_initialise() {
@@ -90,6 +92,8 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
         case SYS_SLEEP_MS: return sys_sleep_ms(rdi);
         case SYS_CLEAR_LINE: return sys_clear_line();
         case SYS_REBOOT: return sys_reboot();
+        case SYS_MAP_KEYBOARD: return sys_map_keyboard();
+        case SYS_UNMAP_KEYBOARD: return sys_unmap_keyboard((void*)rdi);
     }
 
     (void)rdx;
@@ -137,4 +141,13 @@ size_t sys_clear_line() {
 size_t sys_reboot() {
     reboot();
     __builtin_unreachable();
+}
+
+size_t sys_map_keyboard() {
+    return (size_t)map_keybaord();
+}
+
+size_t sys_unmap_keyboard(keyboard_t* kb) {
+    unmap_keybaord(kb);
+    return 0;
 }

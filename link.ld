@@ -11,9 +11,23 @@ SECTIONS {
         *(.rodata*)
     } > ROM
 
+    .device_keyboard : ALIGN(0x1000) {
+        __device_keyboard_base = .;
+        *(.device_keyboard)
+        . = ALIGN(0x1000);
+        __device_keyboard_limit = .;
+    } > ROM
+
     .data : ALIGN(0x1000) {
         _data = .;
         *(.data)
+    } > ROM
+
+    .device_keyboard_data : ALIGN(0x1000) {
+        __device_keyboard_data_base = .;
+        *(.device_keyboard_data)
+        . = ALIGN(0x1000);
+        __device_keyboard_data_limit = .;
     } > ROM
 
     .bss : ALIGN(0x1000) {

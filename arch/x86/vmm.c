@@ -113,7 +113,7 @@ int VMM_initialise() {
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    VMM_remap_phys_mem(init_pml4t, (vaddr_t){.raw = VMM_PHYS_MEM_BASE}, PMM_get_state().total_frames);
+    VMM_remap_phys_mem(init_pml4t, (vaddr_t)VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
 
     // Replace old page tables with new and remove initial identity mapping
     __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_kernel(init_pml4t)));
@@ -149,6 +149,7 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
     kernel_log("VMM: Mapping physical address %x to virtual address %x.", paddr, vaddr);
 
     pt_entry_t* pml4t = get_pml4t();
+    pml4t[vaddr.pml4].raw |= flags.raw;
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
     if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + vaddr.pml4, flags);
 
@@ -158,6 +159,7 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
         return 0;
     }
 
+    pdpt[vaddr.pdp].raw |= flags.raw;
     pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
     if (pdt == VADDR_NULL) pdt = VMM_alloc_page_table(pdpt + vaddr.pdp, flags);
 
@@ -167,9 +169,11 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
         return 0;
     }
 
+    pdt[vaddr.pd].raw |= flags.raw;
     pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
     if (pt == VADDR_NULL) pt = VMM_alloc_page_table(pdt + vaddr.pd, flags);
 
+    pt[vaddr.pt].raw |= flags.raw;
     flags.size = 0;
     pt[vaddr.pt].raw = (paddr & ~(PAGE_SIZE_4KB-1)) | flags.raw;
     return 0;

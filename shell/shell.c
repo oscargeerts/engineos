@@ -62,7 +62,7 @@ static void sh_key_update(uint8_t key) {
     if ((key == KEY_ENTER || key == KEY_NP_ENTER) && !sh_cmd_ready) {sh_cmd_ready = 1; goto done;}
 
     if (vterm_buf[cursor_idx] != '\0') strmove(vterm_buf + cursor_idx + 1, vterm_buf + cursor_idx);
-    vterm_buf[cursor_idx] = key_get_char(key);
+    vterm_buf[cursor_idx] = key_get_char(&keyboard, key);
 
     cursor_idx++;
 done:
@@ -247,7 +247,7 @@ static void sh_recieve_input() {
 
     sh_cmd_ready = 0;
     while (!sh_cmd_ready) {
-        sh_key_update(keyboard_dequeue());
+        sh_key_update(keyboard_dequeue(&keyboard));
 
         if (system_clock_ms() < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
 
@@ -334,7 +334,7 @@ void sh_main() {
 
     tty_clear();
 
-    keyboard_request_input();
+    *keyboard.accept_keyboard_input = 1;
 
     sh_set_wd("/");
 
@@ -356,7 +356,7 @@ void sh_main() {
 
     kernel_log("Shell: Exiting.");
 
-    keyboard_halt_input();
+    *keyboard.accept_keyboard_input = 0;
     tty_clear();
 
     shutdown();
