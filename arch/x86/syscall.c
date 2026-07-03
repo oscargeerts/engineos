@@ -10,6 +10,7 @@
 #include "../../kernel/kernel.h"
 #include "../../kernel/debug.h"
 #include "../../kernel/elf.h"
+#include "../../kernel/display.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/proc.h"
 
@@ -92,8 +93,8 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
         case SYS_SLEEP_MS: return sys_sleep_ms(rdi);
         case SYS_CLEAR_LINE: return sys_clear_line();
         case SYS_REBOOT: return sys_reboot();
-        case SYS_MAP_KEYBOARD: return sys_map_keyboard();
-        case SYS_UNMAP_KEYBOARD: return sys_unmap_keyboard((void*)rdi);
+        case SYS_MAP_KEYBOARD: return sys_map_device(rdi);
+        case SYS_UNMAP_KEYBOARD: return sys_unmap_device(rdi, (void**)rsi);
     }
 
     (void)rdx;
@@ -143,11 +144,23 @@ size_t sys_reboot() {
     __builtin_unreachable();
 }
 
-size_t sys_map_keyboard() {
-    return (size_t)map_keybaord();
+size_t sys_map_device(size_t device_id) {
+    switch (device_id) {
+        case DEVICE_ID_KEYBOARD: return (size_t)map_keybaord();
+        case DEVICE_ID_DISPLAY: return (size_t)map_display();
+    }
+
+    kernel_log("SYSCALL: Cannot map invalid device with ID %d.", device_id);
+    return -1ULL;
 }
 
-size_t sys_unmap_keyboard(keyboard_t* kb) {
-    unmap_keybaord(kb);
+size_t sys_unmap_device(size_t device_id, void** device) {
+    if (device == NULL) return -1;
+
+    switch (device_id) {
+        case DEVICE_ID_KEYBOARD: unmap_keybaord((keyboard_t*)device); break;
+        case DEVICE_ID_DISPLAY: unmap_display((display_t*)device); break;
+    }
+
     return 0;
 }

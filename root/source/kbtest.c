@@ -3,8 +3,6 @@
 
 #include "../include/engineos/keyboard.h"
 
-// x86_64-engineos-gcc -masm=intel -o root/bin/kbtest root/source/kbtest2.c
-
 int puts(const char* str) {
     __asm__ volatile("mov rsi, rdi; mov eax, 2; syscall" ::: "rcx", "r11" , "memory");
     return 0;
@@ -12,15 +10,17 @@ int puts(const char* str) {
 
 keyboard_t* map_keyboard() {
     keyboard_t* ret;
-    __asm__ volatile("mov eax, 7; syscall; mov %0, rax" : "=m"(ret));
+    __asm__ volatile("xor edi, edi; mov eax, 7; syscall; mov %0, rax" : "=m"(ret));
     return ret;
 }
 
-void unmap_keybaord(keyboard_t* kb) {
-    __asm__ volatile("mov eax, 8; syscall");
+void unmap_keyboard(keyboard_t* kb) {
+    __asm__ volatile("mov rsi, rdi; xor edi, edi; mov eax, 8; syscall");
 }
 
 int main() {
+    puts("Press keys (ESC to quit):\n");
+
     keyboard_t* kb = map_keyboard();
 
     for (;;) {
@@ -34,5 +34,5 @@ int main() {
         }
     }
 
-    unmap_keybaord(kb);
+    unmap_keyboard(kb);
 }

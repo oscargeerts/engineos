@@ -21,6 +21,9 @@
 #define SYS_MAP_KEYBOARD 7
 #define SYS_UNMAP_KEYBOARD 8
 
+#define DEVICE_ID_KEYBOARD 0
+#define DEVICE_ID_DISPLAY 1
+
 void syscalls_initialise();
 void syscall_entry();
 
@@ -33,5 +36,5 @@ size_t sys_gettime();
 size_t sys_sleep_ms(size_t ms);
 size_t sys_clear_line();
 size_t sys_reboot();
-size_t sys_map_keyboard();
-size_t sys_unmap_keyboard(keyboard_t* kb);
+size_t sys_map_device(size_t device_id);
+size_t sys_unmap_device(size_t device_id, void** device);

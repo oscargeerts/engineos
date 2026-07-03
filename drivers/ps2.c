@@ -3,6 +3,7 @@
 #include "ps2.h"
 
 #include "../kernel/debug.h"
+#include "../kernel/device.h"
 #include "../kernel/memory.h"
 #include "../kernel/print.h"
 
@@ -52,22 +53,30 @@ static const uint8_t ext_keys[NUM_EXT_CODES] = {
 
 static const char* key_idx_to_str[NUM_KEYS] = {"\0", "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE", "TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SPACE", "/", "*", "-", "+", "NP_ENTER", ".", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "ESC", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "PRINT_SCREEN", "SCROLL_LOCK", "PAUSE_BREAK", "INSERT", "HOME", "PAGE_UP", "NUM_LOCK", "DELETE", "END", "PAGE_DOWN", "CAPS_LOCK", "LSHIFT", "RSHIFT", "LCTRL", "SUPER", "LALT", "RALT", "FN", "APPS", "RCTRL", "UP", "DOWN", "LEFT", "RIGHT"};
 
-extern char __device_keyboard_base, __device_keyboard_limit, __device_keyboard_data_base, __device_keyboard_data_limit;
+extern char __start_dev_keyboard_text, __stop_dev_keyboard_text;
+extern char __start_dev_keyboard_data, __stop_dev_keyboard_data;
+extern char __start_dev_keyboard_rodata, __stop_dev_keyboard_rodata;
 
-static __attribute__((section(".device_keyboard_data"), nonstring)) char key_chars[2*NUM_CHAR_KEYS] =
+static dev_section_t sections[KEYBOARD_NUM_DEVICE_SECTIONS];
+
+static __attribute__((section("dev_keyboard_rodata"), nonstring)) const char key_char_table[2*NUM_CHAR_KEYS] =
         "\0`1234567890-=\b\tqwertyuiop[]\\asdfghjkl;'\nzxcvbnm,./ /*-+\n.0123456789"
         "\0~!@#$%^&*()_+\b\tQWERTYUIOP{}|ASDFGHJKL:\"\nZXCVBNM<>? /*-+\n.0123456789";
-static __attribute__((section(".device_keyboard_data"))) key_state_t keyboard_state[NUM_KEYS];
-static __attribute__((section(".device_keyboard_data"))) uint8_t keyboard_queue[KEYBOARD_MAX_QUEUE_LEN];
-static __attribute__((section(".device_keyboard_data"))) size_t keyboard_queue_tail;
-static __attribute__((section(".device_keyboard_data"))) uint8_t keyboard_accept_input;
+static __attribute__((section("dev_keyboard_data"))) key_state_t keyboard_state[NUM_KEYS];
+static __attribute__((section("dev_keyboard_data"))) uint8_t keyboard_queue[KEYBOARD_MAX_QUEUE_LEN];
+static __attribute__((section("dev_keyboard_data"))) size_t keyboard_queue_tail;
+static __attribute__((section("dev_keyboard_data"))) uint8_t keyboard_accept_input;
 
-keyboard_t __attribute__((section(".device_keyboard_data"))) keyboard = {
+keyboard_t __attribute__((section("dev_keyboard_data"))) keyboard = {
+    .key_char_table = key_char_table,
+
     .state = keyboard_state,
     .queue = keyboard_queue,
     .queue_tail = &keyboard_queue_tail,
     .accept_keyboard_input = &keyboard_accept_input,
-    .key_chars = key_chars
+
+    .key_get_char = key_get_char,
+    .keyboard_dequeue = keyboard_dequeue
 };
 
 int PS2_initialise() {
@@ -188,41 +197,41 @@ end:
 }
 
 keyboard_t* map_keybaord() {
-    paddr_t ret_paddr = PMM_alloc_frames(1);
-    keyboard_t* ret = (void*)ret_paddr + KB_MAP_ADDR;
-    VMM_map_page(ret_paddr, (vaddr_t){.ptr = ret}, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_4KB);
-
-    paddr_t text_base = get_paddr_kernel(&__device_keyboard_base);
-    paddr_t data_base = get_paddr_kernel(&__device_keyboard_data_base);
-    VMM_map_page(text_base, (vaddr_t)(text_base + KB_MAP_ADDR), (pt_entry_t){.present = 1, .usermode = 1}, PAGE_SIZE_4KB);
-    VMM_map_page(data_base, (vaddr_t)(data_base + KB_MAP_ADDR), (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_4KB);
-
-    *ret = (keyboard_t){
-        .key_chars = CONVERT_PTR(key_chars),
-        .state = CONVERT_PTR(keyboard.state),
-        .queue = CONVERT_PTR(keyboard.queue),
-        .queue_tail = CONVERT_PTR(keyboard.queue_tail),
-        .accept_keyboard_input = CONVERT_PTR(keyboard.accept_keyboard_input),
-        .key_get_char = CONVERT_PTR(key_get_char),
-        .keyboard_dequeue = CONVERT_PTR(keyboard_dequeue),
+    sections[0] = (dev_section_t){
+        .base = get_paddr_kernel(&__start_dev_keyboard_text),
+        .num_pages = (&__stop_dev_keyboard_text - &__start_dev_keyboard_text) / PAGE_SIZE_4KB,
+        .flags = (pt_entry_t){.present = 1, .usermode = 1},
+    };
+    sections[1] = (dev_section_t){
+        .base = get_paddr_kernel(&__start_dev_keyboard_data),
+        .num_pages = (&__stop_dev_keyboard_data - &__start_dev_keyboard_data) / PAGE_SIZE_4KB,
+        .flags = (pt_entry_t){.present = 1, .writable = 1, .usermode = 1},
+    };
+    sections[2] = (dev_section_t){
+        .base = get_paddr_kernel(&__start_dev_keyboard_rodata),
+        .num_pages = (&__stop_dev_keyboard_rodata - &__start_dev_keyboard_rodata) / PAGE_SIZE_4KB,
+        .flags = (pt_entry_t){.present = 1, .usermode = 1},
     };
 
-    return ret;
+    return (keyboard_t*)map_device(sections, KEYBOARD_NUM_DEVICE_SECTIONS, (void**)&keyboard, sizeof(keyboard));
 }
 
 void unmap_keybaord(keyboard_t* kb) {
-    VMM_free_pages(get_vaddr((size_t)kb - KB_MAP_ADDR), 1, PAGE_SIZE_4KB);
+    return unmap_device((void**)kb, sections, KEYBOARD_NUM_DEVICE_SECTIONS);
 }
 
-__attribute__((section(".device_keyboard"))) char key_get_char(keyboard_t* kb, uint8_t key) {
+__attribute__((section("dev_keyboard_text"))) char key_get_char(keyboard_t* kb, uint8_t key) {
     if (IS_CKEY(key)) return '\0';
 
-    if (kb->state[CKEY_LSHIFT].pressed || kb->state[CKEY_RSHIFT].pressed || kb->state[CKEY_CAPS_LOCK].pressed) key += NUM_CHAR_KEYS;
+    if (kb->state[CKEY_LSHIFT].pressed ||
+        kb->state[CKEY_RSHIFT].pressed ||
+        kb->state[CKEY_CAPS_LOCK].pressed)
+        key += NUM_CHAR_KEYS;
 
-    return kb->key_chars[key];
+    return kb->key_char_table[key];
 }
 
-__attribute__((section(".device_keyboard"))) uint8_t keyboard_dequeue(keyboard_t* kb) {
+__attribute__((section("dev_keyboard_text"))) uint8_t keyboard_dequeue(keyboard_t* kb) {
     if (*kb->accept_keyboard_input == 0) return KEY_NONE;
 
     uint8_t key = kb->queue[*kb->queue_tail];

@@ -146,7 +146,7 @@ static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags) 
 }
 
 int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
-    kernel_log("VMM: Mapping physical address %x to virtual address %x.", paddr, vaddr);
+    kernel_log("VMM: Mapping vaddr %x -> paddr %x.", vaddr, paddr);
 
     pt_entry_t* pml4t = get_pml4t();
     pml4t[vaddr.pml4].raw |= flags.raw;
@@ -155,7 +155,7 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
 
     if (size == PAGE_SIZE_1GB) {
         flags.size = 1;
-        pdpt[vaddr.pdp].raw = (paddr & ~(PAGE_SIZE_1GB-1)) | flags.raw;
+        pdpt[vaddr.pdp].raw = paddr | flags.raw;
         return 0;
     }
 
@@ -165,7 +165,7 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
 
     if (size == PAGE_SIZE_2MB) {
         flags.size = 1;
-        pdt[vaddr.pd].raw = (paddr & ~(PAGE_SIZE_2MB-1)) | flags.raw;
+        pdt[vaddr.pd].raw = paddr | flags.raw;
         return 0;
     }
 
@@ -175,8 +175,23 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
 
     pt[vaddr.pt].raw |= flags.raw;
     flags.size = 0;
-    pt[vaddr.pt].raw = (paddr & ~(PAGE_SIZE_4KB-1)) | flags.raw;
+    pt[vaddr.pt].raw = paddr | flags.raw;
     return 0;
+}
+
+void VMM_unmap_page(vaddr_t vaddr, page_size_t size) {
+    kernel_log("VMM: Unmapping vaddr %x.", vaddr);
+
+    pt_entry_t* pml4t = get_pml4t();
+
+    pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
+    if (size == PAGE_SIZE_1GB) pdpt[vaddr.pdp] = (pt_entry_t){};
+
+    pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
+    if (size == PAGE_SIZE_2MB) pdt[vaddr.pd] = (pt_entry_t){};
+
+    pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
+    pt[vaddr.pt] = (pt_entry_t){};
 }
 
 void* VMM_alloc_pages(size_t n, page_size_t size) {

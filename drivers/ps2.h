@@ -37,9 +37,7 @@
 
 #define PS2_CONTROLLER_TEST_SUCCESS 0x55
 
-#define KB_MAP_ADDR 0x400000
-
-#define CONVERT_PTR(ptr) ((void*)((size_t)(ptr) - VMM_KERNEL_BASE_ADDR + KB_MAP_ADDR))
+#define KEYBOARD_NUM_DEVICE_SECTIONS 3
 
 typedef union {
     uint8_t raw;

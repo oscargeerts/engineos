@@ -97,7 +97,6 @@ run: engineos.bin
 
 # Final disk image
 engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(LIBC_INSTALL_DIR)/libc.a $(PROGRAM_BUILD_DIR)/programs.a $(BUILD_DIR)/root.img | mkdirs
-	@objcopy -O binary $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel.bin
 	@truncate -s 130M $@
 	@parted -s $@ \
 		mklabel gpt \

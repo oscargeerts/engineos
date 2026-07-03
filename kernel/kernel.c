@@ -5,6 +5,7 @@
 #include "kernel.h"
 #include "debug.h"
 #include "elf.h"
+#include "display.h"
 #include "memory.h"
 #include "panic.h"
 #include "pci.h"
@@ -64,6 +65,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     TSC_base = boot_info.TSC_base;
     TSC_frequency = boot_info.TSC_freqneucy;
 
+    framebuffer_initialise(boot_info.gop_mode);
     tty_initialise(&boot_info);
     panicif(boot_info.system_table == NULL, "Kernel: Invalid EFI system table.");
     efi_system_table = boot_info.system_table;

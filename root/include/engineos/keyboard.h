@@ -132,7 +132,7 @@ typedef union {
 
 typedef struct keyboard keyboard_t;
 struct keyboard {
-    char* key_chars;
+    const char* key_char_table;
 
     key_state_t* state;
     uint8_t* queue;
