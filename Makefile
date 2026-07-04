@@ -75,6 +75,8 @@ UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 			   $(WARNINGS) -Wno-redundant-decls
 UEFI_LDFLAGS := -nostdlib -Wl,-dll -shared -Wl,--subsystem,10 -e efi_main
 
+LIBC_CFLAGS := -O2 -march=native -ggdb3 -masm=intel -mno-red-zone $(WARNINGS)
+
 QEMU := qemu-system-x86_64
 QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=on \
 			 -bios /usr/share/ovmf/x64/OVMF.4m.fd -boot strict=on \
@@ -135,12 +137,12 @@ $(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c $(UEFI_HDRS) $(HDRS) | mkdirs
 	@$(UEFI_CC) $(UEFI_CFLAGS) -c $< -o $@
 
 # C library
-$(LIBC_INSTALL_DIR)/libc.a: $(LIBC_OBJECTS_BUILT) $(LIBC_ASM_OBJECTS_BUILT) | mkdirs
+$(LIBC_INSTALL_DIR)/libc.a: $(LIBC_OBJS_BUILT) $(LIBC_ASM_OBJS_BUILT) | mkdirs
 	@cp $(LIBC_BUILD_DIR)/* $(LIBC_INSTALL_DIR)
-	@$(AR) rcs $@ $(LIBC_OBJECTS_BUILT) $(LIBC_ASM_OBJECTS_BUILT)
+	@$(AR) rcs $@ $(LIBC_OBJS_BUILT) $(LIBC_ASM_OBJS_BUILT)
 
 $(LIBC_BUILD_DIR)/%.o: $(LIBC_DIR)/%.c | mkdirs
-	@$(CC) -c $< -o $@
+	@$(CC) $(LIBC_CFLAGS) -c $< -o $@
 
 $(LIBC_BUILD_DIR)/%.o: $(LIBC_DIR)/%.asm | mkdirs
 	@$(ASM) -f elf64 $< -o $@

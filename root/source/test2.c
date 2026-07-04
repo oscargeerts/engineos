@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -5,11 +7,6 @@
 
 void sys_exit(int code) {
     __asm__ volatile("xor edi, edi; mov eax, 1; syscall");
-}
-
-int puts(const char* str) {
-    __asm__ volatile("mov rsi, rdi; mov eax, 2; syscall" ::: "rcx", "r11" , "memory");
-    return 0;
 }
 
 int main() {

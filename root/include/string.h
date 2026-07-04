@@ -9,8 +9,11 @@ int memcmp(const void* s1, const void* s2, size_t n);
 
 size_t strlen(const char* str);
 char* strcpy(char* restrict dst, const char* restrict src);
+char* strncpy(char* restrict dst, const char* restrict src, size_t n);
 char* strmove(char* restrict dst, const char* restrict src);
 int strcmp(const char* s1, const char* s2);
 int strncmp(const char* s1, const char* s2, size_t n);
 char* strcat(char* restrict s1, const char* restrict s2);
 char* strchr(const char* s, int c);
+char* strrchr(const char* s, int c);
+char* strstr(const char* haystack, const char* needle);
