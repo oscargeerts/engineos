@@ -17,3 +17,4 @@ char* strcat(char* restrict s1, const char* restrict s2);
 char* strchr(const char* s, int c);
 char* strrchr(const char* s, int c);
 char* strstr(const char* haystack, const char* needle);
+char* strdup(const char* s);

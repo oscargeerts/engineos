@@ -1,6 +1,8 @@
 engineos.bin
 build
 root/bin
+root/include/limits.h
+root/include/stdbool.h
 root/include/stdint.h
 root/include/stddef.h
 root/include/stdarg.h

@@ -1,8 +1,8 @@
 #include <stddef.h>
 
-#include <strings.h>
+#include <string.h>
 
-int strncasecmp(const char s1[], const char s2[], size_t n) {
+int strncmp(const char s1[], const char s2[], size_t n) {
     int c1 = 0, c2 = 0;
 
     for (size_t i = 0; (s1[i] || s2[i]) && i < n; i++) {

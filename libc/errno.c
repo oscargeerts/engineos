@@ -2,8 +2,8 @@
 
 #include <errno.h>
 
-static size_t errno;
+static size_t errno_static;
 
 size_t* errno_addr() {
-    return &errno;
+    return &errno_static;
 }

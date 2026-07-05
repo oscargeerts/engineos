@@ -2,9 +2,7 @@
 
 #include <stdint.h>
 
-#include "../arch/x86/vmm.h"
-
-#include "../root/include/engineos/keyboard.h"
+#include <engineos/keyboard.h>
 
 #define KEYBOARD_IRQ_LINE 1
 #define MOUSE_IRQ_LINE 13

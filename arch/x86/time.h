@@ -5,5 +5,7 @@
 extern size_t TSC_base;
 extern size_t TSC_frequency;
 
+size_t system_clock_ns();
 size_t system_clock_ms();
 void sleep_ms(size_t ms);
+void sleep_ns(size_t ns);

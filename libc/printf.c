@@ -1,26 +1,12 @@
-#include <stdarg.h>
-#include <stddef.h>
-#include <stdint.h>
-
 #include <stdio.h>
-#include <string.h>
 
-int printf(const char* restrict fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
+int printf(const char* restrict format, ...) {
+    va_list ap;
+    va_start(ap, format);
 
-    char buf[MAX_PRINTF_LEN];
-    memset(buf, 0, MAX_PRINTF_LEN);
+    int len = vprintf(format, ap);
 
-    int len = vsprintf(buf, fmt, args);
-    puts(buf);
+    va_end(ap);
 
     return len;
-}
-
-int sprintf(char* buf, const char* fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-
-    return vsprintf(buf, fmt, args);
 }

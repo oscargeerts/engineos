@@ -1,12 +1,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../include/engineos/keyboard.h"
-
-int puts(const char* str) {
-    __asm__ volatile("mov rsi, rdi; mov eax, 2; syscall" ::: "rcx", "r11" , "memory");
-    return 0;
-}
+#include <stdio.h>
+#include <engineos/keyboard.h>
 
 keyboard_t* map_keyboard() {
     keyboard_t* ret;

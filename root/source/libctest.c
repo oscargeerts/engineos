@@ -1,5 +1,9 @@
-// x86_64-engineos-gcc -o root/bin/libctest root/source/libctest.c
+#include <stdio.h>
+#include <string.h>
 
 int main() {
+    int result = strncmp("bruh", "hurb", 4);
+    if (result) puts("bruh\n");
+
     return 0;
 }

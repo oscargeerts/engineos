@@ -30,7 +30,7 @@ UEFI_HDRS := $(shell find $(UEFI_DIR) -type f -name "*.h")
 LIBC_SRCS := $(shell find $(LIBC_DIR) -type f -name "*.c")
 LIBC_ASM_SRCS := $(shell find $(LIBC_DIR) -type f -name "*.asm")
 
-PROGRAM_SRCS := $(shell find $(PROGRAM_DIR) -type f -name "*.c")
+PROGRAM_SRCS := $(shell find $(PROGRAM_DIR) -maxdepth 1 -type f -name "*.c")
 
 
 KERNEL_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(KERNEL_SRCS))
@@ -39,7 +39,7 @@ KERNEL_ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(KERNEL_ASM_SRCS))
 UEFI_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(UEFI_SRCS))
 
 LIBC_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(LIBC_SRCS))
-LIBC_ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(LIBC_SRCS))
+LIBC_ASM_OBJS_BUILT := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(LIBC_ASM_SRCS))
 
 PROGRAMS_BUILT := $(patsubst $(PROGRAM_DIR)/%.c,$(PROGRAM_BUILD_DIR)/%,$(PROGRAM_SRCS))
 
@@ -98,7 +98,7 @@ run: engineos.bin
 	@$(QEMU) $(QEMUFLAGS)
 
 # Final disk image
-engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(LIBC_INSTALL_DIR)/libc.a $(PROGRAM_BUILD_DIR)/programs.a $(BUILD_DIR)/root.img | mkdirs
+engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(LIBC_INSTALL_DIR)/libc.a $(PROGRAMS_BUILT) $(BUILD_DIR)/root.img | mkdirs
 	@truncate -s 130M $@
 	@parted -s $@ \
 		mklabel gpt \

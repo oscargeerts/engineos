@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <stdint.h>
 
 static inline void outb(uint16_t port, uint8_t data) {
@@ -30,8 +31,8 @@ static inline uint32_t ind(uint16_t port) {
     return ret;
 }
 
-static inline uint64_t MSR_read(uint32_t msr) {
-    uint64_t hi, lo;
+static inline size_t MSR_read(uint32_t msr) {
+    size_t hi, lo;
 
     __asm__ volatile(
         "rdmsr;"
@@ -44,14 +45,14 @@ static inline uint64_t MSR_read(uint32_t msr) {
     return lo;
 }
 
-static inline void MSR_write(uint32_t msr, uint64_t val) {
+static inline void MSR_write(uint32_t msr, size_t val) {
     uint32_t hi = val >> 32;
     uint32_t lo = val & 0xffffffff;
     __asm__ volatile("wrmsr" :: "a"(lo), "d"(hi), "c"(msr));
 }
 
-static inline uint64_t TSC_read() {
-    uint64_t hi, lo;
+static inline size_t TSC_read() {
+    size_t hi, lo;
 
     __asm__ volatile(
         "rdtsc;"

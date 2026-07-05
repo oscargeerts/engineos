@@ -1,4 +1,4 @@
-#include <stdint.h>
+#include <stddef.h>
 
 #include "time.h"
 
@@ -12,6 +12,11 @@ size_t system_clock_ms() {
 }
 
 void sleep_ms(size_t ms) {
-    size_t start = system_clock_ms();
-    while (system_clock_ms() < start + ms) __asm__ volatile("pause" ::: "memory");
+    sleep_ns(ms*1000000);
+}
+
+void sleep_ns(size_t ns) {
+    size_t start = TSC_read();
+    size_t end = start + (ns * TSC_frequency) / 1000000000;
+    while (TSC_read() < end) __asm__ volatile("pause" ::: "memory");
 }

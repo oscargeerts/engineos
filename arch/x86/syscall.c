@@ -1,4 +1,4 @@
-#include <stdint.h>
+#include <stddef.h>
 
 #include "syscall.h"
 
@@ -9,7 +9,6 @@
 
 #include "../../kernel/kernel.h"
 #include "../../kernel/debug.h"
-#include "../../kernel/elf.h"
 #include "../../kernel/display.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/proc.h"
@@ -90,11 +89,11 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
         case SYS_EXIT: return sys_exit(rdi);
         case SYS_PRINT: return sys_print(rdi, (char*)rsi);
         case SYS_GETTIME: return sys_gettime();
-        case SYS_SLEEP_MS: return sys_sleep_ms(rdi);
+        case SYS_SLEEP_NS: return sys_sleep_ns(rdi);
         case SYS_CLEAR_LINE: return sys_clear_line();
         case SYS_REBOOT: return sys_reboot();
-        case SYS_MAP_KEYBOARD: return sys_map_device(rdi);
-        case SYS_UNMAP_KEYBOARD: return sys_unmap_device(rdi, (void**)rsi);
+        case SYS_MAP_DEVICE: return sys_map_device(rdi);
+        case SYS_UNMAP_DEVICE: return sys_unmap_device(rdi, (void**)rsi);
     }
 
     (void)rdx;
@@ -127,10 +126,8 @@ size_t sys_gettime() {
     return system_clock_ms();
 }
 
-size_t sys_sleep_ms(size_t ms) {
-    __asm__ volatile("sti");
-    sleep_ms(ms);
-    __asm__ volatile("cli");
+size_t sys_sleep_ns(size_t ns) {
+    sleep_ns(ns);
     return 0;
 }
 

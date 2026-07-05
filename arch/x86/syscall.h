@@ -1,9 +1,6 @@
 #pragma once
 
 #include <stddef.h>
-#include <stdint.h>
-
-#include "../../drivers/ps2.h"
 
 #define MSR_IA32_EFER 0xc0000080
 #define MSR_IA32_STAR 0xc0000081
@@ -15,11 +12,11 @@
 #define SYS_EXIT 1
 #define SYS_PRINT 2
 #define SYS_GETTIME 3
-#define SYS_SLEEP_MS 4
+#define SYS_SLEEP_NS 4
 #define SYS_CLEAR_LINE 5
 #define SYS_REBOOT 6
-#define SYS_MAP_KEYBOARD 7
-#define SYS_UNMAP_KEYBOARD 8
+#define SYS_MAP_DEVICE 7
+#define SYS_UNMAP_DEVICE 8
 
 #define DEVICE_ID_KEYBOARD 0
 #define DEVICE_ID_DISPLAY 1
@@ -33,7 +30,7 @@ size_t sys_exec(const char* path, int argc, char** argv);
 size_t sys_exit(size_t code);
 size_t sys_print(size_t location, char* str);
 size_t sys_gettime();
-size_t sys_sleep_ms(size_t ms);
+size_t sys_sleep_ns(size_t ns);
 size_t sys_clear_line();
 size_t sys_reboot();
 size_t sys_map_device(size_t device_id);

@@ -1,14 +1,5 @@
 #include <stdio.h>
 
-#include <stddef.h>
-#include <stdint.h>
-
-// x86_64-engineos-gcc -masm=intel -o root/bin/test2 root/source/test2.c
-
-void sys_exit(int code) {
-    __asm__ volatile("xor edi, edi; mov eax, 1; syscall");
-}
-
 int main() {
     puts("Hello from test launcher!\n");
 
