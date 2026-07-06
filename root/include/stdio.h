@@ -11,13 +11,18 @@
 #define SEEK_CUR 1
 #define SEEK_END 2
 
-typedef struct _IO_FILE FILE;
+typedef struct {
+    void* buf;
+    size_t frames;
 
-extern FILE* __stdout;
-#define stdout __stdout
+    long size;
+    long curr_pos;
 
-extern FILE* __stderr;
-#define stderr __stderr
+    char eof;
+} FILE;
+
+extern FILE* stdout;
+extern FILE* stderr;
 
 int fputc(int c, FILE* stream);
 int putc(int c, FILE* stream);
@@ -29,8 +34,8 @@ int puts(const char* s);
 int fputs(const char* restrict s, FILE* restrict stream);
 
 FILE* fopen(const char* restrict filename, const char* restrict mode);
-size_t fread(void* restrict ptr, size_t size, size_t nitems, FILE* restrict stream);
-size_t fwrite(const void* restrict ptr, size_t size, size_t nitems, FILE* restrict stream);
+size_t fread(void* restrict ptr, size_t size, size_t n, FILE* restrict stream);
+size_t fwrite(const void* restrict ptr, size_t size, size_t n, FILE* restrict stream);
 int fclose(FILE* stream);
 
 int fseek(FILE* stream, long offset, int whence);

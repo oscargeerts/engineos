@@ -2,6 +2,10 @@
 
 #include <stddef.h>
 
+#include "vmm.h"
+
+#include "../../fs/ext4.h"
+
 #define MSR_IA32_EFER 0xc0000080
 #define MSR_IA32_STAR 0xc0000081
 #define MSR_IA32_LSTAR 0xc0000082
@@ -17,6 +21,10 @@
 #define SYS_REBOOT 6
 #define SYS_MAP_DEVICE 7
 #define SYS_UNMAP_DEVICE 8
+#define SYS_FOPEN 9
+#define SYS_FCLOSE 10
+#define SYS_ALLOC_PAGES 11
+#define SYS_FREE_PAGES 12
 
 #define DEVICE_ID_KEYBOARD 0
 #define DEVICE_ID_DISPLAY 1
@@ -35,3 +43,7 @@ size_t sys_clear_line();
 size_t sys_reboot();
 size_t sys_map_device(size_t device_id);
 size_t sys_unmap_device(size_t device_id, void** device);
+size_t sys_fopen(const char* path);
+size_t sys_fclose(FILE* file);
+size_t sys_alloc_pages(size_t n, page_size_t size);
+size_t sys_free_pages(void* base, size_t alloc_size);

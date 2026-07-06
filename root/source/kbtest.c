@@ -21,7 +21,7 @@ int main() {
 
     for (;;) {
         uint8_t key = kb->keyboard_dequeue(kb);
-        if (key == CKEY_ESC) break;
+        if (key == KEY_ESC) break;
 
         if (key != KEY_NONE && !(key & KEY_RELEASED)) {
             char* str = "_\n";

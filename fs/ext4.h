@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <stdio.h>
+
 #define ROOTFS_PARTITION_LBA 0x20800
 
 #define EXT4_MAGIC 0xef53
@@ -27,14 +29,7 @@
 #define EXT4_FILETYPE_SOCKET 6
 #define EXT4_FILETYPE_SYMLINK 7
 
-#define FILE_INVALID ((file_read_t){})
-
-typedef struct {
-    void* buf;
-    size_t frames;
-} file_read_t;
-
-static inline int file_is_invalid(file_read_t file) {return file.frames == 0 || file.buf == NULL;}
+static inline int file_is_invalid(FILE* file) {return file == NULL || file->frames == 0 || file->buf == NULL;}
 
 typedef struct __attribute__((packed)) {
     uint32_t num_inodes;
@@ -256,6 +251,6 @@ int ext4_set_partition(size_t partition_lba);
 
 int ext4_is_directory(const char* path);
 
-file_read_t ext4_read_file(const char* path);
+FILE* ext4_read_file(const char* path);
 int ext4_list_directory_contents(const char* path);
-void ext4_close_file(file_read_t file);
+void ext4_close_file(FILE* file);

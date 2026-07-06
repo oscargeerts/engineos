@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 
+#define ENOENT 2
 #define EINTR 4
 #define EEXIST 17
 #define EISDIR 21

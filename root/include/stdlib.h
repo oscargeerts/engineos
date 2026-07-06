@@ -2,6 +2,10 @@
 
 #include <stddef.h>
 
+typedef struct {
+    size_t alloc_size;
+} malloc_hdr_t;
+
 __attribute__((noreturn)) void exit(int status);
 __attribute__((noreturn)) void abort();
 
@@ -14,6 +18,9 @@ int atexit(void (*func)());
 
 int atoi(const char* nptr);
 double atof(const char* nptr);
+
+long strtol(const char* restrict nptr, char** restrict endptr, int base);
+double strtod(const char* restrict nptr, char** restrict endptr);
 
 int system(const char* command);
 

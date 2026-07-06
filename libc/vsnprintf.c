@@ -18,8 +18,7 @@ int sputs(char* buf, const char* str) {
 static int sprint_hex(char* buf, uint64_t n) {
     static const char* chr = "0123456789abcdef";
 
-    char strbuf[U64_MAX_HEX_DIGITS + 1];
-    memset((void*)strbuf, 0, U64_MAX_HEX_DIGITS + 1);
+    char strbuf[U64_MAX_HEX_DIGITS + 1] = {};
     strbuf[0] = '0';
     strbuf[1] = 'x';
 
@@ -32,8 +31,7 @@ static int sprint_hex(char* buf, uint64_t n) {
 }
 
 static int sprint_decimal(char* buf, uint64_t n) {
-    char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
-    memset(strbuf, 0, U64_MAX_DECIMAL_DIGITS + 1);
+    char strbuf[U64_MAX_DECIMAL_DIGITS + 1] = {};
 
     uint8_t is_negative = ((int64_t)n < 0);
     uint64_t magnitude = is_negative ? (uint64_t)-n : (uint64_t)n;
@@ -62,8 +60,13 @@ int vsnprintf(char* str, size_t size, const char* format, va_list ap) {
         }
 
         switch (format[i + 1]) {
-            case 'd': len += sprint_decimal(str + len, va_arg(ap, int64_t)); break;
-            case 'x': len += sprint_hex(str + len, va_arg(ap, uint64_t)); break;
+            case 'l':
+                switch (format[i + 2]) {
+                    case 'd': len += sprint_decimal(str + len, va_arg(ap, int64_t)); break;
+                    case 'x': len += sprint_hex(str + len, va_arg(ap, uint64_t)); break;
+                }
+                i++;
+                break;
             case 's': len += sputs(str + len, va_arg(ap, const char*)); break;
             case '%': len += sputc(str + len, '%');
         }

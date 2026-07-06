@@ -9,11 +9,14 @@
 
 #include "../../kernel/kernel.h"
 #include "../../kernel/debug.h"
+#include "../../kernel/device.h"
 #include "../../kernel/display.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/proc.h"
 
 #include "../../drivers/ps2.h"
+
+#include "../../fs/ext4.h"
 
 #include "../../shell/shell.h"
 
@@ -94,6 +97,10 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
         case SYS_REBOOT: return sys_reboot();
         case SYS_MAP_DEVICE: return sys_map_device(rdi);
         case SYS_UNMAP_DEVICE: return sys_unmap_device(rdi, (void**)rsi);
+        case SYS_FOPEN: return sys_fopen((const char*)rdi);
+        case SYS_FCLOSE: return sys_fclose((FILE*)rdi);
+        case SYS_ALLOC_PAGES: return sys_alloc_pages(rdi, rsi);
+        case SYS_FREE_PAGES: return sys_free_pages((void*)rdi, rsi);
     }
 
     (void)rdx;
@@ -158,6 +165,63 @@ size_t sys_unmap_device(size_t device_id, void** device) {
         case DEVICE_ID_KEYBOARD: unmap_keybaord((keyboard_t*)device); break;
         case DEVICE_ID_DISPLAY: unmap_display((display_t*)device); break;
     }
+
+    return 0;
+}
+
+size_t sys_fopen(const char* path) {
+    FILE* file = ext4_read_file(path);
+
+    size_t file_paddr = (size_t)file - VMM_PHYS_MEM_BASE;
+    size_t file_vaddr = file_paddr + DEVICE_MAP_BASE_VADDR;
+    VMM_map_page(file_paddr, (vaddr_t)file_vaddr, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_4KB);
+
+    size_t file_buf_paddr = (size_t)file->buf - VMM_PHYS_MEM_BASE;
+    size_t file_buf_vaddr = file_buf_paddr + DEVICE_MAP_BASE_VADDR;
+    for (size_t i = 0; i < file->frames; i++) {
+        VMM_map_page(
+            file_buf_paddr + i*PAGE_SIZE_4KB,
+            (vaddr_t)(file_buf_vaddr + i*PAGE_SIZE_4KB),
+            (pt_entry_t){.present = 1, .writable = 1, .usermode = 1},
+            PAGE_SIZE_4KB
+        );
+    }
+    file->buf = (void*)file_buf_vaddr;
+
+    return file_vaddr;
+}
+
+size_t sys_fclose(FILE* file) {
+    for (size_t i = 0; i < file->frames; i++) {
+        VMM_unmap_page((vaddr_t)(file->buf + i*PAGE_SIZE_4KB), PAGE_SIZE_4KB);
+    }
+
+    file->buf = file->buf - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
+    VMM_unmap_page((vaddr_t)(size_t)file, PAGE_SIZE_4KB);
+    file = (void*)file - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
+
+    ext4_close_file(file);
+    return 0;
+}
+
+size_t sys_alloc_pages(size_t n, page_size_t size) {
+    kernel_log("Allocating %d %x pages.", n, size);
+
+    paddr_t base = PMM_alloc_frames_aligned(n * size / FRAME_SIZE, size);
+    for (size_t i = 0; i < n; i++) {
+        paddr_t paddr = base + i*size;
+        vaddr_t vaddr = (vaddr_t)(paddr + DEVICE_MAP_BASE_VADDR);
+        VMM_map_page(paddr, vaddr, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, size);
+    }
+
+    return base + DEVICE_MAP_BASE_VADDR;
+}
+
+size_t sys_free_pages(void* base, size_t alloc_size) {
+    kernel_log("Freeing %x bytes from %x.", alloc_size, base);
+
+    paddr_t base_paddr = (size_t)base - DEVICE_MAP_BASE_VADDR;
+    PMM_free_frames(base_paddr, alloc_size / FRAME_SIZE);
 
     return 0;
 }

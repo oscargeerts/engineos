@@ -8,7 +8,7 @@
 #include "print.h"
 
 __attribute__((noreturn)) void panic(const char* fmt, ...) {
-    static char print_buf[MAX_PRINTF_LEN];
+    static char print_buf[MAX_KERNEL_PRINTF_LEN];
 
     static gp_regs_t gp_regs;
     FOR_ALL_GP_REGS(MOV_GP_REG_TO_STRUCT_MEMBER);

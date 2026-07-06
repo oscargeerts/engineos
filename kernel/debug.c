@@ -17,7 +17,7 @@ void debug_log_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    char buf[MAX_PRINTF_LEN] = {};
+    char buf[MAX_KERNEL_PRINTF_LEN] = {};
     int len = 0;
     len += vsprintf(buf + len, fmt, args);
 

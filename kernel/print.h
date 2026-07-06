@@ -7,7 +7,7 @@
 #define U64_MAX_HEX_DIGITS 18
 #define U64_MAX_DECIMAL_DIGITS 20
 
-#define MAX_PRINTF_LEN 0x1000
+#define MAX_KERNEL_PRINTF_LEN 0x1000
 
 int is_printable_char(const char chr);
 

@@ -7,8 +7,6 @@
 #include "memory.h"
 #include "tty.h"
 
-#include "../fs/ext4.h"
-
 static void kp_newline();
 static void kp_tab();
 static void kp_carriage_return();
@@ -78,8 +76,8 @@ int kp_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    char buf[MAX_PRINTF_LEN];
-    memset(buf, 0, MAX_PRINTF_LEN);
+    char buf[MAX_KERNEL_PRINTF_LEN];
+    memset(buf, 0, MAX_KERNEL_PRINTF_LEN);
 
     int len = vsprintf(buf, fmt, args);
     kp_puts(buf);

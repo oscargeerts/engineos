@@ -24,7 +24,7 @@ static size_t ext4_inode_from_path(const char* path);
 
 static size_t ext4_get_inode_size(int inode);
 
-static file_read_t ext4_read_inode(int inode);
+static FILE* ext4_read_inode(int inode);
 
 static size_t partition_lba;
 
@@ -158,28 +158,24 @@ int ext4_is_directory(const char* path) {
 }
 
 static size_t ext4_get_inode_size(int inode) {
-    ext4_extent_header_t* extent_header = &inode_table[inode-1].extent_hdr;
-    ext4_extent_t* extents = (void*)(extent_header + 1);
-
-    size_t size = 0;
-    for (int i = 0; i < extent_header->entries; i++) {
-        size += extents[i].length << (superblock.block_size + 10) / FRAME_SIZE;
-    }
-    return size;
+    size_t size_low = inode_table[inode - 1].size_low;
+    size_t size_high = inode_table[inode - 1].size_high;
+    return size_high << 32 | size_low;
 }
 
-static file_read_t ext4_read_inode(int inode) {
+static FILE* ext4_read_inode(int inode) {
     kernel_log("EXT4: Reading data of inode %d.", inode);
 
-    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, FILE_INVALID,
+    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, NULL,
             "EXT4: Error: volume does not support extent trees.");
 
     ext4_extent_header_t* extent_header = &inode_table[inode-1].extent_hdr;
     ext4_extent_t* extents = (void*)(extent_header + 1);
 
-    size_t frames = ext4_get_inode_size(inode);
+    size_t size = ext4_get_inode_size(inode);
+    size_t frames = size / FRAME_SIZE + 1;
     void* buf = VMM_alloc_pages(frames, PAGE_SIZE_4KB);
-    void* tmp_buf = buf;
+    void* curr_buf_ptr = buf;
 
     kernel_log("EXT4: %d extents found for inode %d", extent_header->entries, inode);
     for (int i = 0; i < extent_header->entries; i++) {
@@ -187,44 +183,46 @@ static file_read_t ext4_read_inode(int inode) {
         size_t sectors = (extents[i].length << (superblock.block_size + 10)) / NVME_SECTOR_SIZE;
 
         // Ensure page-aligmnent of buffer for the larger reads.
-        while((size_t)tmp_buf & (PAGE_SIZE_4KB - 1)) {
-            nvme_read(tmp_buf, lba++, 1);
-            tmp_buf += NVME_SECTOR_SIZE;
+        while((size_t)curr_buf_ptr & (PAGE_SIZE_4KB - 1)) {
+            nvme_read(curr_buf_ptr, lba++, 1);
+            curr_buf_ptr += NVME_SECTOR_SIZE;
             sectors--;
         }
 
         for (size_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
             size_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
-            errorif(nvme_read(tmp_buf + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1, FILE_INVALID,
+            errorif(nvme_read(curr_buf_ptr + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1, NULL,
                     "EXT4: Failed to read inode %d", inode);
         }
 
-        tmp_buf += sectors * NVME_SECTOR_SIZE;
+        curr_buf_ptr += sectors * NVME_SECTOR_SIZE;
     }
 
-    return (file_read_t){.frames = frames, .buf = buf};
+    FILE* file = VMM_alloc_pages(1, PAGE_SIZE_4KB);
+    *file = (FILE){.frames = frames, .buf = buf, .size = size};
+    return file;
 }
 
-file_read_t ext4_read_file(const char* path) {
+FILE* ext4_read_file(const char* path) {
     kernel_log("EXT4: Reading file %s.", path);
 
     size_t file_inode = ext4_inode_from_path(path);
-    errorif(file_inode == -1ULL, FILE_INVALID, "EXT4: Cannot locate %s.", path);
+    errorif(file_inode == -1ULL, NULL, "EXT4: Cannot locate %s.", path);
 
-    file_read_t ret = ext4_read_inode(file_inode);
-    errorif(file_is_invalid(ret), FILE_INVALID, "EXT4: Could not read %s", path);
+    FILE* ret = ext4_read_inode(file_inode);
+    errorif(file_is_invalid(ret), NULL, "EXT4: Could not read %s", path);
 
-    kernel_log("EXT4: Successfully Read %s to %x.", path, ret.buf);
+    kernel_log("EXT4: Successfully Read %s to %x.", path, ret->buf);
     return ret;
 }
 
 int ext4_list_directory_contents(const char* path) {
     errorif(!ext4_is_directory(path), -1, "EXT4: Error: cannot list contents of non-directory \"%s\"", path);
 
-    file_read_t dir = ext4_read_file(path);
+    FILE* dir = ext4_read_file(path);
     errorif(file_is_invalid(dir), -1, "EXT4: Could not read directory \"%s\"", path);
 
-    ext4_file_t* directory = (void*)dir.buf;
+    ext4_file_t* directory = (void*)dir->buf;
     char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
     while (directory->inode != 0) {
         memset(filename_buf, 0, EXT4_MAX_FILENAME_LEN + 1);
@@ -234,9 +232,12 @@ int ext4_list_directory_contents(const char* path) {
         directory = (void*)directory + directory->entry_len;
     }
 
+    ext4_close_file(dir);
+
     return 0;
 }
 
-void ext4_close_file(file_read_t file) {
-    VMM_free_pages(file.buf, file.frames, PAGE_SIZE_4KB);
+void ext4_close_file(FILE* file) {
+    VMM_free_pages(file->buf, file->frames, PAGE_SIZE_4KB);
+    VMM_free_pages(file, 1, PAGE_SIZE_4KB);
 }

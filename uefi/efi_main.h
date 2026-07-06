@@ -9,7 +9,7 @@
 #define U64_MAX_HEX_DIGITS 18
 #define U64_MAX_DECIMAL_DIGITS 20
 
-#define MAX_PRINTF_LEN 0x1000
+#define MAX_UEFI_PRINTF_LEN 0x1000
 
 typedef struct {
     EFI_MEMORY_DESCRIPTOR* entries;

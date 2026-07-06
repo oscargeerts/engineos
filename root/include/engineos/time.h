@@ -1,3 +1,5 @@
+#pragma once
+
 #include <stddef.h>
 
 #define sleep(seconds) nsleep((seconds)*1000000000);

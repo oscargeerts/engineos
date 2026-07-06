@@ -72,27 +72,27 @@ done:
 
 static void sh_handle_control_keys(uint8_t key) {
     switch (key) {
-        case CKEY_DELETE:
+        case KEY_DELETE:
             if (vterm_buf[cursor_idx] == '\0') return;
             strmove(vterm_buf + cursor_idx, vterm_buf + cursor_idx + 1);
             break;
-        case CKEY_LEFT: 
+        case KEY_LEFT:
             if (cursor_idx > cmd_buf_idx) cursor_idx--;
             break;
-        case CKEY_RIGHT: 
+        case KEY_RIGHT:
             if (vterm_buf[cursor_idx] != '\0') cursor_idx++;
             break;
-        case CKEY_UP:
+        case KEY_UP:
             sh_history_prev();
             break;
-        case CKEY_DOWN:
+        case KEY_DOWN:
             sh_history_next();
             break;
-        case CKEY_PAGE_DOWN:
+        case KEY_PAGE_DOWN:
             scroll_lines -= 5;
             if (scroll_lines < 0) scroll_lines = 0;
             break;
-        case CKEY_PAGE_UP:
+        case KEY_PAGE_UP:
             if (sh_find_frame_idx() != 0) scroll_lines += 5;
             break;
     }

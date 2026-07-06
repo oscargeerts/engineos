@@ -216,7 +216,7 @@ static void ulprintf(const CHAR16* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    CHAR16 buf[MAX_PRINTF_LEN] = {0};
+    CHAR16 buf[MAX_UEFI_PRINTF_LEN] = {0};
     size_t time = system_clock_ms();
     size_t seconds = time / 1000;
     CHAR16 ms_str[4] = {(time / 100 % 10) + L'0', (time / 10 % 10) + L'0', time % 10 + L'0', L'\0'};

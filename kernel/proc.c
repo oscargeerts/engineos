@@ -49,7 +49,7 @@ static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
         .proc_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
         .proc_stack_size = PAGE_SIZE_2MB,
         .proc_kernel_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
-        .proc_kernel_stack_size = PAGE_SIZE_2MB
+        .proc_kernel_stack_size = PAGE_SIZE_2MB,
     };
 
     memset(new->proc_stack, 0, new->proc_stack_size);
@@ -122,8 +122,10 @@ static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, in
         "mov rsi, %1;"
         "mov rcx, %2;"
         "mov r11, 0x202;"
-        "mov rsp, %1;"
-        "mov rbp, %1;"
+        "mov rax, %1;"
+        "and rax, -16;"
+        "mov rsp, rax;"
+        "mov rbp, rax;"
         "sysretq;"
         :
         : "r"(argc), "r"((void*)new_argv - new->proc_stack + PROC_STACK_BASE), "r"(entry)
