@@ -184,9 +184,9 @@ static FILE* ext4_read_inode(int inode) {
 
         // Ensure page-aligmnent of buffer for the larger reads.
         while((size_t)curr_buf_ptr & (PAGE_SIZE_4KB - 1)) {
-            nvme_read(curr_buf_ptr, lba++, 1);
+            //nvme_read(curr_buf_ptr, lba++, 1);
             curr_buf_ptr += NVME_SECTOR_SIZE;
-            sectors--;
+            //sectors--;
         }
 
         for (size_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {

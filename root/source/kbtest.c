@@ -15,7 +15,7 @@ void unmap_keyboard(keyboard_t* kb) {
 }
 
 int main() {
-    puts("Press keys (ESC to quit):\n");
+    puts("Press keys (ESC to quit):");
 
     keyboard_t* kb = map_keyboard();
 
@@ -24,7 +24,7 @@ int main() {
         if (key == KEY_ESC) break;
 
         if (key != KEY_NONE && !(key & KEY_RELEASED)) {
-            char* str = "_\n";
+            char* str = "_";
             str[0] = kb->key_get_char(kb, key);
             puts((const char*)str);
         }

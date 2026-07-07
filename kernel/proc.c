@@ -70,7 +70,7 @@ static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
     char* curr = new->proc_stack + new->proc_stack_size - argv_len - 1;
     char** new_argv = (void*)curr - (argc * sizeof(char*));
     for (int i = 0; i < argc; i++) {
-        new_argv[i] = strcpy(curr, argv[i]);
+        new_argv[i] = (void*)strcpy(curr, argv[i]) - new->proc_stack + PROC_STACK_BASE;
         curr += strlen(curr) + 1;
     }
 

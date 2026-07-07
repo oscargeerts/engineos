@@ -1,6 +1,8 @@
 #include <stdlib.h>
 
 void free(void* p) {
+    if (p == NULL) return;
+
     malloc_hdr_t* base = (malloc_hdr_t*)p - 1;
 
     __asm__ volatile(

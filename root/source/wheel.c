@@ -13,22 +13,22 @@ int main(int argc, char** argv) {
 
     size_t result = gettime() % (argc - 1);
 
-    puts("Verifying integrity of wheel...");
+    printf("Verifying integrity of wheel...");
     msleep(1000);
-    puts(" Confirmed.\nChecking rigging status...");
+    printf(" Confirmed.\nChecking rigging status...");
     msleep(1000);
-    puts(" Not rigged.\nPreparing wheel...\n");
+    printf(" Not rigged.\nPreparing wheel...\n");
     msleep(1000);
 
     for (uint32_t i = 0; i < 2000; i++) {
         clear_line();
-        puts(argv[1 + (i % (argc-1))]);
+        printf("%s", argv[1 + (i % (argc-1))]);
         msleep(1);
     }
     for (uint32_t i = result; i <= 20 + result; i++) {
         clear_line();
-        puts(argv[1 + (i % (argc-1))]);
+        printf("%s", argv[1 + (i % (argc-1))]);
         msleep((i-result)*(i-result));
     }
-    puts("\n");
+    printf("\n");
 }

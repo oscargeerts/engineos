@@ -1,7 +1,7 @@
 #include <stdio.h>
 
 int main() {
-    puts("Hello from test launcher!\n");
+    puts("Hello from test launcher!");
 
     static char* path = "/bin/test";
     static char* argv[] = {"/bin/test"};
@@ -16,5 +16,5 @@ int main() {
         : "rcx", "r11", "memory"
     );
 
-    puts("Test has returned correctly!\n");
+    puts("Test has returned correctly!");
 }

@@ -95,7 +95,7 @@ void __attribute__((section("dev_display_text"), naked)) fb_memset_non_temporal(
 void __attribute__((section("dev_display_text"), naked)) fb_memcpy_non_temporal(void*, void*, size_t){
     __asm__ volatile(
         "1:;"
-        "vmovdqa ymm0, [rsi];"
+        "vmovdqu ymm0, [rsi];"
         "vmovntdq [rdi], ymm0;"
         "add rdi, 32;"
         "add rsi, 32;"

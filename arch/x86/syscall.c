@@ -170,7 +170,9 @@ size_t sys_unmap_device(size_t device_id, void** device) {
 }
 
 size_t sys_fopen(const char* path) {
+    kernel_log("SYSCALL: Attempting to open file %s", path);
     FILE* file = ext4_read_file(path);
+    errorif(file == NULL, (size_t)NULL, "SYSCALL: Could not open file %s.", path);
 
     size_t file_paddr = (size_t)file - VMM_PHYS_MEM_BASE;
     size_t file_vaddr = file_paddr + DEVICE_MAP_BASE_VADDR;

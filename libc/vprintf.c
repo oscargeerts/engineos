@@ -7,7 +7,15 @@ int vprintf(const char* restrict format, va_list ap) {
     memset(buf, 0, MAX_PRINTF_LEN);
 
     int len = vsprintf(buf, format, ap);
-    puts(buf);
+
+    __asm__ volatile(
+        "mov rsi, %0;"
+        "mov eax, 2;"
+        "syscall;"
+        :
+        : "g"(buf)
+        : "rcx", "r11" , "memory"
+    );
 
     return len;
 }

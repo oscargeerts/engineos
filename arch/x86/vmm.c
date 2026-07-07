@@ -146,8 +146,6 @@ static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags) 
 }
 
 int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
-    kernel_log("VMM: Mapping vaddr %x -> paddr %x.", vaddr, paddr);
-
     pt_entry_t* pml4t = get_pml4t();
     pml4t[vaddr.pml4].raw |= flags.raw;
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -180,8 +178,6 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
 }
 
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size) {
-    kernel_log("VMM: Unmapping vaddr %x.", vaddr);
-
     pt_entry_t* pml4t = get_pml4t();
 
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
