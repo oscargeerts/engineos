@@ -45,5 +45,5 @@ size_t sys_map_device(size_t device_id);
 size_t sys_unmap_device(size_t device_id, void** device);
 size_t sys_fopen(const char* path);
 size_t sys_fclose(FILE* file);
-size_t sys_alloc_pages(size_t n, page_size_t size);
+size_t sys_alloc_pages(size_t n);
 size_t sys_free_pages(void* base, size_t alloc_size);

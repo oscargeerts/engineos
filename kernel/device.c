@@ -13,11 +13,12 @@ void* map_device(dev_section_t* sections, size_t num_sections, void** members, s
 
     // Map each required section with appropriate permission flags.
     for (size_t i = 0; i < num_sections; i++) {
-        for (size_t j = 0; j < sections[i].num_pages; j++) {
-            paddr_t curr_paddr = sections[i].base + j*PAGE_SIZE_4KB;
-            vaddr_t curr_vaddr = (vaddr_t)(curr_paddr + DEVICE_MAP_BASE_VADDR);
-            VMM_map_page(curr_paddr, curr_vaddr, sections[i].flags, PAGE_SIZE_4KB);
-        }
+        VMM_map_region(
+            sections[i].base,
+            sections[i].base + sections[i].num_pages * PAGE_SIZE_4KB,
+            (vaddr_t){.raw = DEVICE_MAP_BASE_VADDR},
+            sections[i].flags
+        );
     }
 
     // Assemble return struct and convert all pointers to reside within usermode-accessible regions.

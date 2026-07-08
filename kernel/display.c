@@ -59,12 +59,13 @@ display_t* map_display() {
         .flags = (pt_entry_t){.present = 1, .writable = 1, .usermode = 1},
     };
 
-    size_t num_fb_pages = video_mode.stride*video_mode.yres*sizeof(uint32_t) / PAGE_SIZE_2MB + 1;
-    for (size_t i = 0; i < num_fb_pages; i++) {
-        paddr_t curr_paddr = get_paddr(framebuffer) + i*PAGE_SIZE_2MB;
-        vaddr_t curr_vaddr = {.raw = curr_paddr + DEVICE_MAP_BASE_VADDR};
-        VMM_map_page(curr_paddr, curr_vaddr, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_2MB);
-    }
+    paddr_t fb_paddr = get_paddr(framebuffer);
+    VMM_map_region(
+        fb_paddr,
+        fb_paddr + video_mode.stride*video_mode.yres*sizeof(uint32_t),
+        (vaddr_t)DEVICE_MAP_BASE_VADDR,
+        (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}
+    );
 
     return (display_t*)map_device(sections, DISPLAY_NUM_DEVICE_SECTIONS, (void**)&display, sizeof(display_t));
 }

@@ -99,7 +99,7 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
         case SYS_UNMAP_DEVICE: return sys_unmap_device(rdi, (void**)rsi);
         case SYS_FOPEN: return sys_fopen((const char*)rdi);
         case SYS_FCLOSE: return sys_fclose((FILE*)rdi);
-        case SYS_ALLOC_PAGES: return sys_alloc_pages(rdi, rsi);
+        case SYS_ALLOC_PAGES: return sys_alloc_pages(rdi);
         case SYS_FREE_PAGES: return sys_free_pages((void*)rdi, rsi);
     }
 
@@ -179,24 +179,19 @@ size_t sys_fopen(const char* path) {
     VMM_map_page(file_paddr, (vaddr_t)file_vaddr, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_4KB);
 
     size_t file_buf_paddr = (size_t)file->buf - VMM_PHYS_MEM_BASE;
-    size_t file_buf_vaddr = file_buf_paddr + DEVICE_MAP_BASE_VADDR;
-    for (size_t i = 0; i < file->frames; i++) {
-        VMM_map_page(
-            file_buf_paddr + i*PAGE_SIZE_4KB,
-            (vaddr_t)(file_buf_vaddr + i*PAGE_SIZE_4KB),
-            (pt_entry_t){.present = 1, .writable = 1, .usermode = 1},
-            PAGE_SIZE_4KB
-        );
-    }
-    file->buf = (void*)file_buf_vaddr;
+    VMM_map_region(
+        file_buf_paddr,
+        file_buf_paddr + file->frames * PAGE_SIZE_4KB,
+        (vaddr_t)DEVICE_MAP_BASE_VADDR,
+        (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}
+    );
+    file->buf = (void*)file_buf_paddr + DEVICE_MAP_BASE_VADDR;
 
     return file_vaddr;
 }
 
 size_t sys_fclose(FILE* file) {
-    for (size_t i = 0; i < file->frames; i++) {
-        VMM_unmap_page((vaddr_t)(file->buf + i*PAGE_SIZE_4KB), PAGE_SIZE_4KB);
-    }
+    //VMM_free_region((vaddr_t)file->buf, (vaddr_t)(file->buf + file->frames * FRAME_SIZE));
 
     file->buf = file->buf - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
     VMM_unmap_page((vaddr_t)(size_t)file, PAGE_SIZE_4KB);
@@ -206,15 +201,16 @@ size_t sys_fclose(FILE* file) {
     return 0;
 }
 
-size_t sys_alloc_pages(size_t n, page_size_t size) {
-    kernel_log("Allocating %d %x pages.", n, size);
+size_t sys_alloc_pages(size_t n) {
+    kernel_log("Allocating %d pages.", n);
 
-    paddr_t base = PMM_alloc_frames_aligned(n * size / FRAME_SIZE, size);
-    for (size_t i = 0; i < n; i++) {
-        paddr_t paddr = base + i*size;
-        vaddr_t vaddr = (vaddr_t)(paddr + DEVICE_MAP_BASE_VADDR);
-        VMM_map_page(paddr, vaddr, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, size);
-    }
+    paddr_t base = PMM_alloc_frames(n);
+    VMM_map_region(
+        base,
+        base + n * FRAME_SIZE,
+        (vaddr_t)DEVICE_MAP_BASE_VADDR,
+        (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}
+    );
 
     return base + DEVICE_MAP_BASE_VADDR;
 }
@@ -224,6 +220,7 @@ size_t sys_free_pages(void* base, size_t alloc_size) {
 
     paddr_t base_paddr = (size_t)base - DEVICE_MAP_BASE_VADDR;
     PMM_free_frames(base_paddr, alloc_size / FRAME_SIZE);
+    //VMM_free_region((vaddr_t)base, (vaddr_t)(base + alloc_size));
 
     return 0;
 }

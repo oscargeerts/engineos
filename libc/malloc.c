@@ -6,22 +6,17 @@
 void* malloc(size_t size) {
     size += sizeof(malloc_hdr_t);
 
-    size_t page_size;
-    if (size >= PAGE_SIZE_2MB/2) page_size = PAGE_SIZE_2MB;
-    else page_size = PAGE_SIZE_4KB;
-
-    size_t n = size / page_size + !!(size % page_size);
+    size_t n = size / PAGE_SIZE_4KB + !!(size % PAGE_SIZE_4KB);
 
     __asm__ volatile(
         "mov rdi, %0;"
-        "mov rsi, %1;"
         "mov eax, 11;"
         "syscall;"
-        "mov [rax], %2;"
+        "mov [rax], %1;"
         "add rax, 0x8;"
         "ret;"
         :
-        : "g"(n), "g"(page_size), "g"(n*page_size)
+        : "g"(n), "g"(n*PAGE_SIZE_4KB)
         : "rcx", "r11", "memory"
     );
 

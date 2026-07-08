@@ -50,6 +50,7 @@ ASM := nasm
 AR := x86_64-engineos-ar
 
 UEFI_CC := x86_64-w64-mingw32-gcc
+UEFI_LD := x86_64-w64-mingw32-ld
 
 
 WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
@@ -73,7 +74,7 @@ UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 			   -mno-red-zone -masm=intel \
 			   -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 			   $(WARNINGS) -Wno-redundant-decls
-UEFI_LDFLAGS := -nostdlib -Wl,-dll -shared -Wl,--subsystem,10 -e efi_main
+UEFI_LDFLAGS := -nostdlib -dll -shared --subsystem 10 -e efi_main
 
 LIBC_CFLAGS := -O2 -march=native -ggdb3 -masm=intel -mno-red-zone $(WARNINGS)
 
@@ -131,14 +132,14 @@ $(BUILD_DIR)/efi.img: $(UEFI_BUILD_DIR)/bootx64.efi | mkdirs
 	@mcopy -o -i $@ $(SYSROOT)/font/inconsolata.bin ::/engineos/font
 
 $(UEFI_BUILD_DIR)/bootx64.efi: $(UEFI_OBJS_BUILT) | mkdirs
-	@$(UEFI_CC) $(UEFI_LDFLAGS) $(UEFI_OBJS_BUILT) -o $@ 
+	@$(UEFI_LD) $(UEFI_LDFLAGS) $(UEFI_OBJS_BUILT) -o $@
 
 $(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c $(UEFI_HDRS) $(HDRS) | mkdirs
 	@$(UEFI_CC) $(UEFI_CFLAGS) -c $< -o $@
 
 # C library
 $(LIBC_INSTALL_DIR)/libc.a: $(LIBC_OBJS_BUILT) $(LIBC_ASM_OBJS_BUILT) | mkdirs
-	@cp $(LIBC_BUILD_DIR)/* $(LIBC_INSTALL_DIR)
+	@cp $(LIBC_BUILD_DIR)/crt* $(LIBC_INSTALL_DIR)
 	@$(AR) rcs $@ $(LIBC_OBJS_BUILT) $(LIBC_ASM_OBJS_BUILT)
 
 $(LIBC_BUILD_DIR)/%.o: $(LIBC_DIR)/%.c | mkdirs
@@ -154,7 +155,7 @@ $(PROGRAM_BUILD_DIR)/%: $(PROGRAM_DIR)/%.c libc | mkdirs
 # Root filesystem
 $(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) libc | mkdirs
 	@truncate -s 64M $@
-	@mkfs.ext4 -F -F -q -d $< $@ > /dev/null 2>&1
+	@mkfs.ext4 -K -F -F -q -d $< $@ > /dev/null 2>&1
 
 # Other
 mkdirs:

@@ -5,17 +5,15 @@
 
 #include "pmm.h"
 
-#include "../../uefi/efi_main.h"
-
 #define PT_SIZE 0x1000
 #define PT_ENTRIES 0x200
 #define PT_ENTRY_SIZE 0x8
 #define PT_NUM_PDTS 0x4
 
-#define VMM_PHYS_MEM_BASE 0xffff800000000000
+#define VMM_PHYS_MEM_BASE 0xffff800000000000ul
 #define VADDR_NULL ((void*)VMM_PHYS_MEM_BASE)
-#define VMM_FRAMEBUFFER_BASE 0xffffffff00000000
-#define VMM_KERNEL_BASE_ADDR 0xffffffff80000000
+#define VMM_FRAMEBUFFER_BASE 0xffffffff00000000ul
+#define VMM_KERNEL_BASE_ADDR 0xffffffff80000000ul
 
 #define MAX_EFI_RUNTIME_REGIONS 64
 
@@ -34,7 +32,7 @@
 typedef enum {
     PAGE_SIZE_4KB = 0x1000,
     PAGE_SIZE_2MB = 0x200000,
-    PAGE_SIZE_1GB = 0x40000000
+    PAGE_SIZE_1GB = 0x40000000,
 } page_size_t;
 
 typedef struct __attribute__((packed)) {
@@ -52,7 +50,7 @@ typedef struct __attribute__((packed)) {
 
 typedef union {
     uint64_t raw;
-    struct __attribute__((packed)) {
+    struct {
         uint64_t present:1;
         uint64_t writable:1;
         uint64_t usermode:1;
@@ -73,7 +71,7 @@ typedef union {
 typedef union {
     void* ptr;
     uint64_t raw;
-    struct __attribute__((packed)) {
+    struct {
         uint64_t offset:12;
         uint64_t pt:9;
         uint64_t pd:9;
@@ -99,6 +97,9 @@ pt_entry_t* VMM_alloc_pml4t();
 
 int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size);
+
+void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t vbase, pt_entry_t flags);
+void VMM_free_region(vaddr_t vbase, vaddr_t vlimit);
 
 void* VMM_alloc_pages(size_t n, page_size_t size);
 void VMM_free_pages(void* base, size_t n, page_size_t size);
