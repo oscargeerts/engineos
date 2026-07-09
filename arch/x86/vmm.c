@@ -11,7 +11,7 @@
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
 
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
-static void VMM_free_page_table(pt_entry_t* table);
+static void VMM_free_page_table(pt_entry_t* table_ptr);
 
 void PF_handler(pf_err_code_t err) {
     volatile vaddr_t vaddr;
@@ -77,7 +77,7 @@ paddr_t get_paddr(void* vaddr_ptr) {
 
     // 4KB page
     pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
-    uint64_t frame = pt[vaddr.pdp].raw & PT_ADDR_MASK;
+    uint64_t frame = pt[vaddr.pt].raw & PT_ADDR_MASK;
     uint64_t offset = vaddr.raw & PT_OFFSET_MASK;
     return frame + offset;
 }
@@ -144,9 +144,16 @@ static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags) 
     return get_vaddr(new_table);
 }
 
-static void VMM_free_page_table(pt_entry_t* table) {
+static void VMM_free_page_table(pt_entry_t* table_ptr) {
+    pt_entry_t* table = get_vaddr(table_ptr->raw & PT_ENTRY_ADDR_MASK);
+
+    for (int i = 0; i < PT_ENTRIES; i++) {
+        if (table[i].present) return;
+    }
+
     paddr_t table_paddr = get_paddr(table);
     PMM_free_frames(table_paddr, 1);
+    *table_ptr = (pt_entry_t){};
 }
 
 int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
@@ -193,15 +200,17 @@ void VMM_unmap_page(vaddr_t vaddr, page_size_t size) {
     pt[vaddr.pt] = (pt_entry_t){};
 }
 
-void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t vbase, pt_entry_t flags) {
-    vaddr_t vlimit = (vaddr_t)(vbase.raw + limit);
+void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t offset, pt_entry_t flags) {
+    vaddr_t vbase = (vaddr_t)(base + offset.raw);
+    vaddr_t vlimit = (vaddr_t)(limit + offset.raw);
+
     // Ensure 'vlimit' covers all required pages.
     if (vlimit.offset) {
         vlimit.offset = -1;
         vlimit.raw++;
     }
 
-    vaddr_t curr = (vaddr_t)(vbase.raw + base);
+    vaddr_t curr = vbase;
     kernel_log("VMM: Mapping [%x-%x] to %x.", curr.raw, vlimit.raw, base);
 
     pt_entry_t* pml4t = get_pml4t();
@@ -210,37 +219,32 @@ void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t vbase, pt_entry_t flags
         pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
         if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + curr.pml4, flags);
         do {
-            if (!curr.pd && !curr.pt && curr.raw + PAGE_SIZE_1GB <= vlimit.raw) {
-                pdpt[curr.pdp].raw = (curr.raw - vbase.raw) | flags.raw;
+            if (!curr.pd && !curr.pt && curr.addr + PAGE_SIZE_1GB <= vlimit.addr) {
+                pdpt[curr.pdp].raw = (curr.raw - offset.raw) | flags.raw;
                 pdpt[curr.pdp].size = 1; // 1GB page
-                kernel_log("1gb %x %x %x", curr.raw, curr.raw - vbase.raw, get_paddr(curr.ptr));
                 continue;
             }
-            if (pdpt[curr.pdp].size) pdpt[curr.pdp] = (pt_entry_t){};
             pdpt[curr.pdp].raw |= flags.raw;
             pt_entry_t* pdt = get_vaddr(pdpt[curr.pdp].raw & PT_ENTRY_ADDR_MASK);
-            if (pdt == VADDR_NULL) pdt = VMM_alloc_page_table(pdpt + curr.pdp, flags);
+            if (pdt == VADDR_NULL || pdpt[curr.pdp].size) pdt = VMM_alloc_page_table(pdpt + curr.pdp, flags);
             do {
-                if (!curr.pt && curr.raw + PAGE_SIZE_2MB <= vlimit.raw) {
-                    pdt[curr.pd].raw = (curr.raw - vbase.raw) | flags.raw;
+                if (!curr.pt && curr.addr + PAGE_SIZE_2MB <= vlimit.addr) {
+                    pdt[curr.pd].raw = (curr.raw - offset.raw) | flags.raw;
                     pdt[curr.pd].size = 1; // 2MB page
-                    kernel_log("2mb %x %x %x", curr.raw, curr.raw - vbase.raw, get_paddr(curr.ptr));
                     continue;
                 }
-                if (pdt[curr.pd].size) pdt[curr.pd] = (pt_entry_t){};
                 pdt[curr.pd].raw |= flags.raw;
                 pt_entry_t* pt = get_vaddr(pdt[curr.pd].raw & PT_ENTRY_ADDR_MASK);
-                if (pt == VADDR_NULL) pt = VMM_alloc_page_table(pdt + curr.pd, flags);
+                if (pt == VADDR_NULL || pdt[curr.pd].size) pt = VMM_alloc_page_table(pdt + curr.pd, flags);
                 do { // 4KB page
-                    pt[curr.pt].raw = (curr.raw - vbase.raw) | flags.raw;
-                    kernel_log("4kb %x %x %x", curr.raw, curr.raw - vbase.raw, get_paddr(curr.ptr));
-                } while (++curr.pt && curr.raw < vlimit.raw);
-            } while (++curr.pd && curr.raw < vlimit.raw);
-        } while (++curr.pdp && curr.raw < vlimit.raw);
-    } while (++curr.pml4 <= vlimit.pml4);
+                    pt[curr.pt].raw = (curr.raw - offset.raw) | flags.raw;
+                } while (++curr.pt && curr.addr < vlimit.addr);
+            } while (++curr.pd && curr.addr < vlimit.addr);
+        } while (++curr.pdp && curr.addr < vlimit.addr);
+    } while (++curr.pml4 && curr.addr < vlimit.addr);
 }
 
-void VMM_free_region(vaddr_t vbase, vaddr_t vlimit) {
+void VMM_unmap_region(vaddr_t vbase, vaddr_t vlimit) {
     // Ensure 'limit' covers all required pages.
     if (vlimit.offset) {
         vlimit.offset = -1;
@@ -248,24 +252,29 @@ void VMM_free_region(vaddr_t vbase, vaddr_t vlimit) {
     }
 
     vaddr_t curr = vbase;
-    kernel_log("VMM: Unmapping [%x-%x] from %x %x.", curr.raw, vlimit.raw, get_paddr(curr.ptr), get_paddr(vlimit.ptr));
+    kernel_log("VMM: Unmapping [%x-%x]", curr.raw, vlimit.raw);
 
     pt_entry_t* pml4t = get_pml4t();
     do {
         pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
         if (pdpt == VADDR_NULL) continue;
         do {
+            if (pdpt[curr.pdp].size) {pdpt[curr.pdp] = (pt_entry_t){}; continue;}
             pt_entry_t* pdt = get_vaddr(pdpt[curr.pdp].raw & PT_ENTRY_ADDR_MASK);
-            if (pdt == VADDR_NULL || pdpt[curr.pdp].size) continue;
+            if (pdt == VADDR_NULL) continue;
             do {
+                if (pdt[curr.pd].size) {pdt[curr.pd] = (pt_entry_t){}; continue;}
                 pt_entry_t* pt = get_vaddr(pdt[curr.pd].raw & PT_ENTRY_ADDR_MASK);
-                if (pt == VADDR_NULL || pdt[curr.pd].size) continue;
-                VMM_free_page_table(pt);
-            } while (++curr.pd != 0 && curr.raw < vlimit.raw);
-            VMM_free_page_table(pdt);
-        } while (++curr.pdp != 0 && curr.raw < vlimit.raw);
-        VMM_free_page_table(pdpt);
-    } while (++curr.pml4 <= vlimit.pml4);
+                if (pt == VADDR_NULL) continue;
+                do {
+                    pt[curr.pt] = (pt_entry_t){};
+                } while (++curr.pt && curr.addr < vlimit.addr);
+                VMM_free_page_table(pdt + curr.pd);
+            } while (++curr.pd && curr.addr < vlimit.addr);
+            VMM_free_page_table(pdpt + curr.pdp);
+        } while (++curr.pdp && curr.addr < vlimit.addr);
+        VMM_free_page_table(pml4t + curr.pml4);
+    } while (++curr.pml4 && curr.addr < vlimit.addr);
 }
 
 void* VMM_alloc_pages(size_t n, page_size_t size) {

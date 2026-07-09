@@ -142,6 +142,8 @@ size_t proc_exit(size_t code) {
     curr_proc = curr_proc->parent;
     MSR_write(MSR_KERNEL_GS_BASE, (size_t)curr_proc);
 
+    VMM_unmap_region((vaddr_t)NULL, (vaddr_t)(VMM_PHYS_MEM_BASE-1));
+
     VMM_free_pages(free->proc_code, 1, PAGE_SIZE_2MB);
     VMM_free_pages(free->proc_stack, 1, PAGE_SIZE_2MB);
     VMM_free_pages(free->proc_kernel_stack, 1, PAGE_SIZE_2MB);

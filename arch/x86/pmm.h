@@ -22,6 +22,8 @@ typedef struct {
     size_t* frame_bitmap;
     size_t frame_bitmap_length_frames;
     size_t first_free_frame;
+
+    size_t frames_allocated;
 } pmm_state_t;
 
 pmm_state_t PMM_get_state();

@@ -79,6 +79,10 @@ typedef union {
         uint64_t pml4:9;
         uint64_t:16;
     };
+    struct {
+        uint64_t addr:48;
+        uint64_t:16;
+    };
 } vaddr_t;
 
 void PF_handler(pf_err_code_t err);
@@ -99,7 +103,7 @@ int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t si
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size);
 
 void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t vbase, pt_entry_t flags);
-void VMM_free_region(vaddr_t vbase, vaddr_t vlimit);
+void VMM_unmap_region(vaddr_t vbase, vaddr_t vlimit);
 
 void* VMM_alloc_pages(size_t n, page_size_t size);
 void VMM_free_pages(void* base, size_t n, page_size_t size);

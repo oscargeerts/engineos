@@ -16,7 +16,7 @@ void* map_device(dev_section_t* sections, size_t num_sections, void** members, s
         VMM_map_region(
             sections[i].base,
             sections[i].base + sections[i].num_pages * PAGE_SIZE_4KB,
-            (vaddr_t){.raw = DEVICE_MAP_BASE_VADDR},
+            (vaddr_t)DEVICE_MAP_BASE_VADDR,
             sections[i].flags
         );
     }
@@ -40,9 +40,9 @@ void unmap_device(void** device, dev_section_t* sections, size_t num_sections) {
     VMM_free_pages(get_vaddr((size_t)device - DEVICE_MAP_BASE_VADDR), 1, PAGE_SIZE_4KB);
 
     for (size_t i = 0; i < num_sections; i++) {
-        for (size_t j = 0; j < sections[i].num_pages; j++) {
-            vaddr_t curr_vaddr = (vaddr_t)(sections[i].base + j*PAGE_SIZE_4KB + DEVICE_MAP_BASE_VADDR);
-            VMM_unmap_page(curr_vaddr, PAGE_SIZE_4KB);
-        }
+        VMM_unmap_region(
+            (vaddr_t)(sections[i].base + DEVICE_MAP_BASE_VADDR),
+            (vaddr_t)(sections[i].base + sections[i].num_pages * FRAME_SIZE + DEVICE_MAP_BASE_VADDR)
+        );
     }
 }

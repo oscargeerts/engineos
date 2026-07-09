@@ -191,36 +191,27 @@ size_t sys_fopen(const char* path) {
 }
 
 size_t sys_fclose(FILE* file) {
-    //VMM_free_region((vaddr_t)file->buf, (vaddr_t)(file->buf + file->frames * FRAME_SIZE));
+    VMM_unmap_region((vaddr_t)file->buf, (vaddr_t)(file->buf + file->frames * FRAME_SIZE));
 
-    file->buf = file->buf - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
+    FILE* file_kernel = (void*)file - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
+    file_kernel->buf = file->buf - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
     VMM_unmap_page((vaddr_t)(size_t)file, PAGE_SIZE_4KB);
-    file = (void*)file - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
 
-    ext4_close_file(file);
+    ext4_close_file(file_kernel);
     return 0;
 }
 
 size_t sys_alloc_pages(size_t n) {
-    kernel_log("Allocating %d pages.", n);
-
     paddr_t base = PMM_alloc_frames(n);
-    VMM_map_region(
-        base,
-        base + n * FRAME_SIZE,
-        (vaddr_t)DEVICE_MAP_BASE_VADDR,
-        (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}
-    );
+    VMM_map_region(base, base + n * FRAME_SIZE, (vaddr_t)DEVICE_MAP_BASE_VADDR, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1});
 
     return base + DEVICE_MAP_BASE_VADDR;
 }
 
 size_t sys_free_pages(void* base, size_t alloc_size) {
-    kernel_log("Freeing %x bytes from %x.", alloc_size, base);
-
     paddr_t base_paddr = (size_t)base - DEVICE_MAP_BASE_VADDR;
     PMM_free_frames(base_paddr, alloc_size / FRAME_SIZE);
-    //VMM_free_region((vaddr_t)base, (vaddr_t)(base + alloc_size));
+    VMM_unmap_region((vaddr_t)base, (vaddr_t)(base + alloc_size));
 
     return 0;
 }
