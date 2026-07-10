@@ -30,9 +30,9 @@
 #define VMM_TASK_BASE_ADDR 0x400000
 
 typedef enum {
-    PAGE_SIZE_4KB = 0x1000,
-    PAGE_SIZE_2MB = 0x200000,
-    PAGE_SIZE_1GB = 0x40000000,
+    PAGE_SIZE_4KB = 0x1000ul,
+    PAGE_SIZE_2MB = 0x200000ul,
+    PAGE_SIZE_1GB = 0x40000000ul,
 } page_size_t;
 
 typedef struct __attribute__((packed)) {
@@ -51,20 +51,25 @@ typedef struct __attribute__((packed)) {
 typedef union {
     uint64_t raw;
     struct {
-        uint64_t present:1;
-        uint64_t writable:1;
-        uint64_t usermode:1;
-        uint64_t write_through_caching:1;
-        uint64_t cache_disabled:1;
-        uint64_t accessed:1;
-        uint64_t free1:1;
-        uint64_t size:1;
-        uint64_t global:1;
-        uint64_t free2:3;
+        uint64_t p:1;
+        uint64_t rw:1;
+        uint64_t us:1;
+        uint64_t pat0:1;
+        uint64_t pat1:1;
+        uint64_t a:1;
+        uint64_t d:1;
+        uint64_t ps:1;
+        uint64_t g:1;
+        uint64_t free:3;
         uint64_t addr:36;
         uint64_t:4;
-        uint64_t free3:10;
-        uint64_t no_exec:1;
+        uint64_t free2:10;
+        uint64_t xd:1;
+    };
+    struct {
+        uint64_t:12;
+        uint64_t pat2:1;
+        uint64_t:51;
     };
 } pt_entry_t;
 

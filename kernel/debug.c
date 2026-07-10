@@ -61,6 +61,7 @@ void debug_backtrace(gp_regs_t* gp_regs) {
     kernel_log("DEBUG: Performing backtrace...");
     for (size_t d = 1; (uint64_t)curr->next > VMM_KERNEL_BASE_ADDR; d++) {
         kernel_log("Frame %d: %x", d, curr->return_addr);
+        (void)d;
         curr = curr->next;
     }
 }

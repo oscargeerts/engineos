@@ -113,7 +113,10 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
 }
 
 size_t sys_exec(const char* path, int argc, char** argv) {
-    return proc_exec(path, argc, argv);
+    kernel_log("%d", PMM_get_state().frames_allocated);
+    size_t ret = proc_exec(path, argc, argv);
+    kernel_log("%d", PMM_get_state().frames_allocated);
+    return ret;
 }
 
 size_t sys_exit(size_t code) {
@@ -176,14 +179,14 @@ size_t sys_fopen(const char* path) {
 
     size_t file_paddr = (size_t)file - VMM_PHYS_MEM_BASE;
     size_t file_vaddr = file_paddr + DEVICE_MAP_BASE_VADDR;
-    VMM_map_page(file_paddr, (vaddr_t)file_vaddr, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_4KB);
+    VMM_map_page(file_paddr, (vaddr_t)file_vaddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_4KB);
 
     size_t file_buf_paddr = (size_t)file->buf - VMM_PHYS_MEM_BASE;
     VMM_map_region(
         file_buf_paddr,
         file_buf_paddr + file->frames * PAGE_SIZE_4KB,
         (vaddr_t)DEVICE_MAP_BASE_VADDR,
-        (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}
+        (pt_entry_t){.p = 1, .rw = 1, .us = 1}
     );
     file->buf = (void*)file_buf_paddr + DEVICE_MAP_BASE_VADDR;
 
@@ -203,15 +206,15 @@ size_t sys_fclose(FILE* file) {
 
 size_t sys_alloc_pages(size_t n) {
     paddr_t base = PMM_alloc_frames(n);
-    VMM_map_region(base, base + n * FRAME_SIZE, (vaddr_t)DEVICE_MAP_BASE_VADDR, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1});
+    VMM_map_region(base, base + n * FRAME_SIZE, (vaddr_t)DEVICE_MAP_BASE_VADDR, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
 
     return base + DEVICE_MAP_BASE_VADDR;
 }
 
-size_t sys_free_pages(void* base, size_t alloc_size) {
+size_t sys_free_pages(void* base, size_t n) {
     paddr_t base_paddr = (size_t)base - DEVICE_MAP_BASE_VADDR;
-    PMM_free_frames(base_paddr, alloc_size / FRAME_SIZE);
-    VMM_unmap_region((vaddr_t)base, (vaddr_t)(base + alloc_size));
+    PMM_free_frames(base_paddr, n);
+    VMM_unmap_region((vaddr_t)base, (vaddr_t)(base + n * FRAME_SIZE));
 
     return 0;
 }

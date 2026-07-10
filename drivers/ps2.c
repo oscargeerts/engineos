@@ -200,17 +200,17 @@ keyboard_t* map_keybaord() {
     sections[0] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_text),
         .num_pages = (&__stop_dev_keyboard_text - &__start_dev_keyboard_text) / PAGE_SIZE_4KB,
-        .flags = (pt_entry_t){.present = 1, .usermode = 1},
+        .flags = (pt_entry_t){.p = 1, .us = 1},
     };
     sections[1] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_data),
         .num_pages = (&__stop_dev_keyboard_data - &__start_dev_keyboard_data) / PAGE_SIZE_4KB,
-        .flags = (pt_entry_t){.present = 1, .writable = 1, .usermode = 1},
+        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
     };
     sections[2] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_rodata),
         .num_pages = (&__stop_dev_keyboard_rodata - &__start_dev_keyboard_rodata) / PAGE_SIZE_4KB,
-        .flags = (pt_entry_t){.present = 1, .usermode = 1},
+        .flags = (pt_entry_t){.p = 1, .us = 1},
     };
 
     return (keyboard_t*)map_device(sections, KEYBOARD_NUM_DEVICE_SECTIONS, (void**)&keyboard, sizeof(keyboard));

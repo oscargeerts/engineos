@@ -6,9 +6,6 @@
 #include "memory.h"
 #include "panic.h"
 
-#include "../arch/x86/asm.h"
-#include "../arch/x86/vmm.h"
-
 static int is_printable_char(char chr);
 
 static uint64_t tty_get_position_fb_offset(uint32_t x, uint32_t y);

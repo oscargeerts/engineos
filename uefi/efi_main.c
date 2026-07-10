@@ -144,15 +144,15 @@ static void efi_map_high_2gb() {
     static __attribute__((aligned(FRAME_SIZE))) pt_entry_t pml4t[PT_ENTRIES];
     static __attribute__((aligned(FRAME_SIZE))) pt_entry_t high_mem_pdpt[PT_ENTRIES];
 
-    high_mem_pdpt[PT_ENTRIES - 2] = (pt_entry_t){.present = 1, .writable = 1, .size = 1, .addr = (0) >> 12};
-    high_mem_pdpt[PT_ENTRIES - 1] = (pt_entry_t){.present = 1, .writable = 1, .size = 1, .addr = (PAGE_SIZE_1GB) >> 12};
+    high_mem_pdpt[PT_ENTRIES - 2] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = (0) >> 12};
+    high_mem_pdpt[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = (PAGE_SIZE_1GB) >> 12};
 
     pt_entry_t* uefi_pml4t;
     __asm__ volatile("mov %0, cr3" : "=r"(uefi_pml4t));
 
     // We can't place the PDPT at uefi_pml4t[511] as UEFI places its PML4T in read-only pages.
     memmove(pml4t, uefi_pml4t, sizeof(pml4t));
-    pml4t[PT_ENTRIES - 1] = (pt_entry_t){.present = 1, .writable = 1, .addr = (size_t)high_mem_pdpt >> 12};
+    pml4t[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .addr = (size_t)high_mem_pdpt >> 12};
 
     __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
 }

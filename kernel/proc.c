@@ -11,6 +11,8 @@
 #include "../shell/shell.h"
 
 static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size);
+static void proc_free(pcb_t* pcb);
+
 static char** proc_populate_argv(pcb_t* new, int argc, char** argv);
 
 static size_t __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**);
@@ -24,7 +26,6 @@ pcb_t* curr_proc = &kernel_proc;
 static pid_t next_free_pid = 1;
 
 static size_t exit_code;
-static pt_entry_t* free_pml4t;
 
 size_t proc_exec(const char* path, int argc, char** argv) {
     kernel_log("PROC: Attempting to execute %s.", path);
@@ -44,6 +45,7 @@ static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
     *new = (pcb_t){
         .pid = next_free_pid,
         .parent = curr_proc,
+        .pml4t = VMM_alloc_pml4t(),
         .proc_code = proc_code,
         .proc_code_size = proc_code_size,
         .proc_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
@@ -59,6 +61,22 @@ static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
     next_free_pid++;
 
     return new;
+}
+
+static void proc_free(pcb_t* pcb) {
+    kernel_log("PROC: Freeing memory associated with Process %d.", pcb->pid);
+
+    VMM_free_pages(pcb->proc_code, pcb->proc_code_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+    VMM_free_pages(pcb->proc_stack, pcb->proc_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+    VMM_free_pages(pcb->proc_kernel_stack, pcb->proc_kernel_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+
+    VMM_free_pages((void*)pcb, 1, PAGE_SIZE_4KB);
+
+    // Free all page tables including PML4T
+    pt_entry_t* free_pml4t = pcb->pml4t;
+    VMM_unmap_region((vaddr_t)NULL, (vaddr_t)(VMM_PHYS_MEM_BASE-1));
+    set_pml4t(curr_proc->pml4t);
+    VMM_free_pages(free_pml4t, 1, PAGE_SIZE_4KB);
 }
 
 static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
@@ -113,22 +131,22 @@ static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, in
 
     char** new_argv = proc_populate_argv(new, argc, argv);
 
-    curr_proc->pml4t = VMM_alloc_pml4t();
-    VMM_map_page(get_paddr(new->proc_code), (vaddr_t)PROC_CODE_BASE, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_2MB);
-    VMM_map_page(get_paddr(new->proc_stack), (vaddr_t)PROC_STACK_BASE, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_2MB);
+    VMM_map_page(get_paddr(new->proc_code), (vaddr_t)PROC_CODE_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);
+    VMM_map_page(get_paddr(new->proc_stack), (vaddr_t)PROC_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);
 
     __asm__ volatile(
-        "mov edi, %0;"
-        "mov rsi, %1;"
-        "mov rcx, %2;"
+        // Ensure stack and base pointers are 16-byte aligned
+        "mov rsp, rsi;"
+        "and rsp, -16;"
+        "mov rbp, rsp;"
+
+        // Enter usermode
         "mov r11, 0x202;"
-        "mov rax, %1;"
-        "and rax, -16;"
-        "mov rsp, rax;"
-        "mov rbp, rax;"
         "sysretq;"
         :
-        : "r"(argc), "r"((void*)new_argv - new->proc_stack + PROC_STACK_BASE), "r"(entry)
+        : "D"(argc),
+          "S"((void*)new_argv - new->proc_stack + PROC_STACK_BASE),
+          "c"(entry)
     );
 
     __builtin_unreachable();
@@ -138,17 +156,11 @@ size_t proc_exit(size_t code) {
     kernel_log("PROC: Process %d exiting with code %d.", curr_proc->pid, code);
 
     exit_code = code;
-    pcb_t* free = curr_proc;
+    pcb_t* old_pcb = curr_proc;
     curr_proc = curr_proc->parent;
     MSR_write(MSR_KERNEL_GS_BASE, (size_t)curr_proc);
 
-    VMM_unmap_region((vaddr_t)NULL, (vaddr_t)(VMM_PHYS_MEM_BASE-1));
-
-    VMM_free_pages(free->proc_code, 1, PAGE_SIZE_2MB);
-    VMM_free_pages(free->proc_stack, 1, PAGE_SIZE_2MB);
-    VMM_free_pages(free->proc_kernel_stack, 1, PAGE_SIZE_2MB);
-    free_pml4t = free->pml4t;
-    VMM_free_pages((void*)free, 1, PAGE_SIZE_4KB);
+    proc_free(old_pcb);
 
     __asm__ volatile("jmp %0" :: "g"(proc_exit_final));
     __builtin_unreachable();
@@ -162,18 +174,10 @@ static size_t __attribute__((naked)) proc_exit_final() {
         "push %1;"
         "popf;"
 
-        "mov rax, %2;"
-        "mov cr3, rax;"
-
-        "mov rdi, %3;"
-        "mov esi, 1;"
-        "mov edx, %4;"
-        "call VMM_free_pages;"
-
         "mov rax, %0;"
         "leave;"
         "ret;"
         : "=m"(exit_code)
-        : "m"(curr_proc->rflags), "m"(curr_proc->pml4t), "m"(free_pml4t), "i"(PAGE_SIZE_4KB)
+        : "m"(curr_proc->rflags)
     );
 }

@@ -8,7 +8,7 @@
 #include "../arch/x86/pmm.h"
 #include "../arch/x86/vmm.h"
 
-void* map_device(dev_section_t* sections, size_t num_sections, void** members, size_t ret_size) {
+void** map_device(dev_section_t* sections, size_t num_sections, void** members, size_t ret_size) {
     kernel_log("DEVICE: Mapping device %x with %d members.", members, ret_size / sizeof(void*));
 
     // Map each required section with appropriate permission flags.
@@ -24,7 +24,7 @@ void* map_device(dev_section_t* sections, size_t num_sections, void** members, s
     // Assemble return struct and convert all pointers to reside within usermode-accessible regions.
     paddr_t ret_paddr = PMM_alloc_frames(1);
     void** ret = (void*)ret_paddr + DEVICE_MAP_BASE_VADDR;
-    VMM_map_page(ret_paddr, (vaddr_t){.ptr = ret}, (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}, PAGE_SIZE_4KB);
+    VMM_map_page(ret_paddr, (vaddr_t){.ptr = ret}, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_4KB);
 
     size_t num_members = ret_size / sizeof(void*);
     for (size_t i = 0; i < num_members; i++) {

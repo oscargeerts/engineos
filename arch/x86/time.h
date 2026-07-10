@@ -2,6 +2,15 @@
 
 #include <stddef.h>
 
+#include "../../kernel/debug.h"
+
+#define benchmark(exp) do { \
+    size_t _start = system_clock_ms(); \
+    exp; \
+    size_t _end = system_clock_ms(); \
+    kernel_log("%d", _end - _start); \
+} while (0);
+
 extern size_t TSC_base;
 extern size_t TSC_frequency;
 

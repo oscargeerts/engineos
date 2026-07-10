@@ -51,12 +51,12 @@ display_t* map_display() {
     sections[0] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_display_text),
         .num_pages = (&__stop_dev_display_text - &__start_dev_display_text) / PAGE_SIZE_4KB,
-        .flags = (pt_entry_t){.present = 1, .usermode = 1},
+        .flags = (pt_entry_t){.p = 1, .us = 1},
     };
     sections[1] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_display_data),
         .num_pages = (&__stop_dev_display_data - &__start_dev_display_data) / PAGE_SIZE_4KB,
-        .flags = (pt_entry_t){.present = 1, .writable = 1, .usermode = 1},
+        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
     };
 
     paddr_t fb_paddr = get_paddr(framebuffer);
@@ -64,7 +64,7 @@ display_t* map_display() {
         fb_paddr,
         fb_paddr + video_mode.stride*video_mode.yres*sizeof(uint32_t),
         (vaddr_t)DEVICE_MAP_BASE_VADDR,
-        (pt_entry_t){.present = 1, .writable = 1, .usermode = 1}
+        (pt_entry_t){.p = 1, .rw = 1, .us = 1}
     );
 
     return (display_t*)map_device(sections, DISPLAY_NUM_DEVICE_SECTIONS, (void**)&display, sizeof(display_t));

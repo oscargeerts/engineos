@@ -1,7 +1,6 @@
 #pragma once
 
 #include <stddef.h>
-#include <stdint.h>
 
 #include "../arch/x86/vmm.h"
 
@@ -16,5 +15,5 @@ typedef struct {
     pt_entry_t flags;
 } dev_section_t;
 
-void* map_device(dev_section_t* sections, size_t num_sections, void** members, size_t ret_size);
+void** map_device(dev_section_t* sections, size_t num_sections, void** members, size_t ret_size);
 void unmap_device(void** device, dev_section_t* sections, size_t num_sections);
