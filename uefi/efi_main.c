@@ -31,7 +31,8 @@ static __attribute__((naked)) void efi_set_control_registers();
 static void efi_map_high_2gb();
 
 void* memset(void* s, int c, size_t n);
-static void* memmove(void* dst, const void* src, size_t n);
+void* memmove(void* dst, const void* src, size_t n);
+void* memcpy(void* restrict dst, const void* restrict src, size_t n);
 
 static size_t TSC_frequency();
 static size_t system_clock_ms();
@@ -93,9 +94,9 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     boot_info.memory_map = efi_handoff();
 
-    efi_map_high_2gb();
-
     efi_update_virtual_address_map(&boot_info.memory_map);
+
+    efi_map_high_2gb();
 
     void* kernel_entry = elf_load_kernel(boot_info.kernel, &boot_info.kernel_loaded_size);
 
@@ -168,7 +169,7 @@ void* memset(void* s, int c, size_t n){
     return s;
 }
 
-static void* memmove(void* dst, const void* src, size_t n) {
+void* memmove(void* dst, const void* src, size_t n) {
     if ((size_t)src > (size_t)dst) {
         for (size_t i = 0; i < n; i++) {
             ((uint8_t*)dst)[i] = ((uint8_t*)src)[i];
@@ -178,6 +179,17 @@ static void* memmove(void* dst, const void* src, size_t n) {
             ((uint8_t*)dst)[i-1] = ((uint8_t*)src)[i-1];
         }
     }
+
+    return dst;
+}
+
+void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
+    __asm__ volatile(
+        "rep movsb;"
+        : "=D"(dst), "=S"(src), "=c"(n)
+        : "0"(dst), "1"(src), "2"(n)
+        : "memory"
+    );
 
     return dst;
 }
@@ -534,12 +546,13 @@ static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size) {
     size_t max_addr = 0;
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
         curr_phdr = phdrs + i;
+
         if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
 
         void* load_addr = curr_phdr->vaddr;
         void* file_addr = kernelbuf + curr_phdr->offset;
         memset(load_addr, 0, curr_phdr->memsz);
-        memmove(load_addr, file_addr, curr_phdr->filesz);
+        memcpy(load_addr, file_addr, curr_phdr->filesz);
 
         size_t limit = (size_t)load_addr + curr_phdr->memsz - VMM_KERNEL_BASE_ADDR;
         max_addr = (limit > max_addr) ? limit : max_addr;

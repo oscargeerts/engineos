@@ -66,7 +66,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     TSC_base = boot_info.TSC_base;
     TSC_frequency = boot_info.TSC_freqneucy;
 
-    framebuffer_initialise(boot_info.gop_mode);
+    display_initialise(boot_info.gop_mode);
     tty_initialise(&boot_info);
     panicif(boot_info.system_table == NULL, "Kernel: Invalid EFI system table.");
     efi_system_table = boot_info.system_table;
@@ -91,8 +91,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     PS2_initialise();
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
-
-    kernel_log("Kernel: Initialised.");
 
     sh_main();
 

@@ -4,6 +4,7 @@
 
 #include "print.h"
 #include "debug.h"
+#include "display.h"
 #include "memory.h"
 #include "tty.h"
 
@@ -24,18 +25,18 @@ void kp_set_pos(uint32_t x, uint32_t y) {
 }
 
 uint64_t kp_get_curr_idx() {
-    return kp_curr_y_pos*tty_cols() + kp_curr_x_pos;
+    return kp_curr_y_pos*tty.mode->cols + kp_curr_x_pos;
 }
 
 static void kp_newline() {
     kp_curr_x_pos = 0;
 
-    if (kp_curr_y_pos == tty_rows() - 1) tty_scroll();
+    if (kp_curr_y_pos == tty.mode->rows - 1) tty.scroll(&tty, framebuffer);
     else kp_curr_y_pos++;
 }
 
 static void kp_tab() {
-    if (kp_curr_x_pos >= tty_cols() - 1) return;
+    if (kp_curr_x_pos >= tty.mode->cols - 1) return;
     kp_curr_x_pos += 4-(kp_curr_x_pos % 4);
 }
 
@@ -47,7 +48,7 @@ static void kp_backspace() {
     if (kp_curr_x_pos == 0) return;
 
     kp_curr_x_pos--;
-    tty_putc_at_pos(' ', kp_curr_x_pos, kp_curr_y_pos);
+    tty.putc_at_pos(&tty, framebuffer, ' ', kp_curr_x_pos, kp_curr_y_pos);
 }
 
 void kp_putc(const char chr) {
@@ -57,9 +58,9 @@ void kp_putc(const char chr) {
     case '\r': {kp_carriage_return(); return;}
     case '\b': {kp_backspace(); return;}
     default:
-        tty_putc_at_pos(chr, kp_curr_x_pos++, kp_curr_y_pos);
+        tty.putc_at_pos(&tty, framebuffer, chr, kp_curr_x_pos++, kp_curr_y_pos);
 
-        if (kp_curr_x_pos == tty_cols()) kp_newline();
+        if (kp_curr_x_pos == tty.mode->cols) kp_newline();
     }
 }
 

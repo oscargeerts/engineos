@@ -155,7 +155,7 @@ $(PROGRAM_BUILD_DIR)/%: $(PROGRAM_DIR)/%.c libc | mkdirs
 # Root filesystem
 $(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) libc | mkdirs
 	@truncate -s 64M $@
-	@mkfs.ext4 -K -F -F -q -d $< $@ > /dev/null 2>&1
+	@mkfs.ext4 -F -F -d $< $@ > /dev/null 2>&1
 
 # Other
 mkdirs:

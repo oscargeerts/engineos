@@ -28,6 +28,7 @@
 
 #define DEVICE_ID_KEYBOARD 0
 #define DEVICE_ID_DISPLAY 1
+#define DEVICE_ID_TTY 2
 
 void syscalls_initialise();
 void syscall_entry();
@@ -41,7 +42,7 @@ size_t sys_gettime();
 size_t sys_sleep_ns(size_t ns);
 size_t sys_clear_line();
 size_t sys_reboot();
-size_t sys_map_device(size_t device_id);
+size_t sys_map_device(size_t device_id, void* args);
 size_t sys_unmap_device(size_t device_id, void** device);
 size_t sys_fopen(const char* path);
 size_t sys_fclose(FILE* file);

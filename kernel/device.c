@@ -22,7 +22,7 @@ void** map_device(dev_section_t* sections, size_t num_sections, void** members, 
     }
 
     // Assemble return struct and convert all pointers to reside within usermode-accessible regions.
-    paddr_t ret_paddr = PMM_alloc_frames(1);
+    paddr_t ret_paddr = PMM_alloc_frames(ret_size / FRAME_SIZE + !!(ret_size % FRAME_SIZE));
     void** ret = (void*)ret_paddr + DEVICE_MAP_BASE_VADDR;
     VMM_map_page(ret_paddr, (vaddr_t){.ptr = ret}, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_4KB);
 

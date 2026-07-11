@@ -124,7 +124,9 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
                 break;
             case PCI_DEVICE_XHCI:
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
+#if QEMU
                 xhc_initialise(bus, dev);
+#endif
                 break;
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);

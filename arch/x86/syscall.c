@@ -95,7 +95,7 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
         case SYS_SLEEP_NS: return sys_sleep_ns(rdi);
         case SYS_CLEAR_LINE: return sys_clear_line();
         case SYS_REBOOT: return sys_reboot();
-        case SYS_MAP_DEVICE: return sys_map_device(rdi);
+        case SYS_MAP_DEVICE: return sys_map_device(rdi, (void*)rsi);
         case SYS_UNMAP_DEVICE: return sys_unmap_device(rdi, (void**)rsi);
         case SYS_FOPEN: return sys_fopen((const char*)rdi);
         case SYS_FCLOSE: return sys_fclose((FILE*)rdi);
@@ -151,10 +151,11 @@ size_t sys_reboot() {
     __builtin_unreachable();
 }
 
-size_t sys_map_device(size_t device_id) {
+size_t sys_map_device(size_t device_id, void* args) {
     switch (device_id) {
         case DEVICE_ID_KEYBOARD: return (size_t)map_keybaord();
         case DEVICE_ID_DISPLAY: return (size_t)map_display();
+        case DEVICE_ID_TTY: return (size_t)map_tty(args);
     }
 
     kernel_log("SYSCALL: Cannot map invalid device with ID %d.", device_id);
@@ -167,6 +168,7 @@ size_t sys_unmap_device(size_t device_id, void** device) {
     switch (device_id) {
         case DEVICE_ID_KEYBOARD: unmap_keybaord((keyboard_t*)device); break;
         case DEVICE_ID_DISPLAY: unmap_display((display_t*)device); break;
+        case DEVICE_ID_TTY: unmap_tty((tty_t*)device); break;
     }
 
     return 0;

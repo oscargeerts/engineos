@@ -9,8 +9,6 @@
 
 #define MAX_KERNEL_PRINTF_LEN 0x1000
 
-int is_printable_char(const char chr);
-
 void kp_set_pos(uint32_t x, uint32_t y);
 
 uint64_t kp_get_curr_idx();

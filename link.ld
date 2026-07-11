@@ -21,8 +21,18 @@ SECTIONS {
         . = ALIGN(0x1000);
     } > ROM
 
+    dev_tty_text : ALIGN(0x1000) {
+        *(dev_tty_text)
+        . = ALIGN(0x1000);
+    } > ROM
+
     dev_keyboard_rodata : ALIGN(0x1000) {
         *(dev_keyboard_rodata)
+        . = ALIGN(0x1000);
+    } > ROM
+
+    dev_tty_rodata : ALIGN(0x1000) {
+        *(dev_tty_rodata)
         . = ALIGN(0x1000);
     } > ROM
 
@@ -41,11 +51,21 @@ SECTIONS {
         . = ALIGN(0x1000);
     } > ROM
 
+    dev_tty_data : ALIGN(0x1000) {
+        *(dev_tty_data)
+        . = ALIGN(0x1000);
+    } > ROM
+
     .bss : ALIGN(0x1000) {
         _bss = .;
         *(.bss)
 
         *(COMMON)
+    } > ROM
+
+    dev_tty_bss : ALIGN(0x1000) {
+        *(dev_tty_bss)
+        . = ALIGN(0x1000);
     } > ROM
 
     .lbss : ALIGN(0x1000) {

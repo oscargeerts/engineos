@@ -25,15 +25,15 @@ display_t __attribute__((section("dev_display_data"))) display = (display_t) {
     .fb_memcpy_non_temporal = fb_memcpy_non_temporal
 };
 
-void framebuffer_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
-    panicif(gop_mode == NULL, "Framebuffer: Video mode information not found.");
-    panicif(gop_mode->FrameBufferBase == 0, "Framebuffer: Framebuffer not found.");
+void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
+    panicif(gop_mode == NULL, "Display: Video mode information not found.");
+    panicif(gop_mode->FrameBufferBase == 0, "Display: Framebuffer not found.");
     panicif(gop_mode->FrameBufferSize == 0 ||
             gop_mode->Info == NULL ||
             gop_mode->SizeOfInfo == 0 ||
             gop_mode->Info->HorizontalResolution == 0 ||
             gop_mode->Info->VerticalResolution == 0,
-            "Framebuffer: Invalid video mode.");
+            "Display: Invalid video mode.");
 
     framebuffer = VMM_map_framebuffer(gop_mode->FrameBufferBase);
 
@@ -43,7 +43,7 @@ void framebuffer_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
         .stride = gop_mode->Info->PixelsPerScanLine,
     };
 
-    kernel_log("Framebuffer: Set video mode to %dx%d (Framebuffer: %x, Stride: %d)", 
+    kernel_log("Display: Set video mode to %dx%d (Display: %x, Stride: %d)", 
             video_mode.xres, video_mode.yres, framebuffer, video_mode.stride);
 }
 
@@ -71,12 +71,12 @@ display_t* map_display() {
 }
 
 void unmap_display(display_t* dp) {
-    tty_clear();
+    tty_clear(&tty, framebuffer);
 
     unmap_device((void**)dp, sections, DISPLAY_NUM_DEVICE_SECTIONS);
 }
 
-void __attribute__((section("dev_display_text"), naked)) fb_memset_non_temporal(void*, uint8_t, size_t){
+void __attribute__((section("dev_display_text"), naked)) fb_memset_non_temporal(void*, uint8_t, size_t) {
     __asm__ volatile(
         "mov eax, esi;"
         "vmovd xmm0, eax;"

@@ -75,7 +75,7 @@
 #define GP_REG_FMT(reg, ...) "\n"#reg": %x"
 #define GP_REG_ARG(reg, ...) ,gp_regs->reg
 
-#define DECLARE_GP_REGS_STRUCT_MEMBER(reg, ...) size_t reg;
+#define DECLARE_GP_REGS_STRUCT_MEMBER(reg, ...) uint64_t reg;
 typedef struct {
     FOR_ALL_GP_REGS(DECLARE_GP_REGS_STRUCT_MEMBER)
 } gp_regs_t;

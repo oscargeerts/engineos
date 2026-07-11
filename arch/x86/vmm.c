@@ -22,6 +22,7 @@ void PF_handler(pf_err_code_t err) {
 
     if (err.user) {
         sh_printf("Killed.  Memory access violation at %x.\n", vaddr);
+        kernel_log("Process %d killed due to memory access violation at %x.", curr_proc->pid, vaddr);
         proc_exit(-1);
     }
 
