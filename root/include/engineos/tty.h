@@ -35,6 +35,7 @@ struct tty {
     display_t* display;
 
     tty_cursor_t* cursor;
+
     char* frame_contents;
 
     void (*clear)(tty_t* this, uint32_t* fb);

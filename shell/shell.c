@@ -204,43 +204,39 @@ static size_t sh_find_frame_idx() {
         if (vterm_buf[idx] == '\n') num_newlines++;
     }
 
+    // Place idx at leftmost corner of frame i.e. after the final newline found (unless idx == 0)
     if (num_newlines == tty.mode->rows + scroll_lines) idx += 2;
+
     return idx;
-}
-
-static void sh_update_cursor() {
-    size_t x = 0, y = 0;
-
-    for (size_t idx = sh_find_frame_idx(); idx < cursor_idx && vterm_buf[idx]; idx++) {
-        switch (vterm_buf[idx]) {
-            case '\n': x = 0; y++; break;
-            case '\t': x +=  4 - (x % 4); break;
-            default: x++;
-        }
-
-        if (x == tty.mode->cols) {
-            x = 0;
-            y++;
-        }
-    }
-
-    tty.set_cursor_draw_pos(&tty, x, y);
 }
 
 static void sh_draw_frame() {
     size_t idx = sh_find_frame_idx();
+    size_t cursor_x = 0, cursor_y = 0, y;
 
-    for (size_t y = 0; y < tty.mode->rows && vterm_buf[idx] != '\0'; y++, idx++) {
+    for (y = 0; y < tty.mode->rows && vterm_buf[idx] != '\0'; y++, idx++) {
         size_t x;
         for (x = 0; x < tty.mode->cols && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
             tty.putc_at_pos(&tty, framebuffer, vterm_buf[idx], x, y);
+            cursor_x = x + 1;
         }
         for (; x < tty.mode->cols; x++) {
             tty.putc_at_pos(&tty, framebuffer, ' ', x, y);
         }
+        cursor_y = y;
+    }
+    for (; y < tty.mode->rows; y++) {
+        for (size_t x = 0; x < tty.mode->cols; x++) {
+            tty.putc_at_pos(&tty, framebuffer, ' ', x, y);
+        }
     }
 
-    sh_update_cursor();
+    if (cursor_x == tty.mode->cols) {
+        cursor_x = 0;
+        cursor_y++;
+    }
+
+    tty.set_cursor_draw_pos(&tty, cursor_x, cursor_y);
 }
 
 static void sh_recieve_input() {
@@ -263,7 +259,7 @@ static int sh_exit() {
 }
 
 static void sh_clear() {
-    //tty.clear(&tty, framebuffer);
+    tty.clear(&tty, framebuffer);
     memset(vterm_buf, 0, sizeof(vterm_buf));
     cursor_idx = 0;
 }

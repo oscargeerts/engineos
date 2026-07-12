@@ -63,7 +63,7 @@ SECTIONS {
         *(COMMON)
     } > ROM
 
-    dev_tty_bss : ALIGN(0x1000) {
+    dev_tty_bss ALIGN(0x1000) (NOLOAD) : {
         *(dev_tty_bss)
         . = ALIGN(0x1000);
     } > ROM

@@ -60,7 +60,7 @@ static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
 
     kernel_log("USB: Found xHC base paddress at %x.", paddr);
 
-    VMM_map_page(paddr, (vaddr_t)get_vaddr(paddr), (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1}, PAGE_SIZE_2MB);
+    VMM_map_page(paddr, (vaddr_t)get_vaddr(paddr), (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1}, PAGE_SIZE_2MB);
     return get_vaddr(paddr);
 }
 

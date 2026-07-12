@@ -9,8 +9,8 @@
 #include "panic.h"
 
 static __attribute__((section("dev_tty_rodata"))) tty_mode_t mode;
-static __attribute__((section("dev_tty_data"))) char frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
 static __attribute__((section("dev_tty_data"))) tty_cursor_t cursor;
+static __attribute__((section("dev_tty_bss"))) char frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
 static __attribute__((section("dev_tty_bss"))) uint8_t font_buf[TTY_MAX_FONT_DATA_SIZE];
 
 extern char __start_dev_tty_text, __stop_dev_tty_text;
@@ -115,6 +115,7 @@ void __attribute__((section("dev_tty_text"))) tty_putc_at_pos(tty_t* this, uint3
     if (!is_printable_char(chr)) return;
 
     if (this->frame_contents[y * this->mode->cols + x] == chr) return;
+    this->frame_contents[y * this->mode->cols + x] = chr;
 
     size_t fb_offset = this->get_pos_fb_offset(this, x, y);
     size_t font_offset = (chr-32) * this->font->glyph_width;
@@ -125,8 +126,6 @@ void __attribute__((section("dev_tty_text"))) tty_putc_at_pos(tty_t* this, uint3
             fb[fb_offset + this->display->video_mode->stride * i + j] = this->font->font_data[font_image_width * i + font_offset + j];
         }
     }
-
-    this->frame_contents[y * this->mode->cols + x] = chr;
 }
 
 void __attribute__((section("dev_tty_text"))) tty_set_cursor_draw_pos(tty_t* this, size_t x, size_t y) {

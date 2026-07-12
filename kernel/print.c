@@ -9,7 +9,6 @@
 #include "tty.h"
 
 static void kp_newline();
-static void kp_tab();
 static void kp_carriage_return();
 static void kp_backspace();
 
@@ -35,11 +34,6 @@ static void kp_newline() {
     else kp_curr_y_pos++;
 }
 
-static void kp_tab() {
-    if (kp_curr_x_pos >= tty.mode->cols - 1) return;
-    kp_curr_x_pos += 4-(kp_curr_x_pos % 4);
-}
-
 static void kp_carriage_return() {
     kp_curr_x_pos = 0;
 }
@@ -54,7 +48,7 @@ static void kp_backspace() {
 void kp_putc(const char chr) {
     switch (chr) {
     case '\n': {kp_newline(); return;}
-    case '\t': {kp_tab(); return;}
+    case '\t': return;
     case '\r': {kp_carriage_return(); return;}
     case '\b': {kp_backspace(); return;}
     default:

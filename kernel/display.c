@@ -43,7 +43,7 @@ void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
         .stride = gop_mode->Info->PixelsPerScanLine,
     };
 
-    kernel_log("Display: Set video mode to %dx%d (Display: %x, Stride: %d)", 
+    kernel_log("Display: Set video mode to %dx%d (Framebuffer: %x, Stride: %d)",
             video_mode.xres, video_mode.yres, framebuffer, video_mode.stride);
 }
 

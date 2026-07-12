@@ -2,9 +2,9 @@
 
 #include <string.h>
 
-void* calloc(size_t, size_t) {
+void* calloc(size_t n, size_t size) {
     void* ret;
-    __asm__ volatile(
+    __asm__ volatile (
         "imul rdi, rsi;"
         "push rdi;"
         "call malloc;"
@@ -15,9 +15,8 @@ void* calloc(size_t, size_t) {
         "xor esi, esi;"
         "call memset;"
         "pop rax;"
-
-        "mov %0, rax;"
-        : "=g"(ret)
+        : "=a"(ret)
+        : "D"(n), "S"(size)
     );
     return ret;
 }
