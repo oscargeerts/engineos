@@ -118,12 +118,13 @@ int nvme_read(void* buf, uint64_t lba, uint16_t sectors) {
     static __attribute__((aligned(NVME_PAGE_SIZE))) uint64_t prp_list[NVME_PAGE_SIZE];
     memset(prp_list, 0, NVME_PAGE_SIZE);
 
+    paddr_t prp_list_start = get_paddr(buf) & ~(NVME_PAGE_SIZE - 1);
     for (int i = 1; i*8 <= sectors; i++) {
-        prp_list[i-1] = get_paddr(buf + i * NVME_PAGE_SIZE);
+        prp_list[i-1] = prp_list_start + i * NVME_PAGE_SIZE;
     }
 
     uint64_t data[2] = {get_paddr(buf), get_paddr(prp_list)};
-    uint32_t cmd_specific[6] = {lba, 0, sectors - 1, 0, 0, 0};
+    uint32_t cmd_specific[6] = {lba, lba >> 32, sectors - 1, 0, 0, 0};
 
     errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific) == -1, -1,
           "NVMe: Failed to read %d sectors at LBA %d to %x", sectors, lba, buf);

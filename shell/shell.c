@@ -218,7 +218,7 @@ static void sh_draw_frame() {
         size_t x;
         for (x = 0; x < tty.mode->cols && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
             tty.putc_at_pos(&tty, framebuffer, vterm_buf[idx], x, y);
-            cursor_x = x + 1;
+            if (idx < cursor_idx) cursor_x = x + 1;
         }
         for (; x < tty.mode->cols; x++) {
             tty.putc_at_pos(&tty, framebuffer, ' ', x, y);

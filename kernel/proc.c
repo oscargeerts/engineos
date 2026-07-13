@@ -45,7 +45,6 @@ static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
     *new = (pcb_t){
         .pid = next_free_pid,
         .parent = curr_proc,
-        .pml4t = VMM_alloc_pml4t(),
         .proc_code = proc_code,
         .proc_code_size = proc_code_size,
         .proc_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
@@ -130,6 +129,8 @@ static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, in
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
     char** new_argv = proc_populate_argv(new, argc, argv);
+
+    new->pml4t = VMM_alloc_pml4t();
 
     VMM_map_page(get_paddr(new->proc_code), (vaddr_t)PROC_CODE_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);
     VMM_map_page(get_paddr(new->proc_stack), (vaddr_t)PROC_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);

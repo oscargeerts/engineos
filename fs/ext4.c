@@ -179,14 +179,16 @@ static FILE* ext4_read_inode(int inode) {
 
     kernel_log("EXT4: %d extents found for inode %d", extent_header->entries, inode);
     for (int i = 0; i < extent_header->entries; i++) {
-        size_t lba = ext4_lba_from_block((size_t)extents[i].start_high << 32 | extents[i].start_low);
+        size_t start_block = (size_t)extents[i].start_high << 32 | extents[i].start_low;
+        size_t lba = ext4_lba_from_block(start_block);
         size_t sectors = (extents[i].length << (superblock.block_size + 10)) / NVME_SECTOR_SIZE;
 
-        // Ensure page-aligmnent of buffer for the larger reads.
-        while((size_t)curr_buf_ptr & (PAGE_SIZE_4KB - 1)) {
-            //nvme_read(curr_buf_ptr, lba++, 1);
-            curr_buf_ptr += NVME_SECTOR_SIZE;
-            //sectors--;
+        // Ensure sparse blocks are filled before reading further from disk
+        if (i > 0) {
+            size_t sparse_blocks = extents[i].block - (extents[i-1].block + extents[i-1].length);
+            size_t sparse_bytes = sparse_blocks << (superblock.block_size + 10);
+            memset(curr_buf_ptr, 0, sparse_bytes);
+            curr_buf_ptr += sparse_bytes;
         }
 
         for (size_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {

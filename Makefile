@@ -5,23 +5,25 @@ SYSROOT_CONTENTS := $(shell find $(SYSROOT) -type f)
 
 BUILD_DIR := build
 
-KERNEL_DIRS := kernel arch/x86 drivers fs shell
-KERNEL_BUILD_DIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(KERNEL_DIRS))
+KERNEL_SUBDIRS := kernel arch/x86 drivers fs shell
+KERNEL_BUILD_SUBDIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(KERNEL_SUBDIRS))
 
 UEFI_DIR := uefi
 UEFI_BUILD_DIR := $(addprefix $(BUILD_DIR)/, $(UEFI_DIR))
 
 LIBC_DIR := libc
+LIBC_SUBDIRS := stdio stdlib string strings errno ctype sys engineos/time engineos/
 LIBC_BUILD_DIR := $(addprefix $(BUILD_DIR)/, $(LIBC_DIR))
+LIBC_BUILD_SUBDIRS := $(addprefix $(BUILD_DIR)/$(LIBC_DIR)/, $(LIBC_SUBDIRS))
 LIBC_INSTALL_DIR := root/libc
 
 PROGRAM_DIR := root/source
 PROGRAM_BUILD_DIR := root/bin
 
 
-KERNEL_SRCS := $(shell find $(KERNEL_DIRS) -type f -name "*.c")
-KERNEL_HDRS := $(shell find $(KERNEL_DIRS) -type f -name "*.h")
-KERNEL_ASM_SRCS := $(shell find $(KERNEL_DIRS) -type f -name "*.asm" -not -name "boot.asm")
+KERNEL_SRCS := $(shell find $(KERNEL_SUBDIRS) -type f -name "*.c")
+KERNEL_HDRS := $(shell find $(KERNEL_SUBDIRS) -type f -name "*.h")
+KERNEL_ASM_SRCS := $(shell find $(KERNEL_SUBDIRS) -type f -name "*.asm" -not -name "boot.asm")
 KERNEL_LDSCRIPT := link.ld
 
 UEFI_SRCS := $(shell find $(UEFI_DIR) -type f -name "*.c")
@@ -159,4 +161,4 @@ $(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) libc | mkdirs
 
 # Other
 mkdirs:
-	@mkdir -p $(KERNEL_BUILD_DIRS) $(UEFI_BUILD_DIR) $(LIBC_BUILD_DIR) $(PROGRAM_BUILD_DIR)
+	@mkdir -p $(KERNEL_BUILD_SUBDIRS) $(UEFI_BUILD_DIR) $(LIBC_BUILD_DIR) $(LIBC_BUILD_SUBDIRS) $(PROGRAM_BUILD_DIR)
