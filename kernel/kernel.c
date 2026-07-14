@@ -24,6 +24,7 @@
 
 #include "../drivers/nvme.h"
 #include "../drivers/ps2.h"
+#include "../drivers/usb.h"
 
 #include "../fs/ext4.h"
 

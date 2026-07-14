@@ -4,7 +4,6 @@
 
 #include "../kernel/debug.h"
 #include "../kernel/memory.h"
-#include "../kernel/panic.h"
 #include "../kernel/pci.h"
 
 #include "../arch/x86/vmm.h"
@@ -19,9 +18,9 @@ static void xhc_initialise_cmd_ring();
 static void xhc_initialise_interrupts();
 static void xhc_initialise_event_ring();
 
-static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr);
+static void xhc_parse_supported_protocal_cabability(xhc_supported_protocol_capability_t* curr);
 
-static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr);
+static xhc_ext_cap_t* xhc_ext_cap_next(xhc_ext_cap_t* curr);
 static int xhc_parse_ext_caps();
 
 static int xhc_reset_port(size_t port);
@@ -51,7 +50,6 @@ static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_CMD_RING_SIZE, .r
 
 static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
-
 static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
     uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
@@ -63,6 +61,10 @@ static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
     VMM_map_page(paddr, (vaddr_t)get_vaddr(paddr), (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1}, PAGE_SIZE_2MB);
     return get_vaddr(paddr);
 }
+
+// GCC 16 does not respect -fstrict-volatile-bitfields when optimisations are enabled.
+#pragma GCC push_options
+#pragma GCC optimize("O0")
 
 static void xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
@@ -162,7 +164,7 @@ static void xhc_initialise_event_ring() {
     kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
 }
 
-static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr) {
+static void xhc_parse_supported_protocal_cabability(xhc_supported_protocol_capability_t* curr) {
     size_t start = curr->compatible_port_offset - 1;
     size_t end = start + curr->compatible_port_count - 1;
 
@@ -179,7 +181,7 @@ static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_proto
     }
 }
 
-static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr) {
+static xhc_ext_cap_t* xhc_ext_cap_next(xhc_ext_cap_t* curr) {
     if (curr->next == 0) return NULL;
     return (void*)curr + curr->next * sizeof(uint32_t);
 }
@@ -189,7 +191,7 @@ static int xhc_parse_ext_caps() {
 
     kernel_log("USB: Parsing xHC extended capabilities...");
 
-    volatile xhc_ext_cap_t* curr = xhc_base_addr + xhc_cap_regs->hccparams1.xecp * sizeof(uint32_t);
+    xhc_ext_cap_t* curr = (void*)xhc_base_addr + xhc_cap_regs->hccparams1.xecp * sizeof(uint32_t);
     while (curr) {
         switch (curr->capability_id) {
             case XHC_EXT_CAP_SUPPORTED_PROTOCOL:
@@ -337,3 +339,5 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
 }
+
+#pragma GCC pop_options

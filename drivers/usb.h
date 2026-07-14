@@ -2,9 +2,7 @@
 
 #include <stdint.h>
 
-#include "../kernel/debug.h"
-
-#include "../arch/x86/vmm.h"
+#include "../arch/x86/pmm.h"
 
 #define XHC_MAX_PORTS 256
 
