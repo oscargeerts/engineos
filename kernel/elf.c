@@ -103,8 +103,9 @@ void* elf_load_file(void* progbuf, const char* path) {
     size_t program_entry = elf_find_symbol_offset(hdr, phdrs, symtab_section, strtab_section, "_start");
     errorif(program_entry == -1ULL, NULL, "ELF: Failed to find _start");
 
+    void* ret = hdr->pentry_offset;
     ext4_close_file(file);
 
     kernel_log("ELF: Successfully loaded executable %s to %x", path, progbuf);
-    return hdr->pentry_offset;
+    return ret;
 }

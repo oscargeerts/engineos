@@ -217,7 +217,7 @@ keyboard_t* map_keybaord() {
 }
 
 void unmap_keybaord(keyboard_t* kb) {
-    return unmap_device((void**)kb, sections, KEYBOARD_NUM_DEVICE_SECTIONS);
+    return unmap_device((void**)kb, sizeof(keyboard_t), sections, KEYBOARD_NUM_DEVICE_SECTIONS);
 }
 
 __attribute__((section("dev_keyboard_text"))) char key_get_char(keyboard_t* kb, uint8_t key) {

@@ -30,7 +30,7 @@ static size_t exit_code;
 size_t proc_exec(const char* path, int argc, char** argv) {
     kernel_log("PROC: Attempting to execute %s.", path);
 
-    void* proc_code = VMM_alloc_pages(1, PAGE_SIZE_2MB);
+    void* proc_code = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB);
     size_t proc_code_size = PAGE_SIZE_2MB;
 
     void* entry = elf_load_file(proc_code, path);
@@ -40,21 +40,24 @@ size_t proc_exec(const char* path, int argc, char** argv) {
 }
 
 static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
-    pcb_t* new = VMM_alloc_pages(1, PAGE_SIZE_4KB);
+    pcb_t* new = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
 
     *new = (pcb_t){
         .pid = next_free_pid,
         .parent = curr_proc,
         .proc_code = proc_code,
         .proc_code_size = proc_code_size,
-        .proc_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
+        .proc_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
         .proc_stack_size = PAGE_SIZE_2MB,
-        .proc_kernel_stack = VMM_alloc_pages(1, PAGE_SIZE_2MB),
+        .proc_kernel_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
         .proc_kernel_stack_size = PAGE_SIZE_2MB,
+        .proc_allocations = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
+        .proc_allocations_size = PAGE_SIZE_2MB,
     };
 
     memset(new->proc_stack, 0, new->proc_stack_size);
-    memset(new->proc_kernel_stack, 0, PAGE_SIZE_2MB);
+    memset(new->proc_kernel_stack, 0, new->proc_kernel_stack_size);
+    memset(new->proc_allocations, 0, new->proc_allocations_size);
     new->kernel_rsp = new->proc_kernel_stack + PAGE_SIZE_2MB;
 
     next_free_pid++;
@@ -65,17 +68,24 @@ static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
 static void proc_free(pcb_t* pcb) {
     kernel_log("PROC: Freeing memory associated with Process %d.", pcb->pid);
 
-    VMM_free_pages(pcb->proc_code, pcb->proc_code_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
-    VMM_free_pages(pcb->proc_stack, pcb->proc_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
-    VMM_free_pages(pcb->proc_kernel_stack, pcb->proc_kernel_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+    // Free all unfreed allocations
+    for (size_t i = 0; i < pcb->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
+        if (!pcb->proc_allocations[i].n) continue;
+        PMM_free_frames(pcb->proc_allocations[i].base, pcb->proc_allocations[i].n);
+    }
 
-    VMM_free_pages((void*)pcb, 1, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(pcb->proc_code, pcb->proc_code_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+    VMM_free_pages_kernelmode(pcb->proc_stack, pcb->proc_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+    VMM_free_pages_kernelmode(pcb->proc_kernel_stack, pcb->proc_kernel_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+    VMM_free_pages_kernelmode(pcb->proc_allocations, pcb->proc_allocations_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+
+    VMM_free_pages_kernelmode((void*)pcb, 1, PAGE_SIZE_4KB);
 
     // Free all page tables including PML4T
     pt_entry_t* free_pml4t = pcb->pml4t;
     VMM_unmap_region((vaddr_t)NULL, (vaddr_t)(VMM_PHYS_MEM_BASE-1));
     set_pml4t(curr_proc->pml4t);
-    VMM_free_pages(free_pml4t, 1, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(free_pml4t, 1, PAGE_SIZE_4KB);
 }
 
 static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {

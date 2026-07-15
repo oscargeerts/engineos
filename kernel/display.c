@@ -5,6 +5,7 @@
 #include "debug.h"
 #include "device.h"
 #include "panic.h"
+#include "proc.h"
 #include "tty.h"
 
 #include "../arch/x86/vmm.h"
@@ -63,7 +64,7 @@ display_t* map_display() {
     VMM_map_region(
         fb_paddr,
         fb_paddr + video_mode.stride*video_mode.yres*sizeof(uint32_t),
-        (vaddr_t)DEVICE_MAP_BASE_VADDR,
+        (vaddr_t)USER_PHYS_MAP_BASE,
         (pt_entry_t){.p = 1, .rw = 1, .us = 1}
     );
 
@@ -73,7 +74,7 @@ display_t* map_display() {
 void unmap_display(display_t* dp) {
     tty_clear(&tty, framebuffer);
 
-    unmap_device((void**)dp, sections, DISPLAY_NUM_DEVICE_SECTIONS);
+    unmap_device((void**)dp, sizeof(display_t), sections, DISPLAY_NUM_DEVICE_SECTIONS);
 }
 
 void __attribute__((section("dev_display_text"), naked)) fb_memset_non_temporal(void*, uint8_t, size_t) {

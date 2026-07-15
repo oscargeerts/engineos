@@ -10,6 +10,8 @@
 #define MSR_GS_BASE 0xc0000101
 #define MSR_KERNEL_GS_BASE 0xc0000102
 
+#define USER_PHYS_MAP_BASE 0x400000000000ul
+
 #define PROC_CODE_BASE ((void*)0x200000)
 #define PROC_STACK_BASE ((void*)0x7fc00000)
 
@@ -20,6 +22,11 @@
 #define LOAD_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa " #reg ", ymmword ptr %0" :: "m"(curr_proc->avx2_regs.reg));
 
 typedef size_t pid_t;
+
+typedef struct {
+    paddr_t base;
+    size_t n;
+} proc_frame_allocation_t;
 
 typedef struct pcb pcb_t;
 struct __attribute__((aligned(32))) pcb {
@@ -44,6 +51,9 @@ struct __attribute__((aligned(32))) pcb {
 
     void* proc_kernel_stack;
     size_t proc_kernel_stack_size;
+
+    proc_frame_allocation_t* proc_allocations;
+    size_t proc_allocations_size;
 };
 
 extern pcb_t* curr_proc;

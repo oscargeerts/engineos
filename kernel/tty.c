@@ -84,7 +84,7 @@ tty_t* map_tty(display_t* dp) {
 }
 
 void unmap_tty(tty_t* t) {
-    return unmap_device((void**)t, sections, TTY_NUM_DEVICE_SECTIONS);
+    return unmap_device((void**)t, sizeof(tty_t), sections, TTY_NUM_DEVICE_SECTIONS);
 }
 
 void __attribute__((section("dev_tty_text"))) tty_clear(tty_t* this, uint32_t* fb) {

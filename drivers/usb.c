@@ -6,6 +6,7 @@
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
 
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 static void* xhc_get_base_addr(uint8_t bus, uint8_t dev);
@@ -18,9 +19,8 @@ static void xhc_initialise_cmd_ring();
 static void xhc_initialise_interrupts();
 static void xhc_initialise_event_ring();
 
-static void xhc_parse_supported_protocal_cabability(xhc_supported_protocol_capability_t* curr);
-
-static xhc_ext_cap_t* xhc_ext_cap_next(xhc_ext_cap_t* curr);
+static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr);
+static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr);
 static int xhc_parse_ext_caps();
 
 static int xhc_reset_port(size_t port);
@@ -164,7 +164,7 @@ static void xhc_initialise_event_ring() {
     kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
 }
 
-static void xhc_parse_supported_protocal_cabability(xhc_supported_protocol_capability_t* curr) {
+static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr) {
     size_t start = curr->compatible_port_offset - 1;
     size_t end = start + curr->compatible_port_count - 1;
 
@@ -181,7 +181,7 @@ static void xhc_parse_supported_protocal_cabability(xhc_supported_protocol_capab
     }
 }
 
-static xhc_ext_cap_t* xhc_ext_cap_next(xhc_ext_cap_t* curr) {
+static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr) {
     if (curr->next == 0) return NULL;
     return (void*)curr + curr->next * sizeof(uint32_t);
 }
@@ -195,7 +195,7 @@ static int xhc_parse_ext_caps() {
     while (curr) {
         switch (curr->capability_id) {
             case XHC_EXT_CAP_SUPPORTED_PROTOCOL:
-                xhc_parse_supported_protocal_cabability((void*)curr);
+                xhc_parse_supported_protocal_cabability((volatile void*)curr);
                 break;
             default:
                 break;
@@ -216,7 +216,7 @@ static int xhc_reset_port(size_t port) {
     }
 
     // Clear any lingering status bits
-    xhc_port_regs[port].portsc.raw |= (xhc_portsc_t){.pp = 1, .csc = 1, .pec = 1, .prc = 1, .lws = 1, .pls = 7}.raw;
+    xhc_port_regs[port].portsc.raw |= (xhc_portsc_t){.csc = 1, .pec = 1, .prc = 1}.raw;
 
     // Reset port.  If USB3 port, use warn reset procedure
     if (port_info[port].major_version == 3) {

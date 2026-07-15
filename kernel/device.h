@@ -4,9 +4,7 @@
 
 #include "../arch/x86/vmm.h"
 
-#define DEVICE_MAP_BASE_VADDR 0x400000000000ul
-
-#define DEVICE_CONVERT_PTR(ptr) (ptr - VMM_KERNEL_BASE_ADDR + DEVICE_MAP_BASE_VADDR)
+#define CONVERT_PTR_TO_USER(ptr) (ptr - VMM_KERNEL_BASE_ADDR + USER_PHYS_MAP_BASE)
 
 typedef struct {
     paddr_t base;
@@ -16,4 +14,4 @@ typedef struct {
 } dev_section_t;
 
 void** map_device(dev_section_t* sections, size_t num_sections, void** members, size_t ret_size);
-void unmap_device(void** device, dev_section_t* sections, size_t num_sections);
+void unmap_device(void** device, size_t device_size, dev_section_t* sections, size_t num_sections);

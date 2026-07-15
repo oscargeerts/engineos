@@ -4,6 +4,7 @@
 #include "device.h"
 #include "debug.h"
 #include "memory.h"
+#include "proc.h"
 
 #include "../arch/x86/pmm.h"
 #include "../arch/x86/vmm.h"
@@ -16,33 +17,30 @@ void** map_device(dev_section_t* sections, size_t num_sections, void** members, 
         VMM_map_region(
             sections[i].base,
             sections[i].base + sections[i].num_pages * PAGE_SIZE_4KB,
-            (vaddr_t)DEVICE_MAP_BASE_VADDR,
+            (vaddr_t)USER_PHYS_MAP_BASE,
             sections[i].flags
         );
     }
 
     // Assemble return struct and convert all pointers to reside within usermode-accessible regions.
-    paddr_t ret_paddr = PMM_alloc_frames(ret_size / FRAME_SIZE + !!(ret_size % FRAME_SIZE));
-    void** ret = (void*)ret_paddr + DEVICE_MAP_BASE_VADDR;
-    VMM_map_page(ret_paddr, (vaddr_t){.ptr = ret}, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_4KB);
-
+    void** ret = VMM_alloc_pages_usermode(ret_size / FRAME_SIZE + !!(ret_size % FRAME_SIZE));
     size_t num_members = ret_size / sizeof(void*);
     for (size_t i = 0; i < num_members; i++) {
-        ret[i] = DEVICE_CONVERT_PTR(members[i]);
+        ret[i] = CONVERT_PTR_TO_USER(members[i]);
     }
 
     return ret;
 }
 
-void unmap_device(void** device, dev_section_t* sections, size_t num_sections) {
+void unmap_device(void** device, size_t device_size, dev_section_t* sections, size_t num_sections) {
     kernel_log("DEVICE: Unmapping device and %d sections.", num_sections);
 
-    VMM_free_pages(get_vaddr((size_t)device - DEVICE_MAP_BASE_VADDR), 1, PAGE_SIZE_4KB);
+    VMM_free_pages_usermode(device, device_size / FRAME_SIZE + !!(device_size % FRAME_SIZE));
 
     for (size_t i = 0; i < num_sections; i++) {
         VMM_unmap_region(
-            (vaddr_t)(sections[i].base + DEVICE_MAP_BASE_VADDR),
-            (vaddr_t)(sections[i].base + sections[i].num_pages * FRAME_SIZE + DEVICE_MAP_BASE_VADDR)
+            (vaddr_t)(sections[i].base + USER_PHYS_MAP_BASE),
+            (vaddr_t)(sections[i].base + sections[i].num_pages * FRAME_SIZE + USER_PHYS_MAP_BASE)
         );
     }
 }

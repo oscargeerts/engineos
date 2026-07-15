@@ -287,14 +287,54 @@ void VMM_unmap_region(vaddr_t vbase, vaddr_t vlimit) {
 }
 
 void* VMM_alloc_pages(size_t n, page_size_t size) {
+    if (curr_proc->pid) return VMM_alloc_pages_usermode(n * size / FRAME_SIZE);
+    return VMM_alloc_pages_kernelmode(n, size);
+}
+
+void VMM_free_pages(void* base, size_t n, page_size_t size) {
+    if (curr_proc->pid) return VMM_free_pages_usermode(base, n * size / FRAME_SIZE);
+    return VMM_free_pages_kernelmode(base, n, size);
+}
+
+void* VMM_alloc_pages_kernelmode(size_t n, page_size_t size) {
     paddr_t paddr = PMM_alloc_frames_aligned(n * size / FRAME_SIZE, size);
     vaddr_t vaddr = {.ptr = get_vaddr(paddr)};
 
     return vaddr.ptr;
 }
 
-void VMM_free_pages(void* base, size_t n, page_size_t size) {
+void* VMM_alloc_pages_usermode(size_t n) {
+    paddr_t base = PMM_alloc_frames(n);
+    VMM_map_region(base, base + n * FRAME_SIZE, (vaddr_t)USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
+
+    proc_frame_allocation_t* alloc_table = curr_proc->proc_allocations;
+    for (size_t i = 0; i < curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
+        if (alloc_table[i].n) continue;
+
+        alloc_table[i] = (proc_frame_allocation_t){.base = base, .n = n};
+        break;
+    }
+
+    return (void*)base + USER_PHYS_MAP_BASE;
+}
+
+void VMM_free_pages_kernelmode(void* base, size_t n, page_size_t size) {
     PMM_free_frames(get_paddr(base), n * size / FRAME_SIZE);
+}
+
+void VMM_free_pages_usermode(void* base, size_t n) {
+    paddr_t base_paddr = (size_t)base - USER_PHYS_MAP_BASE;
+
+    proc_frame_allocation_t* alloc_table = curr_proc->proc_allocations;
+    for (size_t i = 0; i < curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
+        if (alloc_table[i].base != base_paddr) continue;
+
+        alloc_table[i] = (proc_frame_allocation_t){};
+        break;
+    }
+
+    PMM_free_frames(base_paddr, n);
+    VMM_unmap_region((vaddr_t)base, (vaddr_t)(base + n * FRAME_SIZE));
 }
 
 void* VMM_map_framebuffer(paddr_t fb_paddr) {

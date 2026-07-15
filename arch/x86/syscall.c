@@ -178,45 +178,19 @@ size_t sys_fopen(const char* path) {
     kernel_log("SYSCALL: Attempting to open file %s", path);
     FILE* file = ext4_read_file(path);
     errorif(file == NULL, (size_t)NULL, "SYSCALL: Could not open file %s.", path);
-
-    size_t file_paddr = (size_t)file - VMM_PHYS_MEM_BASE;
-    size_t file_vaddr = file_paddr + DEVICE_MAP_BASE_VADDR;
-    VMM_map_page(file_paddr, (vaddr_t)file_vaddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_4KB);
-
-    size_t file_buf_paddr = (size_t)file->buf - VMM_PHYS_MEM_BASE;
-    VMM_map_region(
-        file_buf_paddr,
-        file_buf_paddr + file->frames * PAGE_SIZE_4KB,
-        (vaddr_t)DEVICE_MAP_BASE_VADDR,
-        (pt_entry_t){.p = 1, .rw = 1, .us = 1}
-    );
-    file->buf = (void*)file_buf_paddr + DEVICE_MAP_BASE_VADDR;
-
-    return file_vaddr;
+    return (size_t)file;
 }
 
 size_t sys_fclose(FILE* file) {
-    VMM_unmap_region((vaddr_t)file->buf, (vaddr_t)(file->buf + file->frames * FRAME_SIZE));
-
-    FILE* file_kernel = (void*)file - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
-    file_kernel->buf = file->buf - DEVICE_MAP_BASE_VADDR + VMM_PHYS_MEM_BASE;
-    VMM_unmap_page((vaddr_t)(size_t)file, PAGE_SIZE_4KB);
-
-    ext4_close_file(file_kernel);
+    ext4_close_file(file);
     return 0;
 }
 
 size_t sys_alloc_pages(size_t n) {
-    paddr_t base = PMM_alloc_frames(n);
-    VMM_map_region(base, base + n * FRAME_SIZE, (vaddr_t)DEVICE_MAP_BASE_VADDR, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
-
-    return base + DEVICE_MAP_BASE_VADDR;
+    return (size_t)VMM_alloc_pages_usermode(n);
 }
 
 size_t sys_free_pages(void* base, size_t n) {
-    paddr_t base_paddr = (size_t)base - DEVICE_MAP_BASE_VADDR;
-    PMM_free_frames(base_paddr, n);
-    VMM_unmap_region((vaddr_t)base, (vaddr_t)(base + n * FRAME_SIZE));
-
+    VMM_free_pages_usermode(base, n);
     return 0;
 }
