@@ -49,3 +49,6 @@ struct tty {
     void (*enable_cursor)(tty_t* this, uint32_t* fb);
     void (*disable_cursor)(tty_t* this, uint32_t* fb);
 };
+
+tty_t* map_tty(display_t* display);
+void unmap_tty(tty_t* tty);

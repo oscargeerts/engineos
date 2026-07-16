@@ -113,9 +113,7 @@ size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, siz
 }
 
 size_t sys_exec(const char* path, int argc, char** argv) {
-    kernel_log("%d", PMM_get_state().frames_allocated);
     size_t ret = proc_exec(path, argc, argv);
-    kernel_log("%d", PMM_get_state().frames_allocated);
     return ret;
 }
 

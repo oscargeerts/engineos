@@ -4,16 +4,6 @@
 #include <stdio.h>
 #include <engineos/keyboard.h>
 
-keyboard_t* map_keyboard() {
-    keyboard_t* ret;
-    __asm__ volatile("xor edi, edi; mov eax, 7; syscall; mov %0, rax" : "=m"(ret));
-    return ret;
-}
-
-void unmap_keyboard(keyboard_t* kb) {
-    __asm__ volatile("mov rsi, rdi; xor edi, edi; mov eax, 8; syscall");
-}
-
 int main() {
     puts("Press keys (ESC to quit):");
 

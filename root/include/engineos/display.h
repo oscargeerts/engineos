@@ -17,3 +17,6 @@ struct display {
     void (*fb_memset_non_temporal)(void*, uint8_t, size_t);
     void (*fb_memcpy_non_temporal)(void*, void*, size_t);
 };
+
+display_t* map_display();
+void unmap_display(display_t* display);

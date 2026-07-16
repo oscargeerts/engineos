@@ -1,30 +1,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <stdio.h>
-
 #include <engineos/display.h>
 #include <engineos/keyboard.h>
-
-keyboard_t* map_keyboard() {
-    keyboard_t* ret;
-    __asm__ volatile("xor edi, edi; mov eax, 7; syscall; mov %0, rax" : "=m"(ret));
-    return ret;
-}
-
-void unmap_keyboard(keyboard_t* kb) {
-    __asm__ volatile("mov rsi, rdi; xor edi, edi; mov eax, 8; syscall");
-}
-
-display_t* map_display() {
-    display_t* ret;
-    __asm__ volatile("mov edi, 1; mov eax, 7; syscall; mov %0, rax" : "=m"(ret));
-    return ret;
-}
-
-void unmap_display(display_t* kb) {
-    __asm__ volatile("mov rsi, rdi; mov edi, 1; mov eax, 8; syscall");
-}
 
 int main() {
     keyboard_t* kb = map_keyboard();

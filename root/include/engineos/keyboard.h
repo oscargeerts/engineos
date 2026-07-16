@@ -143,3 +143,6 @@ struct keyboard {
     char (*key_get_char)(keyboard_t* kb, uint8_t key);
     uint8_t (*keyboard_dequeue)(keyboard_t* kb);
 };
+
+keyboard_t* map_keyboard();
+void unmap_keyboard(keyboard_t* keyboard);
