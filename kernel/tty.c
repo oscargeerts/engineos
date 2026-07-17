@@ -57,7 +57,7 @@ void tty_initialise(boot_info_t* boot_info) {
             tty.mode->cols, tty.mode->rows, tty.font->glyph_width, tty.font->glyph_height);
 }
 
-tty_t* map_tty(display_t* dp) {
+tty_t* map_dev_tty(display_t* dp) {
     sections[0] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_tty_text),
         .num_pages = (&__stop_dev_tty_text - &__start_dev_tty_text) / PAGE_SIZE_4KB,
@@ -83,7 +83,7 @@ tty_t* map_tty(display_t* dp) {
     return (tty_t*)map_device(sections, TTY_NUM_DEVICE_SECTIONS, (void**)&tty, sizeof(tty));
 }
 
-void unmap_tty(tty_t* t) {
+void unmap_dev_tty(tty_t* t) {
     return unmap_device((void**)t, sizeof(tty_t), sections, TTY_NUM_DEVICE_SECTIONS);
 }
 

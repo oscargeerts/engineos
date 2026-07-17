@@ -48,7 +48,7 @@ void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
             video_mode.xres, video_mode.yres, framebuffer, video_mode.stride);
 }
 
-display_t* map_display() {
+display_t* map_dev_display() {
     sections[0] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_display_text),
         .num_pages = (&__stop_dev_display_text - &__start_dev_display_text) / PAGE_SIZE_4KB,
@@ -71,7 +71,7 @@ display_t* map_display() {
     return (display_t*)map_device(sections, DISPLAY_NUM_DEVICE_SECTIONS, (void**)&display, sizeof(display_t));
 }
 
-void unmap_display(display_t* dp) {
+void unmap_dev_display(display_t* dp) {
     tty_clear(&tty, framebuffer);
 
     unmap_device((void**)dp, sizeof(display_t), sections, DISPLAY_NUM_DEVICE_SECTIONS);

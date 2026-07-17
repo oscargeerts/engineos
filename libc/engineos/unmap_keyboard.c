@@ -2,5 +2,5 @@
 #include <engineos/syscalls.h>
 
 void unmap_keyboard(keyboard_t* keyboard) {
-    unmap_device(DEVICE_ID_KEYBOARD, keyboard);
+    sc_unmap_device(DEVICE_ID_KEYBOARD, keyboard);
 }

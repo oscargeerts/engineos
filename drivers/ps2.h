@@ -55,5 +55,5 @@ uint8_t keyboard_dequeue(keyboard_t* kb);
 
 void keyboard_ISR();
 
-keyboard_t* map_keybaord();
-void unmap_keybaord(keyboard_t* kb);
+keyboard_t* map_dev_keyboard();
+void unmap_dev_keyboard(keyboard_t* kb);

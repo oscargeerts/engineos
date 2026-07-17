@@ -1,6 +1,6 @@
 #include <engineos/syscalls.h>
 
-void* map_device(size_t device_id, void* args) {
+void* sc_map_device(size_t device_id, void* args) {
     void* ret;
     __asm__ volatile (
         "mov rax, %3;"

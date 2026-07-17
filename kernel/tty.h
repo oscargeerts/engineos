@@ -21,8 +21,8 @@ extern tty_t tty;
 
 void tty_initialise(boot_info_t* boot_info);
 
-tty_t* map_tty(display_t* dp);
-void unmap_tty(tty_t* t);
+tty_t* map_dev_tty(display_t* dp);
+void unmap_dev_tty(tty_t* t);
 
 void tty_clear(tty_t* this, uint32_t* fb);
 

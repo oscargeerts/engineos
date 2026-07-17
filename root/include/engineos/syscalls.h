@@ -20,5 +20,5 @@
 #define DEVICE_ID_DISPLAY 1
 #define DEVICE_ID_TTY 2
 
-void* map_device(size_t device_id, void* args);
-void unmap_device(size_t device_id, void* device);
+void* sc_map_device(size_t device_id, void* args);
+void sc_unmap_device(size_t device_id, void* device);

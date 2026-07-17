@@ -1,6 +1,6 @@
 #include <engineos/syscalls.h>
 
-void unmap_device(size_t device_id, void* device) {
+void sc_unmap_device(size_t device_id, void* device) {
     __asm__ volatile (
         "mov rax, %2;"
         "syscall;"

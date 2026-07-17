@@ -8,6 +8,7 @@ root/include/stddef.h
 root/include/stdarg.h
 root/libc
 root/nvidia/gsp_tu10x.bin
+root/programdata
 root/source/doomgeneric
 *.gch
 *.log

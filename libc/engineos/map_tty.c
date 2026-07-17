@@ -3,5 +3,5 @@
 #include <engineos/display.h>
 
 tty_t* map_tty(display_t* display) {
-    return map_device(DEVICE_ID_TTY, display);
+    return sc_map_device(DEVICE_ID_TTY, display);
 }

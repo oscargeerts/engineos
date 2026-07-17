@@ -196,7 +196,7 @@ end:
     return;
 }
 
-keyboard_t* map_keybaord() {
+keyboard_t* map_dev_keyboard() {
     sections[0] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_text),
         .num_pages = (&__stop_dev_keyboard_text - &__start_dev_keyboard_text) / PAGE_SIZE_4KB,
@@ -216,7 +216,7 @@ keyboard_t* map_keybaord() {
     return (keyboard_t*)map_device(sections, KEYBOARD_NUM_DEVICE_SECTIONS, (void**)&keyboard, sizeof(keyboard));
 }
 
-void unmap_keybaord(keyboard_t* kb) {
+void unmap_dev_keyboard(keyboard_t* kb) {
     return unmap_device((void**)kb, sizeof(keyboard_t), sections, KEYBOARD_NUM_DEVICE_SECTIONS);
 }
 
