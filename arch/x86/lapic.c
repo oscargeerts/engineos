@@ -1,6 +1,7 @@
 #include <stdint.h>
 
 #include "lapic.h"
+#include "asm.h"
 #include "acpi.h"
 #include "vmm.h"
 
@@ -25,11 +26,11 @@ int lapic_initialise(acpi_madt_t* madt) {
 
         lregs->icr.ap_id = lapic->apic_id;
         lregs->icr.reg1 = 0x4500;
-        while (lregs->rrd.reg >> 12 & 1) __asm__ volatile("pause":::"memory");
+        spin_while(lregs->rrd.reg >> 12 & 1);
 
         lregs->icr.ap_id = lapic->apic_id;
         lregs->icr.reg1 = 0x4600;
-        while (lregs->rrd.reg >> 12 & 1) __asm__ volatile("pause":::"memory");
+        spin_while(lregs->rrd.reg >> 12 & 1);
 
         //kernel_log("%d %d", lapic->apic_id, lapic->acpi_proc_id);
     }

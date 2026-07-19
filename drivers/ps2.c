@@ -114,7 +114,7 @@ int PS2_initialise() {
 
 static uint8_t PS2_send_command(uint8_t command) {
     outb(PS2_COMMAND, command);
-    while (!(inb(PS2_COMMAND)&1)) __asm__ volatile("pause":::"memory");
+    spin_while(!(inb(PS2_COMMAND)&1));
     return inb(PS2_DATA);
 }
 
@@ -134,7 +134,7 @@ static void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_l
 
     outb(PS2_DATA, command);
     for (uint8_t i = 0; i < resp_length; i++) {
-        while (!(inb(PS2_COMMAND)&1)) __asm__ volatile("pause":::"memory");
+        spin_while(!(inb(PS2_COMMAND)&1));
         (void)inb(PS2_DATA);
     }
 }

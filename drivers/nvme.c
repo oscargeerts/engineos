@@ -6,6 +6,7 @@
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
 
+#include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
 static void* nvme_get_base_addr(uint8_t bus, uint8_t dev);
@@ -47,13 +48,13 @@ static void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
 
 static void nvme_disable_controller() {
     nvme_regs->cc.en = 0;
-    while (nvme_regs->csts.rdy) __asm__ volatile("pause":::"memory");
+    spin_while(nvme_regs->csts.rdy);
     kernel_log("NVMe: Controller disabled.");
 }
 
 static void nvme_enable_controller() {
     nvme_regs->cc.en = 1;
-    while (!nvme_regs->csts.rdy) __asm__ volatile("pause":::"memory");
+    spin_while(!nvme_regs->csts.rdy);
     kernel_log("NVMe: Controller enabled.");
 }
 
@@ -80,7 +81,7 @@ static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq,
     if (submq->tail == submq->size) submq->tail = 0;
 
     kernel_log("NVMe: Sending command (Opcode %d)", opcode);
-    while(nvme_get_compq_phase_bit(compq) == curr_phase) __asm__ volatile("pause":::"memory");
+    spin_while(nvme_get_compq_phase_bit(compq) == curr_phase);
 
     nvme_doorbells[compq->queue_id].compq_doorbell = ++compq->tail;
     if (compq->tail == compq->size) compq->tail = 0;

@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define spin_while(cond) while (cond) {asm ("pause" ::: "memory");}
+
 static inline void outb(uint16_t port, uint8_t data) {
     __asm__ volatile("out dx, al" :: "d"(port), "a"(data));
 }

@@ -6,7 +6,7 @@
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
 
-#include "../arch/x86/time.h"
+#include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
 static void* xhc_get_base_addr(uint8_t bus, uint8_t dev);
@@ -68,10 +68,10 @@ static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
 
 static void xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
-    while (!xhc_opp_regs->usbsts.hch) __asm__ volatile("pause":::"memory");
+    spin_while(!xhc_opp_regs->usbsts.hch);
 
     xhc_opp_regs->usbcmd.hcrst = 1;
-    while (xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr) __asm__ volatile("pause":::"memory");
+    spin_while(xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr);
 
     kernel_log("USB: xHC reset.");
 }
@@ -80,7 +80,7 @@ static void xhc_start_controller() {
     xhc_opp_regs->usbcmd.rs = 1;
     xhc_opp_regs->usbcmd.inte = 1;
 
-    while (xhc_opp_regs->usbsts.hch) __asm__ volatile("pause":::"memory");
+    spin_while(xhc_opp_regs->usbsts.hch);
 
     kernel_log("USB: xHC started.");
 }
@@ -212,7 +212,7 @@ static int xhc_reset_port(size_t port) {
     if (xhc_port_regs[port].portsc.pp == 0) {
         xhc_port_regs[port].portsc.pp = 1;
         kernel_log("USB: Powering on port %d.", port);
-        while (xhc_port_regs[port].portsc.pp == 0) __asm__ volatile("pause" ::: "memory");
+        spin_while(xhc_port_regs[port].portsc.pp == 0);
     }
 
     // Clear any lingering status bits
@@ -222,10 +222,10 @@ static int xhc_reset_port(size_t port) {
     if (port_info[port].major_version == 3) {
         xhc_port_regs[port].portsc.wpr = 1;
         kernel_log("USB: Warm resetting port %d.", port);
-        while (xhc_port_regs[port].portsc.wrc == 0) __asm__ volatile("pause" ::: "memory");
+        spin_while(xhc_port_regs[port].portsc.wrc == 0);
     } else {
         xhc_port_regs[port].portsc.pr = 1;
-        while (xhc_port_regs[port].portsc.prc == 0) __asm__ volatile("pause" ::: "memory");
+        spin_while(xhc_port_regs[port].portsc.prc == 0);
     }
 
     // Clear status

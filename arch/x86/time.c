@@ -18,5 +18,5 @@ void sleep_ms(size_t ms) {
 void sleep_ns(size_t ns) {
     size_t start = TSC_read();
     size_t end = start + (ns * TSC_frequency) / 1000000000;
-    while (TSC_read() < end) __asm__ volatile("pause" ::: "memory");
+    spin_while(TSC_read() < end);
 }
