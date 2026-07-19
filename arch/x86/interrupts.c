@@ -20,16 +20,16 @@ __attribute__((aligned(IDT_ALIGNMENT))) static idt_entry_t idt[IDT_MAX_INTERUPTS
 void IDT_set_ISR(uint8_t vector, void (*handler)()) {
     panicif(handler == NULL, "IDT: Invalid handler for vector %d.", vector);
 
-    size_t offset = (size_t)handler;
+    isr_offset_t offset = (isr_offset_t)handler;
 
     idt[vector] = (idt_entry_t){
         .segment_selector = GDT_KERNEL_CS_SEGMENT,
         .gate_type = IDT_GATE_TYPE_INTERRUPT,
         .p = 1,
 
-        .offset_low = offset & 0xffff,
-        .offset_mid = offset >> 16 & 0xffff,
-        .offset_high = offset >> 32,
+        .offset_low = offset.low,
+        .offset_mid = offset.mid,
+        .offset_high = offset.high
     };
 }
 

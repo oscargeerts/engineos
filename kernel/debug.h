@@ -22,7 +22,7 @@
 #define unlikely(exp) __builtin_expect(!!(exp), 0)
 
 #define errorif(exp, ret, fmt, ...) do { \
-    if (unlikely(exp)) { \
+    if (unlikely(!!(exp))) { \
         kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
         return ret; \
     } \

@@ -21,7 +21,7 @@
 
 #undef panicif
 #define panicif(exp, fmt, ...) do { \
-    if (!!(exp)) { \
+    if (unlikely(!!(exp))) { \
         uefi_log(fmt __VA_OPT__(,) __VA_ARGS__); \
         for(;;); \
     } \
@@ -238,7 +238,7 @@ static void ulprintf(const CHAR16* fmt, ...) {
     buf[len] = L'\n';
 
 #if QEMU
-    for (int i = 0; buf[i]; i++) {
+    for (size_t i = 0; buf[i]; i++) {
         outb(QEMU_STDOUT_PORT, buf[i]);
     }
 #else
@@ -268,7 +268,7 @@ static int sprint_hex(CHAR16* buf, uint64_t n) {
     strbuf[0] = L'0';
     strbuf[1] = L'x';
 
-    for (int i = 0; i < U64_MAX_HEX_DIGITS - 2; i++) {
+    for (size_t i = 0; i < U64_MAX_HEX_DIGITS - 2; i++) {
         strbuf[i+2] = chr[n >> (4*(15-i)) & 0xf];
     }
 
@@ -306,7 +306,7 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
     if (fmt == NULL) return 0;
 
     int len = 0;
-    for (int i = 0; fmt[i] != L'\0'; i++) {
+    for (size_t i = 0; fmt[i] != L'\0'; i++) {
         if (fmt[i] != L'%') {
             len += sputc(buf + len, fmt[i]);
             continue;
@@ -382,9 +382,9 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
 static void efi_print_gop_modes(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
     size_t mode_info_size = sizeof(*mode_info);
-    int num_modes = gop->Mode->MaxMode;
+    uint32_t num_modes = gop->Mode->MaxMode;
 
-    for (int i = 0; i < num_modes; i++) {
+    for (uint32_t i = 0; i < num_modes; i++) {
         gop->QueryMode(gop, i, &mode_info_size, &mode_info);
         uefi_log("[%d %dx%d (%d %d)] ",
             i,
@@ -431,9 +431,9 @@ static size_t efi_find_best_gop_mode(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop, edid_t* 
 
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
     size_t mode_info_size = sizeof(*mode_info);
-    size_t num_modes = gop->Mode->MaxMode;
+    uint32_t num_modes = gop->Mode->MaxMode;
 
-    for (size_t i = 0; i < num_modes; i++) {
+    for (uint32_t i = 0; i < num_modes; i++) {
         status = gop->QueryMode(gop, i, &mode_info_size, &mode_info);
         panicif(EFI_ERROR(status), "UEFI: Fatal: QueryMode failed with status = %x", status);
 

@@ -43,6 +43,15 @@ typedef union {
     };
 } idt_entry_t;
 
+typedef union {
+    void (*raw)();
+    struct {
+        uint64_t low:16;
+        uint64_t mid:16;
+        uint64_t high:32;
+    };
+} isr_offset_t;
+
 typedef struct __attribute__((packed)) {
 	uint16_t limit;
 	void* base;
