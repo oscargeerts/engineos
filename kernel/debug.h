@@ -10,12 +10,21 @@
 
 #define QEMU_STDOUT_PORT 0xe9
 
+#if !ENABLE_LOGGING
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+static inline void __void_args(const char* format, ...) {return;}
+#pragma GCC diagnostic pop
+#endif
+
 #if ENABLE_LOGGING
 #define kernel_log(fmt, ...) do { \
     debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
 } while (0)
 #else
-#define kernel_log(fmt, ...)
+#define kernel_log(fmt, ...) do { \
+    __void_args(fmt __VA_OPT__(,) __VA_ARGS__); \
+} while (0)
 #endif
 
 #define likely(exp) __builtin_expect(!!(exp), 1)
