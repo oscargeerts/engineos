@@ -11,7 +11,7 @@
 
 static int ACPI_get_RSDP();
 static int ACPI_get_XSDT();
-static int ACPI_load_table(void** table, const char* signature);
+static int ACPI_load_tables();
 
 static rsdp_t* rsdp = NULL;
 static sdt_hdr_t* xsdt = NULL;
@@ -46,30 +46,38 @@ static int ACPI_get_XSDT() {
     errorif(ACPI_get_RSDP() == -1, -1, "ACPI: Could not locate RSDP.");
 
     xsdt = get_vaddr(rsdp->xsdt_paddr);
-    if ((void*)rsdp->xsdt_paddr == NULL) xsdt = get_vaddr(rsdp->rsdt_paddr);
+    if (xsdt == VADDR_NULL) xsdt = get_vaddr(rsdp->rsdt_paddr);
 
     kernel_log("ACPI: Extended System Descriptor Table found at %x.", xsdt);
     return 0;
 }
 
-static int ACPI_load_table(void** table, const char* signature) {
-    kernel_log("ACPI: Locating table with signature \"%s\".", signature);
+static int ACPI_load_tables() {
+    kernel_log("ACPI: Loading ACPI tables...");
 
-    uint32_t key = *(uint32_t*)signature;
-
-    int num_entries = (xsdt->length - sizeof(*xsdt)) / ACPI_XSDT_ENTRY_SIZE;
-    for (int i = 0; i < num_entries; i++) {
+    size_t num_entries = (xsdt->length - sizeof(*xsdt)) / ACPI_XSDT_ENTRY_SIZE;
+    for (size_t i = 0; i < num_entries; i++) {
         xsdt_hdr_t* curr = (void*)xsdt + sizeof(*xsdt) + i*ACPI_XSDT_ENTRY_SIZE;
         sdt_hdr_t* curr_table = get_vaddr(*curr);
 
-        if (curr_table->signature != key) continue;
+        // Copy here for string printing; the byte after curr_table->signature is the length (i.e. not zero)
+        uint64_t signature = curr_table->signature;
+        // Switch the endianness for the mutli-character literal; TODO investigate how to get GCC to use little-endian multichars
+        switch (__builtin_bswap32(curr_table->signature)) {
+            case 'FACP': fadt = (acpi_fadt_t*)curr_table; dsdt = fadt->xdsdt; break;
+            case 'APIC': madt = (acpi_madt_t*)curr_table; lapic_initialise(madt); break;
+            case 'HPET': hpet = curr_table; break;
+            case 'SSDT': ssdt = curr_table; break;
+            default:
+                kernel_log("ACPI: Unhandled table: \"%s\".", &signature);
+                continue;
+        }
 
-        *table = curr_table;
-        return 0;
+        kernel_log("ACPI: Loaded table: \"%s\".", &signature);
     }
 
-    kernel_log("ACPI: Table \"%s\" not found.", signature);
-    return -1;
+    kernel_log("ACPI: Found all available ACPI tables.");
+    return 0;
 }
 
 int ACPI_initialise() {
@@ -77,14 +85,7 @@ int ACPI_initialise() {
 
     errorif(ACPI_get_XSDT() == -1, -1, "ACPI: Could not locate XSDT.");
 
-    ACPI_load_table((void**)&fadt, "FACP");
-    dsdt = fadt->xdsdt;
-
-    ACPI_load_table((void**)&madt, "APIC");
-    lapic_initialise(madt);
-
-    ACPI_load_table((void**)&hpet, "HPET");
-    ACPI_load_table((void**)&ssdt, "SSDT");
+    ACPI_load_tables();
 
     return 0;
 }

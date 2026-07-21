@@ -29,7 +29,10 @@ typedef struct __attribute__((packed)) {
     uint32_t xsdt_len;
     uint64_t xsdt_paddr;
     uint8_t ext_checksum;
-    uint8_t reserved[3];
+
+    uint8_t:8;
+    uint8_t:8;
+    uint8_t:8;
 } rsdp_t;
 
 typedef struct __attribute__((packed)) {
