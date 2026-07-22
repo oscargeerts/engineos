@@ -8,6 +8,7 @@
 #include "../../kernel/debug.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
+#include "../../kernel/pci.h"
 
 static int ACPI_get_RSDP();
 static int ACPI_get_XSDT();
@@ -17,6 +18,7 @@ static rsdp_t* rsdp = NULL;
 static sdt_hdr_t* xsdt = NULL;
 static acpi_fadt_t* fadt = NULL;
 static acpi_madt_t* madt = NULL;
+static sdt_hdr_t* mcfg = NULL;
 static sdt_hdr_t* hpet = NULL;
 static sdt_hdr_t* dsdt = NULL;
 static sdt_hdr_t* ssdt = NULL;
@@ -62,18 +64,17 @@ static int ACPI_load_tables() {
 
         // Copy here for string printing; the byte after curr_table->signature is the length (i.e. not zero)
         uint64_t signature = curr_table->signature;
+        kernel_log("ACPI: Loading table: \"%s\".", &signature);
+
         // Switch the endianness for the mutli-character literal; TODO investigate how to get GCC to use little-endian multichars
         switch (__builtin_bswap32(curr_table->signature)) {
             case 'FACP': fadt = (acpi_fadt_t*)curr_table; dsdt = fadt->xdsdt; break;
             case 'APIC': madt = (acpi_madt_t*)curr_table; lapic_initialise(madt); break;
             case 'HPET': hpet = curr_table; break;
+            case 'MCFG': mcfg = curr_table; PCIe_load_mmio_regions(mcfg); break;
             case 'SSDT': ssdt = curr_table; break;
-            default:
-                kernel_log("ACPI: Unhandled table: \"%s\".", &signature);
-                continue;
+            default: kernel_log("ACPI: Unhandled table: \"%s\".", &signature);
         }
-
-        kernel_log("ACPI: Loaded table: \"%s\".", &signature);
     }
 
     kernel_log("ACPI: Found all available ACPI tables.");

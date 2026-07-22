@@ -5,6 +5,7 @@
 #include "kernel.h"
 #include "memory.h"
 
+#include "../arch/x86/acpi.h"
 #include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
@@ -12,43 +13,46 @@
 #include "../drivers/nvidia_experimental.h"
 #include "../drivers/usb.h"
 
+static void* PCIe_mmio_base = NULL;
+
+static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint8_t val);
+
+static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
+
 static void PCI_probe_bridge(uint8_t bus, uint8_t dev);
 static void PCI_probe_devices_on_bus(uint8_t bus);
 
+int PCIe_load_mmio_regions(sdt_hdr_t* mcfg) {
+    kernel_log("PCI: Loading PCIe MMIO regions.");
+
+    // MCFG has an 8-byte reserved field in addition to the normal header
+    pcie_mmio_descriptor_t* mmio_region = (void*)(mcfg + 1) + sizeof(uint64_t);
+
+    size_t n = (mcfg->length - sizeof(sdt_hdr_t) - sizeof(uint64_t)) / sizeof(pcie_mmio_descriptor_t);
+    errorif(n > 1, -1, "PCI: More than one PCIe segment found.");
+
+    VMM_map_page(mmio_region->base, (vaddr_t)get_vaddr(mmio_region->base), (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1}, PAGE_SIZE_2MB);
+    PCIe_mmio_base = get_vaddr(mmio_region->base);
+
+    return 0;
+}
+
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
-    uint32_t addr = 1 << 31 | bus << 16 | dev << 11 | func << 8 | offset;
-    outd(SERIAL_CONFIG_ADDRESS, addr);
-    return ind(SERIAL_CONFIG_DATA);
+    uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    return *addr;
 }
 
-void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint8_t val) {
-    uint32_t addr = 1 << 31 | bus << 16 | dev << 11 | func << 8 | offset;
-    outd(SERIAL_CONFIG_ADDRESS, addr);
-    outb(SERIAL_CONFIG_DATA, val);
+static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint8_t val) {
+    uint8_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    *addr = val;
 }
 
-uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev) {
+static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, 0);
 }
 
 uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & ~(0xff);
-}
-
-uint32_t PCI_find_busdev_with_id(uint32_t id) {
-    kernel_log("PCI: Searching for device with ID %x...", id);
-
-    for (uint16_t busdev = 0; busdev < (1<<8)*(1<<5); busdev++) {
-        uint8_t bus = busdev >> 5, dev = busdev & 0x1f;
-        if (PCI_get_vendor_device_info(bus, dev) != id) continue;
-
-        kernel_log("PCI: Found at bus = %d, dev = %d.", bus, dev);
-        return busdev;
-    }
-
-    kernel_log("PCI: ERROR: Not found.");
-
-    return -1;
 }
 
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass) {

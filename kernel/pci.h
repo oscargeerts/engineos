@@ -2,6 +2,9 @@
 
 #include <stdint.h>
 
+#include "../arch/x86/acpi.h"
+#include "../arch/x86/pmm.h"
+
 #define SERIAL_CONFIG_ADDRESS 0x0cf8
 #define SERIAL_CONFIG_DATA 0x0cfc
 
@@ -29,18 +32,25 @@
 #define PCI_DEVICE_VGA 0x03000000
 
 typedef struct __attribute__((packed)) {
+    paddr_t base;
+    uint16_t segment_group_number;
+    uint8_t bus_start;
+    uint8_t bus_end;
+
+    uint32_t:32;
+} pcie_mmio_descriptor_t;
+
+typedef struct __attribute__((packed)) {
     void* msg_addr;
     uint32_t msg_data;
     uint32_t vector_ctrl;
 } msi_x_table_entry_t;
 
-uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
-void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint8_t val);
+int PCIe_load_mmio_regions(sdt_hdr_t* mcfg);
 
-uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
+uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
 uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev);
 
-uint32_t PCI_find_busdev_with_id(uint32_t id);
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass);
 uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id);
 
