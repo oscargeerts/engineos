@@ -172,7 +172,7 @@ typedef struct __attribute__((packed)) {
 typedef struct __attribute__((packed)) {
     acpi_madt_field_hdr_t hdr;
 
-    uint8_t apic_proc_id;
+    uint8_t acpi_proc_id;
     uint16_t flags;
     uint8_t local_int_num;
 } acpi_madt_lapic_nmi_t;

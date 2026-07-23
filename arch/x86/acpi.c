@@ -12,6 +12,7 @@
 
 static int ACPI_get_RSDP();
 static int ACPI_get_XSDT();
+static int ACPI_parse_MADT();
 static int ACPI_load_tables();
 
 static rsdp_t* rsdp = NULL;
@@ -54,6 +55,38 @@ static int ACPI_get_XSDT() {
     return 0;
 }
 
+static int ACPI_parse_MADT() {
+    kernel_log("ACPI: Parsing MADT...");
+
+    acpi_madt_field_hdr_t* start = (void*)(madt + 1);
+    acpi_madt_field_hdr_t* end = (void*)madt + madt->hdr.length;
+    for (acpi_madt_field_hdr_t* curr = start; curr < end; curr = (void*)curr + curr->len) {
+        switch (curr->type) {
+            case MADT_ENTRY_LAPIC:
+                acpi_madt_lapic_t* curr_lapic = (void*)curr;
+                kernel_log("Local APIC %d", curr_lapic->apic_id);
+                break;
+            case MADT_ENTRY_IOAPIC:
+                acpi_madt_ioapic_t* curr_ioapic = (void*)curr;
+                kernel_log("IOAPIC %d %d %x", curr_ioapic->acpi_ioapic_id, curr_ioapic->gsi_base, curr_ioapic->ioapic_addr);
+                break;
+            case MADT_ENTRY_IOAPIC_OVERRIDE:
+                acpi_madt_ioapic_override_t* curr_ioapic_iso = (void*)curr;
+                kernel_log("IOAPIC ISO %d %d %d %x", curr_ioapic_iso->bus_source, curr_ioapic_iso->irq_source, curr_ioapic_iso->gsi, curr_ioapic_iso->flags);
+                break;
+            case MADT_ENTRY_LAPIC_NMI:
+                acpi_madt_lapic_nmi_t* curr_lapic_nmi = (void*)curr;
+                kernel_log("LAPIC NMI %d %x %d", curr_lapic_nmi->acpi_proc_id, curr_lapic_nmi->flags, curr_lapic_nmi->local_int_num);
+                break;
+            default:
+                kernel_log("ACPI: Unhandled MADT entry with type %d", curr->type);
+                break;
+        }
+    }
+
+    return 0;
+}
+
 static int ACPI_load_tables() {
     kernel_log("ACPI: Loading ACPI tables...");
 
@@ -69,7 +102,7 @@ static int ACPI_load_tables() {
         // Switch the endianness for the mutli-character literal; TODO investigate how to get GCC to use little-endian multichars
         switch (__builtin_bswap32(curr_table->signature)) {
             case 'FACP': fadt = (acpi_fadt_t*)curr_table; dsdt = fadt->xdsdt; break;
-            case 'APIC': madt = (acpi_madt_t*)curr_table; lapic_initialise(madt); break;
+            case 'APIC': madt = (acpi_madt_t*)curr_table; ACPI_parse_MADT(); break;
             case 'HPET': hpet = curr_table; break;
             case 'MCFG': mcfg = curr_table; PCIe_load_mmio_regions(mcfg); break;
             case 'SSDT': ssdt = curr_table; break;

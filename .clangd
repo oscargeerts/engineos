@@ -2,6 +2,7 @@ CompileFlags:
   Add: [
     -xc,
     -fshort-wchar,
+    -std=c23,
     "-nostdinc",
     "-isystem", "/home/oscar/source/engineos/root/include",
     "-isystem", "/home/oscar/source/engineos/root/include/sys",
