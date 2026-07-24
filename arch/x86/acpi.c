@@ -2,7 +2,7 @@
 #include <efi.h>
 
 #include "acpi.h"
-#include "lapic.h"
+#include "apic.h"
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
@@ -64,7 +64,7 @@ static int ACPI_parse_MADT() {
         switch (curr->type) {
             case MADT_ENTRY_LAPIC:
                 acpi_madt_lapic_t* curr_lapic = (void*)curr;
-                kernel_log("Local APIC %d", curr_lapic->apic_id);
+                lapic_initialise(get_vaddr(madt->lapic_paddr), curr_lapic);
                 break;
             case MADT_ENTRY_IOAPIC:
                 acpi_madt_ioapic_t* curr_ioapic = (void*)curr;

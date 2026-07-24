@@ -4,6 +4,9 @@
 
 #include "acpi.h"
 
+#define LAPIC_DELIVERY_INIT 5
+#define LAPIC_DELIVERY_SIPI 6
+
 typedef struct {
     uint32_t reg;
     uint32_t:32;
@@ -13,36 +16,53 @@ typedef struct {
 
 typedef struct {
     union {
-        uint32_t reg1;
+        uint32_t raw;
         struct {
             uint32_t vector:8;
             uint32_t delivery_mode:3;
             uint32_t logical_dest:1;
             uint32_t phase:1;
             uint32_t:1;
-            uint32_t clear_init_deassert:1;
-            uint32_t set_init_deassert:1;
+            uint32_t clear_for_init_deassert:1;
+            uint32_t set_for_init_deassert:1;
             uint32_t dest_type:3;
             uint32_t:12;
         };
-    };
+    } reg1;
 
     uint32_t:32;
     uint32_t:32;
     uint32_t:32;
 
     union {
-        uint32_t reg2;
+        uint32_t raw;
         struct {
             uint32_t:24;
             uint32_t ap_id:8;
         };
-    };
+    } reg2;
 
     uint32_t:32;
     uint32_t:32;
     uint32_t:32;
 } lapic_icr_t;
+
+typedef struct {
+    union {
+        uint32_t raw;
+        struct {
+            uint32_t spurious_int_vector:8;
+            uint32_t apic_enable:1;
+            uint32_t:3;
+            uint32_t eoi_no_broadcast:1;
+            uint32_t:19;
+        };
+    } reg;
+
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
+} lapic_sivr_t;
 
 typedef struct {
     uint64_t:64;
@@ -71,7 +91,7 @@ typedef struct {
     lapic_reg_t rrd;
     lapic_reg_t ldr;
     lapic_reg_t dfr;
-    lapic_reg_t sivr;
+    lapic_sivr_t sivr;
 
     lapic_reg_t isr[8];
     lapic_reg_t tmr[8];
@@ -101,4 +121,6 @@ typedef struct {
     lapic_reg_t rsvd2[5];
 } lapic_regs_t;
 
-int lapic_initialise(acpi_madt_t* madt);
+void __attribute__((naked, section(".ap_trampoline"))) ap_trampoline();
+
+int lapic_initialise(volatile lapic_regs_t* lapic_regs, volatile acpi_madt_lapic_t* lapic);

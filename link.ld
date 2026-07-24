@@ -7,6 +7,7 @@ SECTIONS {
 
     .text : ALIGN(0x1000) {
         _code = .;
+        *(.ap_trampoline)
         *(.text)
         *(.rodata*)
     } > ROM
