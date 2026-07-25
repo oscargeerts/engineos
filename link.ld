@@ -1,13 +1,14 @@
 ENTRY(kernel_main)
 
-MEMORY {ROM (rwx): ORIGIN = 0xffffffff80000000, LENGTH = 2048M}
+MEMORY {ROM (rx): ORIGIN = 0xffffffff80000000, LENGTH = 2048M}
 
 SECTIONS {
     . = 0xffffffff80000000;
 
     .text : ALIGN(0x1000) {
         _code = .;
-        *(.ap_trampoline)
+        *(.text_lowmem)
+        *(.data_lowmem)
         *(.text)
         *(.rodata*)
     } > ROM

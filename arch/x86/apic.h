@@ -95,10 +95,22 @@ typedef struct {
 
     lapic_reg_t isr[8];
     lapic_reg_t tmr[8];
+    lapic_reg_t irr[8];
 
     lapic_reg_t error_status;
 
-    lapic_reg_t rsvd[6];
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
 
     lapic_reg_t lvt_cmci;
 
@@ -114,13 +126,29 @@ typedef struct {
     lapic_reg_t timer_init_count;
     lapic_reg_t timer_curr_count;
 
-    lapic_reg_t rsvd1[4];
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
 
     lapic_reg_t timer_div_config;
 
-    lapic_reg_t rsvd2[5];
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
+    uint64_t:64;
 } lapic_regs_t;
 
-void __attribute__((naked, section(".ap_trampoline"))) ap_trampoline();
+void __attribute__((section(".text_lowmem"))) ap_trampoline();
 
 int lapic_initialise(volatile lapic_regs_t* lapic_regs, volatile acpi_madt_lapic_t* lapic);

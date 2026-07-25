@@ -9,9 +9,9 @@
 #include "../../kernel/debug.h"
 #include "../../kernel/memory.h"
 
-void __attribute__((naked, section(".ap_trampoline"))) ap_trampoline() {
+void __attribute__((naked, section(".text_lowmem"))) ap_trampoline() {
     __asm__ volatile(
-        "mov eax, 0x12345678;"
+        "hlt;"
         "1:jmp 1b;"
     );
 }
