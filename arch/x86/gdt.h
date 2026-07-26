@@ -95,4 +95,6 @@ typedef struct __attribute__((packed)) {
     uint16_t iopb;
 } tss_t;
 
+extern gdtr_t gdtr;
+
 void GDT_initialise();

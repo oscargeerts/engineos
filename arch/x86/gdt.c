@@ -15,6 +15,8 @@ static __attribute__((section(".data_lowmem"), aligned(GDT_ALIGNMENT))) gdt_entr
 static __attribute__((section(".data_lowmem"), aligned(TSS_ALIGNMENT))) tss_t tss;
 static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t interrupt_stack[PAGE_SIZE_2MB];
 
+gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
+
 static void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags) {
     *entry = (gdt_entry_t){
         .limit_low = limit & 0xffff,
@@ -48,8 +50,6 @@ void GDT_initialise() {
     GDT_load_entry(gdt + 4, 0, 0xfffff, GDT_ACCESS_USER_CS, GDT_FLAGS_USER_CS);
     // Task state segment
     GDT_load_system_entry((gdt_system_entry_t*)(gdt + 5), &tss, sizeof(tss) - 1, GDT_ACCESS_TSS, GDT_FLAGS_TSS);
-
-    gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
 
     tss.rsp0 = interrupt_stack + PAGE_SIZE_2MB;
 

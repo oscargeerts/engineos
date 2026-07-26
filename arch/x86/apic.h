@@ -8,6 +8,11 @@
 #define LAPIC_DELIVERY_SIPI 6
 
 typedef struct {
+    uint32_t pml4t;
+    uint32_t gdtr;
+} ap_info_t;
+
+typedef struct {
     uint32_t reg;
     uint32_t:32;
     uint32_t:32;
@@ -149,6 +154,8 @@ typedef struct {
     uint64_t:64;
 } lapic_regs_t;
 
-void __attribute__((section(".text_lowmem"))) ap_trampoline();
+extern uint16_t ap_info_paddr;
+
+void ap_info_initialise();
 
 int lapic_initialise(volatile lapic_regs_t* lapic_regs, volatile acpi_madt_lapic_t* lapic);

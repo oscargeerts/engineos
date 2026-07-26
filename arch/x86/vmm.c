@@ -16,6 +16,8 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_m
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
 
+__attribute__((aligned(PT_SIZE))) pt_entry_t kernel_pml4t[PT_ENTRIES];
+
 void PF_handler(pf_err_code_t err) {
     vaddr_t vaddr;
     __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
@@ -105,7 +107,6 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_fram
 }
 
 int VMM_initialise() {
-    static __attribute__((aligned(PT_SIZE))) pt_entry_t init_pml4t[PT_ENTRIES];
     static __attribute__((aligned(PT_SIZE))) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
 
     kernel_log("VMM: Initialising...");
@@ -115,17 +116,17 @@ int VMM_initialise() {
 
     // Move page tables from low virtual memory to higher half
     vaddr_t kernel_base = {.raw = VMM_KERNEL_BASE_ADDR};
-    memcpy(init_pml4t, pml4t, PT_SIZE);
+    memcpy(kernel_pml4t, pml4t, PT_SIZE);
     memcpy(init_kernel_pdpt, (void*)(pml4t[kernel_base.pml4].raw & PT_ENTRY_ADDR_MASK), PT_SIZE);
-    init_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_kernel(init_kernel_pdpt) >> 12, .p = 1, .rw = 1};
+    kernel_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_kernel(init_kernel_pdpt) >> 12, .p = 1, .rw = 1};
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    VMM_remap_phys_mem(init_pml4t, (vaddr_t)VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
+    VMM_remap_phys_mem(kernel_pml4t, (vaddr_t)VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
 
     // Replace old page tables with new and remove initial identity mapping
-    __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_kernel(init_pml4t)));
-    init_pml4t[0] = (pt_entry_t){};
+    __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_kernel(kernel_pml4t)));
+    kernel_pml4t[0] = (pt_entry_t){};
 
     kernel_log("VMM: Initialised.");
     return 0;

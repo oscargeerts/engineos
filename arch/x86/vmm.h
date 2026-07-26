@@ -90,6 +90,8 @@ typedef union {
     };
 } vaddr_t;
 
+extern pt_entry_t kernel_pml4t[PT_ENTRIES];
+
 void PF_handler(pf_err_code_t err);
 
 void* get_vaddr_kernel(uint64_t paddr);

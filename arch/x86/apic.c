@@ -3,17 +3,21 @@
 #include "apic.h"
 #include "acpi.h"
 #include "asm.h"
+#include "gdt.h"
 #include "time.h"
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/memory.h"
 
-void __attribute__((naked, section(".text_lowmem"))) ap_trampoline() {
-    __asm__ volatile(
-        "hlt;"
-        "1:jmp 1b;"
-    );
+extern void ap_trampoline();
+
+static __attribute__((section(".data_lowmem"))) ap_info_t ap_info;
+uint16_t ap_info_paddr;
+
+void ap_info_initialise() {
+    ap_info = (ap_info_t){.gdtr = get_paddr_kernel(&gdtr), .pml4t = get_paddr_kernel(kernel_pml4t)};
+    ap_info_paddr = (uint16_t)get_paddr_kernel(&ap_info);
 }
 
 int lapic_initialise(volatile lapic_regs_t* lapic_regs, volatile acpi_madt_lapic_t* lapic) {

@@ -59,6 +59,8 @@ static int ACPI_get_XSDT() {
 static int ACPI_parse_MADT() {
     kernel_log("ACPI: Parsing MADT...");
 
+    ap_info_initialise();
+
     acpi_madt_field_hdr_t* start = (void*)(madt + 1);
     acpi_madt_field_hdr_t* end = (void*)madt + madt->hdr.length;
     for (acpi_madt_field_hdr_t* curr = start; curr < end; curr = (void*)curr + curr->len) {
