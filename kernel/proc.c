@@ -84,7 +84,7 @@ static void proc_free(pcb_t* pcb) {
     // Free all page tables including PML4T
     pt_entry_t* free_pml4t = pcb->pml4t;
     VMM_unmap_region((vaddr_t)NULL, (vaddr_t)(VMM_PHYS_MEM_BASE-1));
-    set_pml4t(curr_proc->pml4t);
+    set_pml4t(get_vaddr((uint64_t)curr_proc->pml4t));
     VMM_free_pages_kernelmode(free_pml4t, 1, PAGE_SIZE_4KB);
 }
 

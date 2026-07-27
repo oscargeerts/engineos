@@ -6,11 +6,11 @@ SECTIONS {
     . = 0xffffffff80000000;
 
     .text : ALIGN(0x1000) {
-        _code = .;
         *(.text_lowmem)
         . = ALIGN(0x1000);
         *(.data_lowmem)
         . = ALIGN(0x1000);
+        _code = .;
         *(.text)
         *(.rodata*)
     } > ROM
