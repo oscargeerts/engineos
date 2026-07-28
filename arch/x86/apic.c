@@ -1,10 +1,8 @@
-#include <stdint.h>
+#include <stddef.h>
 
 #include "apic.h"
 #include "acpi.h"
 #include "asm.h"
-#include "gdt.h"
-#include "time.h"
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
@@ -12,12 +10,8 @@
 
 extern void ap_trampoline();
 
-static __attribute__((section(".data_lowmem"))) ap_info_t ap_info;
-uint16_t ap_info_paddr;
-
-void ap_info_initialise() {
-    ap_info = (ap_info_t){.gdtr = get_paddr_kernel(&gdtr), .pml4t = get_paddr_kernel(kernel_pml4t)};
-    ap_info_paddr = (uint16_t)get_paddr_kernel(&ap_info);
+void ap_start() {
+    spin_while(1);
 }
 
 int lapic_initialise(volatile lapic_regs_t* lapic_regs, volatile acpi_madt_lapic_t* lapic) {
@@ -31,21 +25,21 @@ int lapic_initialise(volatile lapic_regs_t* lapic_regs, volatile acpi_madt_lapic
 
     paddr_t trampoline_vector = get_paddr_kernel(ap_trampoline) >> 12;
 
-    lapic_regs->icr.reg2.ap_id = lapic->apic_id;
-    lapic_regs->icr.reg1 = (lapic_icr_t){
-        .reg1.delivery_mode = LAPIC_DELIVERY_INIT,
-        .reg1.clear_for_init_deassert = 1,
-        .reg1.set_for_init_deassert = 0,
-    }.reg1;
+    lapic_regs->icr2.ap_id = lapic->apic_id;
+    lapic_regs->icr1 = (lapic_icr1_t){
+        .delivery_mode = LAPIC_DELIVERY_INIT,
+        .clear_for_init_deassert = 1,
+        .set_for_init_deassert = 0,
+    };
     spin_while(lapic_regs->rrd.reg >> 12 & 1);
 
-    lapic_regs->icr.reg2.ap_id = lapic->apic_id;
-    lapic_regs->icr.reg1 = (lapic_icr_t){
-        .reg1.vector = trampoline_vector,
-        .reg1.delivery_mode = LAPIC_DELIVERY_SIPI,
-        .reg1.clear_for_init_deassert = 1,
-        .reg1.set_for_init_deassert = 0,
-    }.reg1;
+    lapic_regs->icr2.ap_id = lapic->apic_id;
+    lapic_regs->icr1 = (lapic_icr1_t){
+        .vector = trampoline_vector,
+        .delivery_mode = LAPIC_DELIVERY_SIPI,
+        .clear_for_init_deassert = 1,
+        .set_for_init_deassert = 0,
+    };
     spin_while(lapic_regs->rrd.reg >> 12 & 1);
 
     return 0;

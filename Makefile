@@ -70,7 +70,7 @@ KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 
 KERNEL_LDFLAGS := -T $(KERNEL_LDSCRIPT) -nostdlib
 
-KERNEL_ASMFLAGS := -f elf64
+KERNEL_ASMFLAGS := -f elf64 -g -F dwarf
 
 UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 			   -fno-common -fno-strict-aliasing -fwrapv -fshort-wchar \

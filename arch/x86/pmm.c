@@ -22,6 +22,8 @@ static size_t PMM_get_contiguous_frames(size_t n, size_t alignment);
 
 static size_t PMM_get_total_frames(boot_info_t* boot_info);
 
+static void PMM_allocate_frame_bitmap(boot_info_t* boot_info);
+
 static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry);
 static int PMM_parse_EFI_memory_map(boot_info_t* boot_info);
 
@@ -163,7 +165,7 @@ static size_t PMM_get_total_frames(boot_info_t* boot_info) {
     return max_paddr >> 12;
 }
 
-static int PMM_allocate_frame_bitmap(boot_info_t* boot_info) {
+static void PMM_allocate_frame_bitmap(boot_info_t* boot_info) {
     kernel_log("PMM: Allocating allocation frame bitmap...");
     efi_mmap_t* memory_map = &boot_info->memory_map;
 
@@ -184,11 +186,10 @@ static int PMM_allocate_frame_bitmap(boot_info_t* boot_info) {
 
         PMM_state.frame_bitmap = get_vaddr_kernel(base);
         kernel_log("PMM: Memory frame allocation bitmap allocated at %x.", PMM_state.frame_bitmap);
-        return 0;
+        return;
     }
 
-    kernel_log("PMM: Fatal: Could not allocate memory frame allocation bitmap; out of memory.");
-    return -1;
+    panic("PMM: Fatal: Could not allocate memory frame allocation bitmap; out of memory.");
 }
 
 static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry) {

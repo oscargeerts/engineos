@@ -554,7 +554,7 @@ static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size) {
         memset(load_addr, 0, curr_phdr->memsz);
         memcpy(load_addr, file_addr, curr_phdr->filesz);
 
-        size_t limit = (size_t)load_addr + curr_phdr->memsz - VMM_KERNEL_BASE_ADDR;
+        size_t limit = (size_t)load_addr + curr_phdr->memsz;
         max_addr = (limit > max_addr) ? limit : max_addr;
     }
 
@@ -562,6 +562,6 @@ static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size) {
     uefi_log("UEFI: Loaded kernel at %x (entry point at %x).", VMM_KERNEL_BASE_ADDR, hdr->pentry_offset);
 #endif
 
-    *kernel_loaded_size = max_addr;
+    *kernel_loaded_size = max_addr - VMM_KERNEL_BASE_ADDR;
     return (void*)hdr->pentry_offset;
 }

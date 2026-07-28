@@ -2,12 +2,6 @@
 %define PT_SIZE 0x1000
 %define PT_ENTRIES 0x200
 
-; Pointers
-%define PML4T_ADDR 0x1000
-%define PDPT1_ADDR 0x2000
-%define PDPT2_ADDR 0x3000
-%define GDT_ADDR 0x4000
-
 [bits 16]
 [section .text_lowmem]
 [global ap_trampoline]
@@ -17,20 +11,19 @@ ap_trampoline:
     mov ss, ax
     mov es, ax
 
-    mov ax, PML4T_ADDR              ; Set cr3 to highest level page table
+    mov ax, ap_pml4t                ; Set cr3 to highest level page table
     mov cr3, eax
 
-    ;mov eax, cr4                    ; DE, PAE, MSE, PGE, OSFXSR, OSXMMEXCPT, PCIDE, OSXSAVE
-    ;or eax, 0x606e8
-    ;mov cr4, eax
+    mov eax, 0x606e8                ; DE, PAE, MSE, PGE, OSFXSR, OSXMMEXCPT, PCIDE, OSXSAVE
+    mov cr4, eax
+
+    mov eax, 0x80010013             ; PE, MP, ET, WP, PG
+    mov cr0, eax
 
     mov ecx, 0xc0000080             ; EFER.SCE, EFER.LME, EFER.LMA, EFER.NXE
     rdmsr
     mov ax, 0xd01
     wrmsr
-
-    cli
-    hlt
 
     mov ecx, 0x277                  ; Set PAT[6] to specify write combining
     rdmsr
@@ -43,25 +36,44 @@ ap_trampoline:
     or al, 7
     xsetbv
 
-    jmp $
-    times 0x1000 - ($-$$) db 0
+    CODE_SEG equ code_desc - ap_gdt
+    DATA_SEG equ data_desc - ap_gdt
+
+    cli
+    lgdt [ap_gdtr]
+    jmp CODE_SEG:start_long_mode
+
+[bits 64]
+[extern ap_start]
+start_long_mode:
+    mov ax, DATA_SEG
+    mov ss, ax
+
+    jmp ap_start
 
 [section .data_lowmem]
-ap_pml4t:                           ; 0x1000
-dq 0x2003
-times PT_ENTRIES - 2 dq 0
-dq 0x3003
+alignb 0x1000
 
+[global ap_pml4t:data PT_SIZE]
+ap_pml4t:                           ; 0x1000
+dq ap_pdpt_low + 0x3
+times PT_ENTRIES - 2 dq 0
+dq ap_pdpt_high + 0x3
+
+[global ap_pdpt_low:data PT_SIZE]
 ap_pdpt_low:                        ; 0x2000
 dq 0x183
-times PT_ENTRIES - 1 dq 0
+dq 0x40000183
+times PT_ENTRIES - 2 dq 0
 
+[global ap_pdpt_high:data PT_SIZE]
 ap_pdpt_high:                       ; 0x3000
 times PT_ENTRIES - 2 dq 0
 dq 0x183
 dq 0x40000183
 
-ap_gdt:                             ; 0x4000 Global descriptor table
+[global ap_gdt:data (ap_gdtr - ap_gdt)]
+ap_gdt:                             ; 0x4000
 null_desc:
     dq 0
 code_desc:
@@ -74,7 +86,12 @@ code_desc:
 data_desc:
     dw 0xffff                       ; First 16 bits of limit
     dw 0x0000                       ; First 24 bits of base
-    db 0x00                         ; ^ 
+    db 0x00                         ; ^
     db 0b10010011                   ; Present, Privilege, Type, Type flags
     db 0b11001111                   ; Other, final 4 bits of limit
     db 0
+[global ap_gdtr:data (ap_gdtr_end - ap_gdtr)]
+ap_gdtr:
+dw ap_gdtr - ap_gdt - 1             ; sizeof(ap_gdt) - 1
+dd ap_gdt
+ap_gdtr_end:

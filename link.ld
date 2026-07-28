@@ -1,8 +1,21 @@
 ENTRY(kernel_main)
 
-MEMORY {ROM (rx): ORIGIN = 0xffffffff80000000, LENGTH = 2048M}
+MEMORY {
+    LOWMEM (rx): ORIGIN = 0x0, LENGTH = 1M
+    ROM (rx): ORIGIN = 0xffffffff80100000, LENGTH = 2047M
+}
 
 SECTIONS {
+    . = 0x0;
+
+    .text_lowmem : ALIGN(0x1000) {
+        *(.text_lowmem)
+    } > LOWMEM
+
+    .data_lowmem : ALIGN(0x1000) {
+        *(.data_lowmem)
+    } > LOWMEM
+
     . = 0xffffffff80000000;
 
     .text : ALIGN(0x1000) {

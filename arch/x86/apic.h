@@ -19,38 +19,28 @@ typedef struct {
     uint32_t:32;
 } lapic_reg_t;
 
-typedef struct {
-    union {
-        uint32_t raw;
-        struct {
-            uint32_t vector:8;
-            uint32_t delivery_mode:3;
-            uint32_t logical_dest:1;
-            uint32_t phase:1;
-            uint32_t:1;
-            uint32_t clear_for_init_deassert:1;
-            uint32_t set_for_init_deassert:1;
-            uint32_t dest_type:3;
-            uint32_t:12;
-        };
-    } reg1;
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t vector:8;
+        uint32_t delivery_mode:3;
+        uint32_t logical_dest:1;
+        uint32_t phase:1;
+        uint32_t:1;
+        uint32_t clear_for_init_deassert:1;
+        uint32_t set_for_init_deassert:1;
+        uint32_t dest_type:3;
+        uint32_t:12;
+    };
+} lapic_icr1_t;
 
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
-
-    union {
-        uint32_t raw;
-        struct {
-            uint32_t:24;
-            uint32_t ap_id:8;
-        };
-    } reg2;
-
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
-} lapic_icr_t;
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t:24;
+        uint32_t ap_id:8;
+    };
+} lapic_icr2_t;
 
 typedef struct {
     union {
@@ -119,7 +109,15 @@ typedef struct {
 
     lapic_reg_t lvt_cmci;
 
-    lapic_icr_t icr;
+    lapic_icr1_t icr1;
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
+
+    lapic_icr2_t icr2;
+    uint32_t:32;
+    uint32_t:32;
+    uint32_t:32;
 
     lapic_reg_t lvt_timer;
     lapic_reg_t lvt_thermal_sensors;
@@ -154,8 +152,6 @@ typedef struct {
     uint64_t:64;
 } lapic_regs_t;
 
-extern uint16_t ap_info_paddr;
-
-void ap_info_initialise();
+void ap_start();
 
 int lapic_initialise(volatile lapic_regs_t* lapic_regs, volatile acpi_madt_lapic_t* lapic);
