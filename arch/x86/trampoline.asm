@@ -14,16 +14,18 @@ ap_trampoline:
     mov ax, ap_pml4t                ; Set cr3 to highest level page table
     mov cr3, eax
 
-    mov eax, 0x606e8                ; DE, PAE, MSE, PGE, OSFXSR, OSXMMEXCPT, PCIDE, OSXSAVE
+    mov eax, cr4                    ; DE, PAE, MSE, PGE, OSFXSR, OSXMMEXCPT, OSXSAVE
+    or eax, 0x406e8
     mov cr4, eax
-
-    mov eax, 0x80010013             ; PE, MP, ET, WP, PG
-    mov cr0, eax
 
     mov ecx, 0xc0000080             ; EFER.SCE, EFER.LME, EFER.LMA, EFER.NXE
     rdmsr
     mov ax, 0xd01
     wrmsr
+
+    mov eax, cr0                    ; PE, MP, ET, NE, WP, PG
+    or eax, 0x80010033
+    mov cr0, eax
 
     mov ecx, 0x277                  ; Set PAT[6] to specify write combining
     rdmsr
@@ -64,7 +66,9 @@ dq ap_pdpt_high + 0x3
 ap_pdpt_low:                        ; 0x2000
 dq 0x183
 dq 0x40000183
-times PT_ENTRIES - 2 dq 0
+dq 0x80000183
+dq 0xc0000183
+times PT_ENTRIES - 4 dq 0
 
 [global ap_pdpt_high:data PT_SIZE]
 ap_pdpt_high:                       ; 0x3000

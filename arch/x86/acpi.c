@@ -85,6 +85,8 @@ static int ACPI_parse_MADT() {
         }
     }
 
+    ap_start();
+
     return 0;
 }
 

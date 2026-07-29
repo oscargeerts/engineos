@@ -10,7 +10,24 @@
 
 extern void ap_trampoline();
 
+static inline size_t lapic_id() {
+    uint32_t eax, ebx, ecx, edx;
+    cpuid(1, &eax, &ebx, &ecx, &edx);
+    return ebx >> 24;
+}
+
 void ap_start() {
+    static volatile size_t ap_done = 0;
+
+    size_t id = lapic_id();
+    spin_while(ap_done != (1ull << id) - 1);
+
+    kernel_log("AP %d has arrived!", id);
+    ap_done |= 1 << id;
+    spin_while(ap_done != 0xffff);
+
+    if (id == 0) return;
+
     spin_while(1);
 }
 

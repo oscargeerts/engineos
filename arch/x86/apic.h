@@ -4,6 +4,8 @@
 
 #include "acpi.h"
 
+#define MSR_LAPIC_BASE 0x1b
+
 #define LAPIC_DELIVERY_INIT 5
 #define LAPIC_DELIVERY_SIPI 6
 
