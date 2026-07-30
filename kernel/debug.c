@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdarg.h>
 
@@ -14,6 +15,9 @@ static void debug_log_output(char chr);
 void debug_log_printf(const char* fmt, ...) {
     if (*fmt == '\0') return;
 
+    static bool lock = 0;
+    spin_while(__atomic_test_and_set(&lock, __ATOMIC_RELAXED));
+
     va_list args;
     va_start(args, fmt);
 
@@ -27,6 +31,8 @@ void debug_log_printf(const char* fmt, ...) {
         if (buf[i] == '\n') debug_log_time();
     }
     debug_log_output('\n');
+
+    __atomic_clear(&lock, __ATOMIC_RELAXED);
 }
 
 static void debug_log_time() {

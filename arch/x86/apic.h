@@ -6,6 +6,9 @@
 
 #define MSR_LAPIC_BASE 0x1b
 
+#define INIT_NO_DEASSERT 0b01
+#define INIT_DEASSERT 0b10
+
 #define LAPIC_DELIVERY_INIT 5
 #define LAPIC_DELIVERY_SIPI 6
 
@@ -29,8 +32,7 @@ typedef union {
         uint32_t logical_dest:1;
         uint32_t phase:1;
         uint32_t:1;
-        uint32_t clear_for_init_deassert:1;
-        uint32_t set_for_init_deassert:1;
+        uint32_t init_deassert:2;
         uint32_t dest_type:3;
         uint32_t:12;
     };
@@ -156,4 +158,4 @@ typedef struct {
 
 void ap_start();
 
-int lapic_initialise(volatile lapic_regs_t* lapic_regs, volatile acpi_madt_lapic_t* lapic);
+int lapic_initialise(volatile lapic_regs_t* lapic_regs, acpi_madt_lapic_t* lapic);

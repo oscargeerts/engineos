@@ -12,7 +12,15 @@ size_t system_clock_ms() {
 }
 
 void sleep_ms(size_t ms) {
-    sleep_ns(ms*1000000);
+    size_t start = TSC_read();
+    size_t end = start + (ms * TSC_frequency) / 1000;
+    spin_while(TSC_read() < end);
+}
+
+void sleep_us(size_t us) {
+    size_t start = TSC_read();
+    size_t end = start + (us * TSC_frequency) / 1000000;
+    spin_while(TSC_read() < end);
 }
 
 void sleep_ns(size_t ns) {

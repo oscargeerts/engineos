@@ -16,13 +16,9 @@ SECTIONS {
         *(.data_lowmem)
     } > LOWMEM
 
-    . = 0xffffffff80000000;
+    . = 0xffffffff80100000;
 
     .text : ALIGN(0x1000) {
-        *(.text_lowmem)
-        . = ALIGN(0x1000);
-        *(.data_lowmem)
-        . = ALIGN(0x1000);
         _code = .;
         *(.text)
         *(.rodata*)
