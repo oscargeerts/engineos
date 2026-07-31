@@ -42,23 +42,23 @@ void ap_start() {
 int lapic_initialise(volatile lapic_regs_t* lapic_regs, acpi_madt_lapic_t* lapic) {
     kernel_log("APIC: Initialising Local APIC %d", lapic->apic_id);
 
-    if (lapic->apic_id == lapic_regs->id.reg) {
-        lapic_regs->sivr.reg = (lapic_sivr_t){.reg.spurious_int_vector = 0xff, .reg.apic_enable = 1}.reg;
-        lapic_regs->tpr.reg = 0;
+    if (lapic->apic_id == lapic_regs->id) {
+        //lapic_regs->sivr = (lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1};
+        lapic_regs->tpr = 0;
         return 0;
     }
 
     lapic_regs->icr2.ap_id = lapic->apic_id;
     lapic_regs->icr1 = (lapic_icr1_t){.delivery_mode = LAPIC_DELIVERY_INIT, .init_deassert = INIT_NO_DEASSERT};
     sleep_us(100);
-    spin_while(lapic_regs->rrd.reg >> 12 & 1);
+    spin_while(lapic_regs->rrd >> 12 & 1);
 
     paddr_t vector = get_paddr_kernel(ap_trampoline) >> 12;
     for (size_t i = 0; i < 2; i++) {
         lapic_regs->icr2.ap_id = lapic->apic_id;
         lapic_regs->icr1 = (lapic_icr1_t){.vector = vector, .delivery_mode = LAPIC_DELIVERY_SIPI, .init_deassert = INIT_NO_DEASSERT};
         sleep_us(200);
-        spin_while(lapic_regs->rrd.reg >> 12 & 1);
+        spin_while(lapic_regs->rrd >> 12 & 1);
     }
 
     return 0;

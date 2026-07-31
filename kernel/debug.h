@@ -43,6 +43,7 @@ static inline void __void_args(const char* format, ...) {return;}
     } \
 } while (0)
 
+#define PAD_BYTES(bytes) _BitInt(bytes*8):(bytes*8)
 
 #define FOR_ALL_GP_REGS(DO) \
     DO(rax) \

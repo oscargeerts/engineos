@@ -4,6 +4,8 @@
 
 #include "acpi.h"
 
+#include "../../kernel/debug.h"
+
 #define MSR_LAPIC_BASE 0x1b
 
 #define INIT_NO_DEASSERT 0b01
@@ -12,17 +14,7 @@
 #define LAPIC_DELIVERY_INIT 5
 #define LAPIC_DELIVERY_SIPI 6
 
-typedef struct {
-    uint32_t pml4t;
-    uint32_t gdtr;
-} ap_info_t;
-
-typedef struct {
-    uint32_t reg;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
-} lapic_reg_t;
+#define LAPIC_REG(type_and_name) type_and_name; PAD_BYTES(12)
 
 typedef union {
     uint32_t raw;
@@ -46,114 +38,68 @@ typedef union {
     };
 } lapic_icr2_t;
 
-typedef struct {
-    union {
-        uint32_t raw;
-        struct {
-            uint32_t spurious_int_vector:8;
-            uint32_t apic_enable:1;
-            uint32_t:3;
-            uint32_t eoi_no_broadcast:1;
-            uint32_t:19;
-        };
-    } reg;
-
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t spurious_int_vector:8;
+        uint32_t apic_enable:1;
+        uint32_t:3;
+        uint32_t eoi_no_broadcast:1;
+        uint32_t:19;
+    };
 } lapic_sivr_t;
 
 typedef struct {
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
+    PAD_BYTES(0x20);
 
-    lapic_reg_t id;
-    lapic_reg_t version;
+    LAPIC_REG(uint32_t id);
+    LAPIC_REG(uint32_t version);
 
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
+    PAD_BYTES(0x40);
 
-    lapic_reg_t tpr;
-    lapic_reg_t apr;
-    lapic_reg_t ppr;
+    LAPIC_REG(uint32_t tpr);
+    LAPIC_REG(uint32_t apr);
+    LAPIC_REG(uint32_t ppr);
 
-    lapic_reg_t eoi;
+    LAPIC_REG(uint32_t eoi);
 
-    lapic_reg_t rrd;
-    lapic_reg_t ldr;
-    lapic_reg_t dfr;
-    lapic_sivr_t sivr;
+    LAPIC_REG(uint32_t rrd);
+    LAPIC_REG(uint32_t ldr);
+    LAPIC_REG(uint32_t dfr);
+    LAPIC_REG(lapic_sivr_t sivr);
 
-    lapic_reg_t isr[8];
-    lapic_reg_t tmr[8];
-    lapic_reg_t irr[8];
+    _BitInt(256) isr;
+    PAD_BYTES(0x60);
+    _BitInt(256) tmr;
+    PAD_BYTES(0x60);
+    _BitInt(256) irr;
+    PAD_BYTES(0x60);
 
-    lapic_reg_t error_status;
+    LAPIC_REG(uint32_t error_status);
 
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
+    PAD_BYTES(0x60);
 
-    lapic_reg_t lvt_cmci;
+    LAPIC_REG(uint32_t lvt_cmci);
 
-    lapic_icr1_t icr1;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
+    LAPIC_REG(lapic_icr1_t icr1);
 
-    lapic_icr2_t icr2;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
+    LAPIC_REG(lapic_icr2_t icr2);
 
-    lapic_reg_t lvt_timer;
-    lapic_reg_t lvt_thermal_sensors;
-    lapic_reg_t lvt_perf_monitor;
-    lapic_reg_t lvt_lint0;
-    lapic_reg_t lvt_lint1;
-    lapic_reg_t lvt_error;
+    LAPIC_REG(uint32_t lvt_timer);
+    LAPIC_REG(uint32_t lvt_thermal_sensors);
+    LAPIC_REG(uint32_t lvt_perf_monitor);
+    LAPIC_REG(uint32_t lvt_lint0);
+    LAPIC_REG(uint32_t lvt_lint1);
+    LAPIC_REG(uint32_t lvt_error);
 
-    lapic_reg_t timer_init_count;
-    lapic_reg_t timer_curr_count;
+    LAPIC_REG(uint32_t timer_init_count);
+    LAPIC_REG(uint32_t timer_curr_count);
 
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
+    PAD_BYTES(0x40);
 
-    lapic_reg_t timer_div_config;
+    LAPIC_REG(uint32_t timer_div_config);
 
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
-    uint64_t:64;
+    PAD_BYTES(0x50);
 } lapic_regs_t;
 
 void ap_start();
