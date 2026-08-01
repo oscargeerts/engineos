@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "../kernel/debug.h"
+
 #include "../arch/x86/pmm.h"
 
 #define XHC_MAX_PORTS 256
@@ -111,7 +113,9 @@ typedef union {
 
 typedef struct {
     const uint8_t caplength;
-    uint8_t:8;
+
+    PAD_BYTES(0x1);
+
     const uint16_t hciversion;
     const xhc_hcsparams1_t hcsparams1;
     const xhc_hcsparams2_t hcsparams2;
@@ -212,10 +216,7 @@ typedef struct {
 
     xhc_crcr_t crcr;
 
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
+    PAD_BYTES(0x10);
 
     paddr_t dcbaap;
     xhc_config_t config;
@@ -335,7 +336,7 @@ typedef struct {
 
     xhc_portli_usb3_t portli;
 
-    uint32_t:32;
+    PAD_BYTES(0x4);
 } xhc_port_regs_t;
 
 typedef union {
@@ -380,13 +381,8 @@ typedef struct {
 typedef struct {
     uint32_t mfindex:14;
     uint32_t:18;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
-    uint32_t:32;
+
+    PAD_BYTES(0x1c);
 
     xhc_interupt_regs_t irs[];
 } xhc_runtime_regs_t;
@@ -430,10 +426,7 @@ typedef union {
         uint32_t:19;
         uint32_t slot_state:5;
 
-        uint32_t:32;
-        uint32_t:32;
-        uint32_t:32;
-        uint32_t:32;
+        PAD_BYTES(0x10);
     };
 } xhc_slot_ctx_t;
 
@@ -468,9 +461,7 @@ typedef union {
         uint32_t average_trb_length:16;
         uint32_t max_esit_payload_lo:16;
 
-        uint32_t:32;
-        uint32_t:32;
-        uint32_t:32;
+        PAD_BYTES(0xc);
     };
 } xhc_endpoint_ctx_t;
 
@@ -485,11 +476,7 @@ typedef union {
         uint32_t drop_context_flags;
         uint32_t add_context_flags;
 
-        uint32_t:32;
-        uint32_t:32;
-        uint32_t:32;
-        uint32_t:32;
-        uint32_t:32;
+        PAD_BYTES(0x14);
 
         uint32_t configuration_value:8;
         uint32_t interface_number:8;

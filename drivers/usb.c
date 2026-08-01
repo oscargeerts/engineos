@@ -63,10 +63,6 @@ static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
     return get_vaddr(paddr);
 }
 
-// GCC 16 does not respect -fstrict-volatile-bitfields when optimisations are enabled.
-#pragma GCC push_options
-#pragma GCC optimize("O0")
-
 static void xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
     spin_while_timeout(!xhc_opp_regs->usbsts.hch, 100);
@@ -340,5 +336,3 @@ void xhc_initialise(uint8_t bus, uint8_t dev) {
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
 }
-
-#pragma GCC pop_options
