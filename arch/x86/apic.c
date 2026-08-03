@@ -12,29 +12,18 @@
 
 extern void ap_trampoline();
 
-static inline size_t lapic_id() {
-    uint32_t eax, ebx, ecx, edx;
-    cpuid(1, &eax, &ebx, &ecx, &edx);
-    return ebx >> 24;
-}
-
 void ap_start() {
-    static volatile size_t aps_done = 0;
     static volatile paddr_t cr3 = 0;
 
-    size_t id = lapic_id();
-    aps_done |= 1 << id;
-    spin_while(aps_done != 0xffff);
-
-    if (id == 0) {
+    if (lapic_id() == 0) {
         __asm__ volatile("mov rax, cr3" : "=a"(cr3));
         kernel_log("APIC: Initialised all APs.");
         return;
-    } else {
-        spin_while(!cr3);
-        __asm__ volatile("mov cr3, rax" :: "a"(cr3));
-        GDT_initialise();
     }
+
+    spin_while(!cr3);
+    __asm__ volatile("mov cr3, rax" :: "a"(cr3));
+    GDT_initialise();
 
     for(;;) __asm__ volatile("hlt");
 }

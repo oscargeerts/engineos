@@ -4,6 +4,8 @@
 
 #include "acpi.h"
 
+#include "asm.h"
+
 #include "../../kernel/debug.h"
 
 #define MSR_LAPIC_BASE 0x1b
@@ -101,6 +103,12 @@ typedef struct {
 
     PAD_BYTES(0x50);
 } lapic_regs_t;
+
+static inline size_t lapic_id() {
+    uint32_t eax, ebx, ecx, edx;
+    cpuid(1, &eax, &ebx, &ecx, &edx);
+    return ebx >> 24;
+}
 
 void ap_start();
 

@@ -9,6 +9,7 @@
 #include "../kernel/elf.h"
 
 #include "../arch/x86/asm.h"
+#include "../arch/x86/apic.h"
 #include "../arch/x86/vmm.h"
 
 #if ENABLE_LOGGING
@@ -233,7 +234,7 @@ static void ulprintf(const CHAR16* fmt, ...) {
     size_t seconds = time / 1000;
     CHAR16 ms_str[4] = {(time / 100 % 10) + L'0', (time / 10 % 10) + L'0', time % 10 + L'0', L'\0'};
 
-    int len = sprintf(buf, L"[%d.%s] ", seconds, ms_str);
+    int len = sprintf(buf, L"[T%d][%d.%s] ", lapic_id(), seconds, ms_str);
     len += vsprintf(buf + len, fmt, args);
     buf[len] = L'\n';
 
@@ -538,30 +539,25 @@ static void efi_update_virtual_address_map(efi_mmap_t* mmap) {
 #endif
 }
 
-static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size) {
+static void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_size) {
     elf_hdr_t* hdr = (elf_hdr_t*)kernelbuf;
     elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
-    elf_phdr_t* curr_phdr;
 
-    size_t max_addr = 0;
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
-        curr_phdr = phdrs + i;
+        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
 
-        if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
+        void* load_addr = phdrs[i].vaddr;
+        void* file_addr = kernelbuf + phdrs[i].offset;
+        memset(load_addr, 0, phdrs[i].memsz);
+        memcpy(load_addr, file_addr, phdrs[i].filesz);
 
-        void* load_addr = curr_phdr->vaddr;
-        void* file_addr = kernelbuf + curr_phdr->offset;
-        memset(load_addr, 0, curr_phdr->memsz);
-        memcpy(load_addr, file_addr, curr_phdr->filesz);
-
-        size_t limit = (size_t)load_addr + curr_phdr->memsz;
-        max_addr = (limit > max_addr) ? limit : max_addr;
+        size_t limit = (size_t)load_addr + phdrs[i].memsz;
+        *kernel_loaded_size = limit & ~(VMM_KERNEL_BASE_ADDR);
     }
 
 #if QEMU
     uefi_log("UEFI: Loaded kernel at %x (entry point at %x).", VMM_KERNEL_BASE_ADDR, hdr->pentry_offset);
 #endif
 
-    *kernel_loaded_size = max_addr - VMM_KERNEL_BASE_ADDR;
     return (void*)hdr->pentry_offset;
 }

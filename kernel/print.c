@@ -127,10 +127,14 @@ static int sprint_decimal(char* buf, uint64_t n) {
 }
 
 int sprintf(char* buf, const char* fmt, ...) {
-    va_list args;
+    va_list args, args_copy;
     va_start(args, fmt);
 
-    return vsprintf(buf, fmt, args);
+    va_copy(args_copy, args);
+    int len = vsprintf(buf, fmt, args_copy);
+
+    va_end(args);
+    return len;
 }
 
 int vsprintf(char* buf, const char* fmt, va_list args) {

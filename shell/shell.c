@@ -14,6 +14,7 @@
 
 #include "../arch/x86/time.h"
 #include "../arch/x86/syscall.h"
+#include "../arch/x86/vmm.h"
 
 #include "../drivers/ps2.h"
 
@@ -34,11 +35,11 @@ static void sh_draw_frame();
 
 extern font_t* font;
 
-static char vterm_buf[VTERM_BUF_SIZE + VTERM_PADDING];
+static char* vterm_buf = NULL;
 static size_t cursor_idx = 0;
 static size_t cmd_buf_idx = 0;
 
-static char cmd_history[MAX_CMD_LEN * MAX_CMD_HISTORY];
+static char* cmd_history = NULL;
 static size_t cmd_history_size = 0;
 static size_t history_idx = 0;
 
@@ -332,6 +333,11 @@ void sh_main() {
     tty.clear(&tty, framebuffer);
 
     *keyboard.accept_keyboard_input = 1;
+
+    vterm_buf = VMM_alloc_pages((VTERM_BUF_SIZE + VTERM_PADDING) / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);
+    cmd_history = VMM_alloc_pages((MAX_CMD_LEN * MAX_CMD_HISTORY) / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    memset(cmd_history, 0, MAX_CMD_LEN * MAX_CMD_HISTORY);
 
     sh_set_wd("/");
 

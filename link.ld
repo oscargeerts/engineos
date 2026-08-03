@@ -81,11 +81,8 @@ SECTIONS {
         . = ALIGN(0x1000);
     } > ROM
 
-    .lbss : ALIGN(0x1000) {
-        _lbss = .;
-        *(.lbss)
-
-        *(COMMON)
+    .noinit ALIGN(0x1000) (NOLOAD) : {
+        *(.noinit)
     } > ROM
 
     _end = .;

@@ -3,45 +3,52 @@
 #include <stdarg.h>
 
 #include "debug.h"
+#include "memory.h"
 #include "print.h"
 
 #include "../arch/x86/asm.h"
+#include "../arch/x86/apic.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
-static void debug_log_time();
+static void debug_log_header();
 static void debug_log_output(char chr);
 
 void debug_log_printf(const char* fmt, ...) {
     if (*fmt == '\0') return;
 
+    va_list args, args_copy;
+    va_start(args, fmt);
+
     static bool lock = 0;
     spin_while(__atomic_test_and_set(&lock, __ATOMIC_RELAXED));
 
-    va_list args;
-    va_start(args, fmt);
+    char buf[MAX_KERNEL_PRINTF_LEN];
+    memset(buf, 0, sizeof(buf));
 
-    char buf[MAX_KERNEL_PRINTF_LEN] = {};
+    va_copy(args_copy, args);
     int len = 0;
-    len += vsprintf(buf + len, fmt, args);
+    len += vsprintf(buf + len, fmt, args_copy);
 
-    debug_log_time();
+    debug_log_header();
     for (int i = 0; buf[i]; i++) {
         debug_log_output(buf[i]);
-        if (buf[i] == '\n') debug_log_time();
+        if (buf[i] == '\n') debug_log_header();
     }
     debug_log_output('\n');
 
     __atomic_clear(&lock, __ATOMIC_RELAXED);
+
+    va_end(args);
 }
 
-static void debug_log_time() {
+static void debug_log_header() {
     uint64_t time = system_clock_ms();
     uint64_t seconds = time / 1000;
     char ms_str[4] = {(time / 100 % 10) + '0', (time / 10 % 10) + '0', time % 10 + '0', '\0'};
 
     char buf[32] = {};
-    sprintf(buf, "[%d.%s] ", seconds, ms_str);
+    sprintf(buf, "[T%d][%d.%s] ", lapic_id(), seconds, ms_str);
 
     for (int i = 0; buf[i]; i++) {
         debug_log_output(buf[i]);

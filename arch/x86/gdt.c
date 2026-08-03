@@ -13,7 +13,7 @@ static void GDT_load_system_entry(gdt_system_entry_t* entry, void* base, uint32_
 
 static __attribute__((aligned(GDT_ALIGNMENT))) gdt_entry_t gdt[GDT_NUM_ENTRIES];
 static __attribute__((aligned(TSS_ALIGNMENT))) tss_t tss;
-static __attribute__((aligned(PAGE_SIZE_2MB))) uint8_t interrupt_stack[PAGE_SIZE_2MB];
+static __attribute__((section(".noinit"))) uint8_t interrupt_stack[PAGE_SIZE_2MB];
 
 gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
 
