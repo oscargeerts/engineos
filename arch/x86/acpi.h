@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <efi.h>
 
+#define ACPI_MAX_CPUS 256
+
 #define ACPI_XSDT_ENTRY_SIZE 8
 
 #define ACPI_ADDRSPACE_SYSTEM_MEMORY 0

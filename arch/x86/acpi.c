@@ -59,25 +59,28 @@ static int ACPI_get_XSDT() {
 static int ACPI_parse_MADT() {
     kernel_log("ACPI: Parsing MADT...");
 
+    uint8_t lapic_ids[ACPI_MAX_CPUS] = {};
+    size_t num_lapics = 0;
+
     acpi_madt_field_hdr_t* start = (void*)(madt + 1);
     acpi_madt_field_hdr_t* end = (void*)madt + madt->hdr.length;
     for (acpi_madt_field_hdr_t* curr = start; curr < end; curr = (void*)curr + curr->len) {
         switch (curr->type) {
             case MADT_ENTRY_LAPIC:
                 acpi_madt_lapic_t* curr_lapic = (void*)curr;
-                lapic_initialise(get_vaddr(madt->lapic_paddr), curr_lapic);
+                lapic_ids[num_lapics++] = curr_lapic->apic_id;
                 break;
             case MADT_ENTRY_IOAPIC:
                 acpi_madt_ioapic_t* curr_ioapic = (void*)curr;
-                kernel_log("IOAPIC %d %d %x", curr_ioapic->acpi_ioapic_id, curr_ioapic->gsi_base, curr_ioapic->ioapic_addr);
+                (void)curr_ioapic;
                 break;
             case MADT_ENTRY_IOAPIC_OVERRIDE:
                 acpi_madt_ioapic_override_t* curr_ioapic_iso = (void*)curr;
-                kernel_log("IOAPIC ISO %d %d %d %x", curr_ioapic_iso->bus_source, curr_ioapic_iso->irq_source, curr_ioapic_iso->gsi, curr_ioapic_iso->flags);
+                (void)curr_ioapic_iso;
                 break;
             case MADT_ENTRY_LAPIC_NMI:
                 acpi_madt_lapic_nmi_t* curr_lapic_nmi = (void*)curr;
-                kernel_log("LAPIC NMI %d %x %d", curr_lapic_nmi->acpi_proc_id, curr_lapic_nmi->flags, curr_lapic_nmi->local_int_num);
+                (void)curr_lapic_nmi;
                 break;
             default:
                 kernel_log("ACPI: Unhandled MADT entry with type %d", curr->type);
@@ -85,7 +88,7 @@ static int ACPI_parse_MADT() {
         }
     }
 
-    ap_start();
+    lapics_initialise(get_vaddr(madt->lapic_paddr), lapic_ids, num_lapics);
 
     return 0;
 }

@@ -110,6 +110,10 @@ static inline size_t lapic_id() {
     return ebx >> 24;
 }
 
+static inline bool is_bsp() {
+    return !!(MSR_read(MSR_LAPIC_BASE) & (1 << 8));
+}
+
 void ap_start();
 
-int lapic_initialise(volatile lapic_regs_t* lapic_regs, acpi_madt_lapic_t* lapic);
+int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, size_t num_lapics);
