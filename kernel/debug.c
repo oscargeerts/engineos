@@ -20,24 +20,21 @@ void debug_log_printf(const char* fmt, ...) {
     va_list args, args_copy;
     va_start(args, fmt);
 
-    static bool lock = 0;
-    spin_while(__atomic_test_and_set(&lock, __ATOMIC_RELAXED));
+    single_threaded(__ATOMIC_RELAXED) {
+        char buf[MAX_KERNEL_PRINTF_LEN];
+        memset(buf, 0, sizeof(buf));
 
-    char buf[MAX_KERNEL_PRINTF_LEN];
-    memset(buf, 0, sizeof(buf));
+        va_copy(args_copy, args);
+        int len = 0;
+        len += vsprintf(buf + len, fmt, args_copy);
 
-    va_copy(args_copy, args);
-    int len = 0;
-    len += vsprintf(buf + len, fmt, args_copy);
-
-    debug_log_header();
-    for (int i = 0; buf[i]; i++) {
-        debug_log_output(buf[i]);
-        if (buf[i] == '\n') debug_log_header();
+        debug_log_header();
+        for (int i = 0; buf[i]; i++) {
+            debug_log_output(buf[i]);
+            if (buf[i] == '\n') debug_log_header();
+        }
+        debug_log_output('\n');
     }
-    debug_log_output('\n');
-
-    __atomic_clear(&lock, __ATOMIC_RELAXED);
 
     va_end(args);
 }

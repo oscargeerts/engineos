@@ -43,7 +43,19 @@ static inline void __void_args(const char* format, ...) {return;}
     } \
 } while (0)
 
-#define PAD_BYTES(bytes) _BitInt(bytes*8):(bytes*8)
+#define pad_bytes(bytes) _BitInt(bytes*8):(bytes*8)
+
+#define CONCAT(a, b) a##b
+
+#define SINGLE_THREADED_UNIQUE(memorder, id) \
+    static volatile bool CONCAT(lock, id) = 0; \
+    spin_while(__atomic_test_and_set(&CONCAT(lock, id), memorder)); \
+    goto CONCAT(body, id); \
+    while (1) \
+        if (1) {__atomic_clear(&CONCAT(lock, id), memorder); break;} \
+        else CONCAT(body, id):
+
+#define single_threaded(memorder) SINGLE_THREADED_UNIQUE(memorder, __COUNTER__)
 
 #define FOR_ALL_GP_REGS(DO) \
     DO(rax) \

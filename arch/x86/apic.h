@@ -16,7 +16,7 @@
 #define LAPIC_DELIVERY_INIT 5
 #define LAPIC_DELIVERY_SIPI 6
 
-#define LAPIC_REG(type_and_name) type_and_name; PAD_BYTES(12)
+#define LAPIC_REG(type_and_name) type_and_name; pad_bytes(12)
 
 typedef union {
     uint32_t raw;
@@ -52,12 +52,12 @@ typedef union {
 } lapic_sivr_t;
 
 typedef struct {
-    PAD_BYTES(0x20);
+    pad_bytes(0x20);
 
     LAPIC_REG(uint32_t id);
     LAPIC_REG(uint32_t version);
 
-    PAD_BYTES(0x40);
+    pad_bytes(0x40);
 
     LAPIC_REG(uint32_t tpr);
     LAPIC_REG(uint32_t apr);
@@ -71,15 +71,15 @@ typedef struct {
     LAPIC_REG(lapic_sivr_t sivr);
 
     _BitInt(256) isr;
-    PAD_BYTES(0x60);
+    pad_bytes(0x60);
     _BitInt(256) tmr;
-    PAD_BYTES(0x60);
+    pad_bytes(0x60);
     _BitInt(256) irr;
-    PAD_BYTES(0x60);
+    pad_bytes(0x60);
 
     LAPIC_REG(uint32_t error_status);
 
-    PAD_BYTES(0x60);
+    pad_bytes(0x60);
 
     LAPIC_REG(uint32_t lvt_cmci);
 
@@ -97,11 +97,11 @@ typedef struct {
     LAPIC_REG(uint32_t timer_init_count);
     LAPIC_REG(uint32_t timer_curr_count);
 
-    PAD_BYTES(0x40);
+    pad_bytes(0x40);
 
     LAPIC_REG(uint32_t timer_div_config);
 
-    PAD_BYTES(0x50);
+    pad_bytes(0x50);
 } lapic_regs_t;
 
 static inline size_t lapic_id() {
