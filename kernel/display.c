@@ -4,6 +4,7 @@
 #include "display.h"
 #include "debug.h"
 #include "device.h"
+#include "macros.h"
 #include "panic.h"
 #include "proc.h"
 #include "tty.h"

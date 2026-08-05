@@ -6,7 +6,7 @@
 
 #include "asm.h"
 
-#include "../../kernel/debug.h"
+#include "../../kernel/macros.h"
 
 #define MSR_LAPIC_BASE 0x1b
 

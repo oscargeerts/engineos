@@ -3,12 +3,12 @@
 #include "exfat.h"
 
 #include "../kernel/debug.h"
+#include "../kernel/macros.h"
 #include "../kernel/memory.h"
 
 #include "../drivers/nvme.h"
 
 #include "../shell/shell.h"
-#include "../shell/shutils.h"
 
 static int ef_set_partition(uint64_t partition_lba);
 static uint64_t ef_lba_from_cluster(uint64_t cluster);

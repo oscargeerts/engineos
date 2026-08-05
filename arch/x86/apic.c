@@ -50,6 +50,5 @@ int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, siz
     }
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
-
     return 0;
 }

@@ -3,6 +3,7 @@
 #include "ext4.h"
 
 #include "../kernel/debug.h"
+#include "../kernel/macros.h"
 #include "../kernel/memory.h"
 
 #include "../drivers/nvme.h"

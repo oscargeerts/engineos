@@ -7,6 +7,7 @@
 #include "gdt.h"
 
 #include "../../kernel/debug.h"
+#include "../../kernel/macros.h"
 #include "../../kernel/panic.h"
 
 static void PIC_disable();

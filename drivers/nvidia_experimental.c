@@ -3,10 +3,9 @@
 #include "nvidia_experimental.h"
 
 #include "../kernel/debug.h"
-#include "../kernel/kernel.h"
+#include "../kernel/macros.h"
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
-#include "../kernel/print.h"
 
 #include "../arch/x86/vmm.h"
 

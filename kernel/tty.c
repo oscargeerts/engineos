@@ -5,6 +5,7 @@
 #include "debug.h"
 #include "device.h"
 #include "display.h"
+#include "macros.h"
 #include "memory.h"
 #include "panic.h"
 

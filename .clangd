@@ -1,8 +1,9 @@
 CompileFlags:
+  Compiler: x86_64-engineos-gcc
   Add: [
     -xc,
     -fshort-wchar,
-    -std=c23,
+    -std=c2y,
     "-nostdinc",
     "-isystem", "/home/oscar/source/engineos/root/include",
     "-isystem", "/home/oscar/source/engineos/root/include/sys",

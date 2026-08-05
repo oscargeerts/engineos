@@ -11,6 +11,7 @@
 #include "../../kernel/debug.h"
 #include "../../kernel/device.h"
 #include "../../kernel/display.h"
+#include "../../kernel/macros.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/proc.h"
 

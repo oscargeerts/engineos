@@ -1,7 +1,8 @@
-#include <stdint.h>
+#include <stddef.h>
 
 #include "elf.h"
 #include "debug.h"
+#include "macros.h"
 #include "memory.h"
 
 #include "../fs/ext4.h"

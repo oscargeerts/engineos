@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-#include "../kernel/debug.h"
+#include "../kernel/macros.h"
 
 #include "../arch/x86/pmm.h"
 

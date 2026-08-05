@@ -3,11 +3,13 @@
 #include <stdarg.h>
 
 #include "debug.h"
+#include "macros.h"
 #include "memory.h"
 #include "print.h"
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
+#include "../arch/x86/registers.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
@@ -20,7 +22,7 @@ void debug_log_printf(const char* fmt, ...) {
     va_list args, args_copy;
     va_start(args, fmt);
 
-    single_threaded(__ATOMIC_RELAXED) {
+    thread_locked(__ATOMIC_RELAXED) {
         char buf[MAX_KERNEL_PRINTF_LEN];
         memset(buf, 0, sizeof(buf));
 

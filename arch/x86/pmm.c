@@ -7,6 +7,7 @@
 #include "vmm.h"
 
 #include "../../kernel/debug.h"
+#include "../../kernel/macros.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/panic.h"
 

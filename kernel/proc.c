@@ -3,6 +3,7 @@
 #include "proc.h"
 #include "debug.h"
 #include "elf.h"
+#include "macros.h"
 #include "memory.h"
 
 #include "../arch/x86/asm.h"
