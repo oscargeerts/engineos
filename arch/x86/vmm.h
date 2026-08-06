@@ -112,9 +112,9 @@ void VMM_unmap_page(vaddr_t vaddr, page_size_t size);
 void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t vbase, pt_entry_t flags);
 void VMM_unmap_region(vaddr_t vbase, vaddr_t vlimit);
 
-void* VMM_alloc_pages(size_t n, page_size_t size);
+__attribute__((alloc_size(1, 2), alloc_align(2))) void* VMM_alloc_pages(size_t n, page_size_t size);
 void VMM_free_pages(void* base, size_t n, page_size_t size);
-void* VMM_alloc_pages_kernelmode(size_t n, page_size_t size);
+__attribute__((alloc_size(1, 2), alloc_align(2))) void* VMM_alloc_pages_kernelmode(size_t n, page_size_t size);
 void VMM_free_pages_kernelmode(void* base, size_t n, page_size_t size);
 void* VMM_alloc_pages_usermode(size_t n);
 void VMM_free_pages_usermode(void* base, size_t n);

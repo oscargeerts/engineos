@@ -85,7 +85,7 @@ static void proc_free(pcb_t* pcb) {
     // Free all page tables including PML4T
     pt_entry_t* free_pml4t = pcb->pml4t;
     VMM_unmap_region((vaddr_t)NULL, (vaddr_t)(VMM_PHYS_MEM_BASE-1));
-    set_pml4t(get_vaddr((uint64_t)curr_proc->pml4t));
+    set_pml4t(curr_proc->pml4t);
     VMM_free_pages_kernelmode(free_pml4t, 1, PAGE_SIZE_4KB);
 }
 
@@ -122,11 +122,8 @@ static size_t __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, in
         "pushf;"
         "pop %0;"
 
-        "mov rax, cr3;"
-        "mov %1, rax;"
-
-        "jmp %2;"
-        : "=m"(curr_proc->rflags), "=m"(curr_proc->pml4t)
+        "jmp %1;"
+        : "=m"(curr_proc->rflags)
         : "g"(proc_spawn)
         : "rax", "rdi", "rsi", "rdx", "rcx", "r8", "r9"
     );
@@ -134,13 +131,13 @@ static size_t __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, in
 
 static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, int argc, char** argv) {
     pcb_t* new = proc_new_pcb(proc_code, proc_code_size);
-    MSR_write(MSR_KERNEL_GS_BASE, (size_t)new);
-    curr_proc = new;
-
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
-    char** new_argv = proc_populate_argv(new, argc, argv);
+    MSR_write(MSR_KERNEL_GS_BASE, (size_t)new);
+    curr_proc->pml4t = get_pml4t();
+    curr_proc = new;
 
+    char** new_argv = proc_populate_argv(new, argc, argv);
     new->pml4t = VMM_alloc_pml4t();
 
     VMM_map_page(get_paddr(new->proc_code), (vaddr_t)PROC_CODE_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);

@@ -544,15 +544,16 @@ static void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_siz
     elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
 
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
-        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
-
         void* load_addr = phdrs[i].vaddr;
         void* file_addr = kernelbuf + phdrs[i].offset;
-        memset(load_addr, 0, phdrs[i].memsz);
-        memcpy(load_addr, file_addr, phdrs[i].filesz);
 
         size_t limit = (size_t)load_addr + phdrs[i].memsz;
         *kernel_loaded_size = limit & ~(VMM_KERNEL_BASE_ADDR);
+
+        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
+
+        memset(load_addr, 0, phdrs[i].memsz);
+        memcpy(load_addr, file_addr, phdrs[i].filesz);
     }
 
 #if QEMU

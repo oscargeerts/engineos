@@ -287,6 +287,7 @@ void VMM_unmap_region(vaddr_t vbase, vaddr_t vlimit) {
     } while (++curr.pml4 && curr.addr < vlimit.addr);
 }
 
+__attribute__((alloc_size(1, 2), alloc_align(2)))
 void* VMM_alloc_pages(size_t n, page_size_t size) {
     if (curr_proc->pid) return VMM_alloc_pages_usermode(n * size / FRAME_SIZE);
     return VMM_alloc_pages_kernelmode(n, size);
@@ -297,6 +298,7 @@ void VMM_free_pages(void* base, size_t n, page_size_t size) {
     return VMM_free_pages_kernelmode(base, n, size);
 }
 
+__attribute__((alloc_size(1, 2), alloc_align(2)))
 void* VMM_alloc_pages_kernelmode(size_t n, page_size_t size) {
     paddr_t paddr = PMM_alloc_frames_aligned(n * size / FRAME_SIZE, size);
     vaddr_t vaddr = {.ptr = get_vaddr(paddr)};

@@ -58,7 +58,7 @@ __attribute__ ((noreturn)) void shutdown() {
 }
 
 int kernel_main(boot_info_t* boot_info_ptr) {
-    static __attribute__((section(".noinit"))) uint8_t init_stack[PAGE_SIZE_2MB];
+    static __attribute__((noinit)) uint8_t init_stack[PAGE_SIZE_2MB];
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "g"(init_stack + PAGE_SIZE_2MB));
 
     panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
