@@ -5,6 +5,7 @@
 
 #include "debug.h"
 #include "kernel.h"
+#include "macros.h"
 #include "print.h"
 
 __attribute__((noreturn)) void panic(const char* fmt, ...) {

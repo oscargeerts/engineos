@@ -5,9 +5,9 @@
 #include "shell.h"
 #include "shutils.h"
 
-#include "../kernel/debug.h"
 #include "../kernel/display.h"
 #include "../kernel/kernel.h"
+#include "../kernel/macros.h"
 #include "../kernel/memory.h"
 #include "../kernel/print.h"
 #include "../kernel/tty.h"

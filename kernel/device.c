@@ -2,7 +2,7 @@
 #include <stdint.h>
 
 #include "device.h"
-#include "debug.h"
+#include "macros.h"
 #include "memory.h"
 #include "proc.h"
 

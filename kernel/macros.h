@@ -1,7 +1,28 @@
 #pragma once
 
+#include "debug.h"
+
+#define CONCAT(a, b) a##b
+
 #define likely(exp) __builtin_expect(!!(exp), 1)
 #define unlikely(exp) __builtin_expect(!!(exp), 0)
+
+#if !ENABLE_LOGGING
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+static inline void __void_args(const char* format, ...) {return;}
+#pragma GCC diagnostic pop
+#endif
+
+#if ENABLE_LOGGING
+#define kernel_log(fmt, ...) do { \
+    debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
+} while (0)
+#else
+#define kernel_log(fmt, ...) do { \
+    __void_args(fmt __VA_OPT__(,) __VA_ARGS__); \
+} while (0)
+#endif
 
 #define errorif(exp, ret, fmt, ...) do { \
     if (unlikely(!!(exp))) { \
@@ -18,8 +39,11 @@
 
 #define pad_bytes(bytes) _BitInt(bytes*8):(bytes*8)
 
-#define CONCAT(a, b) a##b
-
+#define spin_while_timeout(cond, timeout_ms) do { \
+    size_t _start_time = system_clock_ms(), _cond; \
+    spin_while((_cond = (cond)) && (system_clock_ms() - _start_time < timeout_ms)); \
+    if (_cond) kernel_log("Error: " #cond " timed out after %d ms.", timeout_ms); \
+} while (0)
 
 #define THREAD_LOCKED_UNIQUE(memorder, id) \
     CONCAT(outer, id): for (static volatile bool CONCAT(lock, id) = 0;;) \
@@ -33,3 +57,15 @@
             } else CONCAT(body, id):
 
 #define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
+
+#define BENCHMARK_UNIQUE(id) \
+    CONCAT(outer, id): for (size_t CONCAT(start, id) = system_clock_ms(), CONCAT(end, id);;) \
+        if (1) goto CONCAT(body, id); \
+        else while (1) \
+            if (1) { \
+                CONCAT(end, id) = system_clock_ms(); \
+                kernel_log("%d", CONCAT(end, id) - CONCAT(start, id)); \
+                break CONCAT(outer, id); \
+            } else CONCAT(body, id):
+
+#define benchmark BENCHMARK_UNIQUE(__COUNTER__)

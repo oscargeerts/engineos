@@ -3,7 +3,7 @@
 #include "gdt.h"
 #include "vmm.h"
 
-#include "../../kernel/debug.h"
+#include "../../kernel/macros.h"
 
 // arch/x86/gdt_load_segments.asm
 extern void GDT_load_segments();
