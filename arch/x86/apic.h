@@ -16,7 +16,7 @@
 #define LAPIC_DELIVERY_INIT 5
 #define LAPIC_DELIVERY_SIPI 6
 
-#define LAPIC_REG(type_and_name) type_and_name; pad_bytes(12)
+#define lapic_reg(type_and_name) type_and_name; pad_bytes(12)
 
 typedef union {
     uint32_t raw;
@@ -54,21 +54,21 @@ typedef union {
 typedef struct {
     pad_bytes(0x20);
 
-    LAPIC_REG(uint32_t id);
-    LAPIC_REG(uint32_t version);
+    lapic_reg(uint32_t id);
+    lapic_reg(uint32_t version);
 
     pad_bytes(0x40);
 
-    LAPIC_REG(uint32_t tpr);
-    LAPIC_REG(uint32_t apr);
-    LAPIC_REG(uint32_t ppr);
+    lapic_reg(uint32_t tpr);
+    lapic_reg(uint32_t apr);
+    lapic_reg(uint32_t ppr);
 
-    LAPIC_REG(uint32_t eoi);
+    lapic_reg(uint32_t eoi);
 
-    LAPIC_REG(uint32_t rrd);
-    LAPIC_REG(uint32_t ldr);
-    LAPIC_REG(uint32_t dfr);
-    LAPIC_REG(lapic_sivr_t sivr);
+    lapic_reg(uint32_t rrd);
+    lapic_reg(uint32_t ldr);
+    lapic_reg(uint32_t dfr);
+    lapic_reg(lapic_sivr_t sivr);
 
     _BitInt(256) isr;
     pad_bytes(0x60);
@@ -77,29 +77,29 @@ typedef struct {
     _BitInt(256) irr;
     pad_bytes(0x60);
 
-    LAPIC_REG(uint32_t error_status);
+    lapic_reg(uint32_t error_status);
 
     pad_bytes(0x60);
 
-    LAPIC_REG(uint32_t lvt_cmci);
+    lapic_reg(uint32_t lvt_cmci);
 
-    LAPIC_REG(lapic_icr1_t icr1);
+    lapic_reg(lapic_icr1_t icr1);
 
-    LAPIC_REG(lapic_icr2_t icr2);
+    lapic_reg(lapic_icr2_t icr2);
 
-    LAPIC_REG(uint32_t lvt_timer);
-    LAPIC_REG(uint32_t lvt_thermal_sensors);
-    LAPIC_REG(uint32_t lvt_perf_monitor);
-    LAPIC_REG(uint32_t lvt_lint0);
-    LAPIC_REG(uint32_t lvt_lint1);
-    LAPIC_REG(uint32_t lvt_error);
+    lapic_reg(uint32_t lvt_timer);
+    lapic_reg(uint32_t lvt_thermal_sensors);
+    lapic_reg(uint32_t lvt_perf_monitor);
+    lapic_reg(uint32_t lvt_lint0);
+    lapic_reg(uint32_t lvt_lint1);
+    lapic_reg(uint32_t lvt_error);
 
-    LAPIC_REG(uint32_t timer_init_count);
-    LAPIC_REG(uint32_t timer_curr_count);
+    lapic_reg(uint32_t timer_init_count);
+    lapic_reg(uint32_t timer_curr_count);
 
     pad_bytes(0x40);
 
-    LAPIC_REG(uint32_t timer_div_config);
+    lapic_reg(uint32_t timer_div_config);
 
     pad_bytes(0x50);
 } lapic_regs_t;

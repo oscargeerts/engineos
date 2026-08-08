@@ -2,8 +2,6 @@
 
 #include <stddef.h>
 
-#include "../../kernel/debug.h"
-
 extern size_t TSC_base;
 extern size_t TSC_frequency;
 

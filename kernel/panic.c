@@ -18,7 +18,7 @@ __attribute__((noreturn)) void panic(const char* fmt, ...) {
     va_start(args, fmt);
     int len = sputs(print_buf, "SYSTEM: Kernel panic.\n");
     vsprintf(print_buf + len, fmt, args);
-    kernel_log(print_buf);
+    debug_log_printf(print_buf);
 
     debug_log_registers(&gp_regs);
     debug_backtrace(&gp_regs);

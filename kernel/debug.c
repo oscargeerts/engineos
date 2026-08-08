@@ -63,16 +63,16 @@ static void debug_log_output(char chr) {
 }
 
 void debug_log_registers(gp_regs_t* gp_regs) {
-    kernel_log("DEBUG: Register contents:" FOR_ALL_GP_REGS(GP_REG_FMT) FOR_ALL_GP_REGS(GP_REG_ARG));
+    debug_log_printf("DEBUG: Register contents:" FOR_ALL_GP_REGS(GP_REG_FMT) FOR_ALL_GP_REGS(GP_REG_ARG));
     (void)gp_regs;
 }
 
 void debug_backtrace(gp_regs_t* gp_regs) {
     stack_frame_t* curr = (void*)gp_regs->rbp;
 
-    kernel_log("DEBUG: Performing backtrace...");
+    debug_log_printf("DEBUG: Performing backtrace...");
     for (size_t d = 1; (uint64_t)curr->next > VMM_KERNEL_BASE_ADDR; d++) {
-        kernel_log("Frame %d: %x", d, curr->return_addr);
+        debug_log_printf("Frame %d: %x", d, curr->return_addr);
         curr = curr->next;
     }
 }
