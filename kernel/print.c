@@ -71,12 +71,12 @@ int kp_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    char buf[MAX_KERNEL_PRINTF_LEN];
-    memset(buf, 0, MAX_KERNEL_PRINTF_LEN);
-
+    char buf[MAX_KERNEL_PRINTF_LEN] = {};
     int len = vsprintf(buf, fmt, args);
+
     kp_puts(buf);
 
+    va_end(args);
     return len;
 }
 
@@ -93,8 +93,7 @@ int sputs(char* buf, const char* str) {
 static int sprint_hex(char* buf, uint64_t n) {
     static const char* chr = "0123456789abcdef";
 
-    char strbuf[U64_MAX_HEX_DIGITS + 1];
-    memset((void*)strbuf, 0, U64_MAX_HEX_DIGITS + 1);
+    char strbuf[U64_MAX_HEX_DIGITS + 1] = {};
     strbuf[0] = '0';
     strbuf[1] = 'x';
 
@@ -108,7 +107,7 @@ static int sprint_hex(char* buf, uint64_t n) {
 
 static int sprint_decimal(char* buf, uint64_t n) {
     char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
-    memset(strbuf, 0, U64_MAX_DECIMAL_DIGITS + 1);
+    memset(strbuf, 0, sizeof(strbuf));
 
     uint8_t is_negative = ((int64_t)n < 0);
     uint64_t magnitude = is_negative ? (uint64_t)-n : (uint64_t)n;
@@ -127,11 +126,10 @@ static int sprint_decimal(char* buf, uint64_t n) {
 }
 
 int sprintf(char* buf, const char* fmt, ...) {
-    va_list args, args_copy;
+    va_list args;
     va_start(args, fmt);
 
-    va_copy(args_copy, args);
-    int len = vsprintf(buf, fmt, args_copy);
+    int len = vsprintf(buf, fmt, args);
 
     va_end(args);
     return len;
@@ -155,8 +153,6 @@ int vsprintf(char* buf, const char* fmt, va_list args) {
         }
         i++;
     }
-
-    va_end(args);
 
     return len;
 }

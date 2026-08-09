@@ -32,7 +32,7 @@ static inline void __void_args(const char* format, ...) {return;}
 } while (0)
 
 #define panicif(exp, fmt, ...) do { \
-    if (unlikely(exp)) { \
+    if (unlikely(!!(exp))) { \
         panic(fmt __VA_OPT__(,) __VA_ARGS__); \
     } \
 } while (0)

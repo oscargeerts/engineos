@@ -108,14 +108,11 @@ static size_t PMM_get_contiguous_frames(size_t n, size_t alignment) {
     size_t frame_alignment = alignment >> 12;
     size_t start = (PMM_state.first_free_frame + frame_alignment - 1) & ~(frame_alignment - 1);
 
-    for (size_t i = start; i <= PMM_state.total_frames - n; i += frame_alignment) {
-        if (PMM_get_frame_status(i)) continue;
-
-        int found = 1;
-        for (size_t j = 1; j < n; j++) {
-            found &= (PMM_get_frame_status(i+j) != 1);
+    outer: for (size_t i = start; i <= PMM_state.total_frames - n; i += frame_alignment) {
+        for (size_t j = 0; j < n; j++) {
+            if (PMM_get_frame_status(i+j)) continue outer;
         }
-        if (found) return i;
+        return i;
     }
 
     return PADDR_INVALID;

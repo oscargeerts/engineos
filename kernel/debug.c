@@ -17,28 +17,20 @@ static void debug_log_header();
 static void debug_log_output(char chr);
 
 void debug_log_printf(const char* fmt, ...) {
-    if (*fmt == '\0') return;
-
-    va_list args, args_copy;
+    va_list args;
     va_start(args, fmt);
 
+    char buf[MAX_KERNEL_PRINTF_LEN] = {};
+    int len = vsprintf(buf, fmt, args);
+
     thread_locked(__ATOMIC_RELAXED) {
-        char buf[MAX_KERNEL_PRINTF_LEN];
-        memset(buf, 0, sizeof(buf));
-
-        va_copy(args_copy, args);
-        int len = 0;
-        len += vsprintf(buf + len, fmt, args_copy);
-
         debug_log_header();
-        for (int i = 0; buf[i]; i++) {
+        for (int i = 0; i < len; i++) {
             debug_log_output(buf[i]);
             if (buf[i] == '\n') debug_log_header();
         }
         debug_log_output('\n');
     }
-
-    va_end(args);
 }
 
 static void debug_log_header() {

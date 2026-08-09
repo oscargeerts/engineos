@@ -11,6 +11,9 @@
 #include "../../kernel/debug.h"
 
 extern void ap_trampoline();
+static void ap_load_info(size_t num_lapics);
+
+static void* ap_stacks = NULL;
 
 static paddr_t cr3;
 static gdtr_t gdtr;
@@ -21,16 +24,29 @@ void ap_start() {
         "mov cr3, rax;"
         "lgdt %1;"
         "lidt %2;"
-        :: "a"(cr3), "g"(gdtr), "g"(idtr)
+        "mov rsp, %3;"
+        "mov rbp, %3;"
+        :: "a"(cr3), "g"(gdtr), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_2MB)
     );
 
     for(;;) __asm__ volatile("hlt");
 }
 
+static void ap_load_info(size_t num_lapics) {
+    __asm__ volatile(
+        "mov rax, cr3;"
+        "sgdt %1;"
+        "sidt %2"
+        : "=a"(cr3), "=m"(gdtr), "=m"(idtr)
+    );
+
+    ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_2MB);
+}
+
 int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, size_t num_lapics) {
     kernel_log("APIC: Initialising %d Local APICs...", num_lapics);
 
-    __asm__ volatile("mov rax, cr3; sgdt %1; sidt %2" : "=a"(cr3), "=m"(gdtr), "=m"(idtr));
+    ap_load_info(num_lapics);
 
     //lapic_regs->sivr = (lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1};
     lapic_regs->tpr = 0;
