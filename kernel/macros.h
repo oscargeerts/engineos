@@ -60,14 +60,16 @@ static inline void __void_args(const char* format, ...) {return;}
 
 #define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
 
-#define BENCHMARK_UNIQUE(id) \
-    CONCAT(outer, id): for (size_t CONCAT(start, id) = system_clock_ms(), CONCAT(end, id);;) \
+#define TIME_UNIQUE(clock, id) \
+    CONCAT(outer, id): for (size_t CONCAT(start, id) = clock(), CONCAT(end, id);;) \
         if (1) goto CONCAT(body, id); \
         else while (1) \
             if (1) { \
-                CONCAT(end, id) = system_clock_ms(); \
-                kernel_log("%d", CONCAT(end, id) - CONCAT(start, id)); \
+                CONCAT(end, id) = clock(); \
+                debug_log_printf("%d", CONCAT(end, id) - CONCAT(start, id)); \
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
 
-#define benchmark BENCHMARK_UNIQUE(__COUNTER__)
+#define time_ms TIME_UNIQUE(system_clock_ms, __COUNTER__)
+#define time_us TIME_UNIQUE(system_clock_us, __COUNTER__)
+#define time_ns TIME_UNIQUE(system_clock_ns, __COUNTER__)

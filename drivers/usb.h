@@ -561,4 +561,4 @@ typedef struct {
     };
 } xhc_trb_ring_t;
 
-void xhc_initialise(uint8_t bus, uint8_t dev);
+void xhc_initialise(void* base);

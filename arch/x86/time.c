@@ -11,6 +11,14 @@ size_t system_clock_ms() {
     return ((TSC_read() - TSC_base) * 1000) / TSC_frequency;
 }
 
+size_t system_clock_us() {
+    return ((TSC_read() - TSC_base) * 1000000) / TSC_frequency;
+}
+
+size_t system_clock_ns() {
+    return ((TSC_read() - TSC_base) * 1000000000) / TSC_frequency;
+}
+
 void sleep_ms(size_t ms) {
     size_t start = TSC_read();
     size_t end = start + (ms * TSC_frequency) / 1000;

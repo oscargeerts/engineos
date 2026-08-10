@@ -152,10 +152,10 @@ int nvme_write(void* buf, uint64_t lba, uint16_t sectors) {
     return 0;
 }
 
-int nvme_initialise(uint8_t bus, uint8_t dev) {
+int nvme_initialise(void* base) {
     kernel_log("NVMe: Initialising.");
 
-    nvme_regs = (nvme_regs_t*)nvme_get_base_addr(bus, dev);
+    nvme_regs = (nvme_regs_t*)base;
     nvme_doorbells = (void*)nvme_regs + NVME_DB_OFFSET;
 
     nvme_disable_controller();

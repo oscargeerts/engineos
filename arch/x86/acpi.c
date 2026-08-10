@@ -4,6 +4,7 @@
 #include "acpi.h"
 #include "apic.h"
 #include "asm.h"
+#include "time.h"
 #include "vmm.h"
 
 #include "../../kernel/debug.h"

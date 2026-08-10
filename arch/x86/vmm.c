@@ -315,6 +315,7 @@ void* VMM_alloc_pages_usermode(size_t n) {
         if (alloc_table[i].n) continue;
 
         alloc_table[i] = (proc_frame_allocation_t){.base = base, .n = n};
+        curr_proc->proc_num_allocated_frames += n;
         break;
     }
 
@@ -333,6 +334,7 @@ void VMM_free_pages_usermode(void* base, size_t n) {
         if (alloc_table[i].base != base_paddr) continue;
 
         alloc_table[i] = (proc_frame_allocation_t){};
+        curr_proc->proc_num_allocated_frames -= n;
         break;
     }
 

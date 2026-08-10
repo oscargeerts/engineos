@@ -54,6 +54,7 @@ struct __attribute__((aligned(32))) pcb {
 
     proc_frame_allocation_t* proc_allocations;
     size_t proc_allocations_size;
+    size_t proc_num_allocated_frames;
 };
 
 extern pcb_t* curr_proc;

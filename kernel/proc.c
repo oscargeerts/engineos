@@ -2,11 +2,13 @@
 
 #include "proc.h"
 #include "debug.h"
+#include "display.h"
 #include "elf.h"
 #include "macros.h"
 #include "memory.h"
 
 #include "../arch/x86/asm.h"
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 #include "../shell/shell.h"
@@ -71,8 +73,11 @@ static void proc_free(pcb_t* pcb) {
 
     // Free all unfreed allocations
     for (size_t i = 0; i < pcb->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
+        if (!pcb->proc_num_allocated_frames) break;
         if (!pcb->proc_allocations[i].n) continue;
+
         PMM_free_frames(pcb->proc_allocations[i].base, pcb->proc_allocations[i].n);
+        pcb->proc_num_allocated_frames -= pcb->proc_allocations[i].n;
     }
 
     VMM_free_pages_kernelmode(pcb->proc_code, pcb->proc_code_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);

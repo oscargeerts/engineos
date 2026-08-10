@@ -7,6 +7,7 @@
 
 #include "../arch/x86/acpi.h"
 #include "../arch/x86/asm.h"
+#include "../arch/x86/pmm.h"
 #include "../arch/x86/vmm.h"
 
 #include "../drivers/nvme.h"
@@ -15,7 +16,7 @@
 
 static void* PCIe_mmio_base = NULL;
 
-static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint8_t val);
+static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint32_t val);
 
 static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
 
@@ -42,8 +43,8 @@ uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offs
     return *addr;
 }
 
-static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint8_t val) {
-    uint8_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint32_t val) {
+    uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     *addr = val;
 }
 
@@ -53,6 +54,31 @@ static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev) {
 
 uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & ~(0xff);
+}
+
+static void* PCI_map_device_base_addr(uint8_t bus, uint8_t dev) {
+    pci_bar_t bar0 = {.raw = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET)};
+    pci_bar_t bar1 = {.raw = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET)};
+
+    // Write 0xffffffff to BARs to retrive size later
+    PCI_write_at_offset(bus, dev, 0, PCI_BAR0_OFFSET, -1);
+    PCI_write_at_offset(bus, dev, 0, PCI_BAR1_OFFSET, -1);
+
+    errorif(bar0.type != PCI_BAR_MEM, NULL, "PCI: Non-memory BAR found.");
+
+    paddr_t base = bar0.raw & PCI_BAR_ADDR_MASK;
+    if (bar0.mb_type == PCI_MB_TYPE_64BIT) base |= ((size_t)bar1.raw << 32);
+    spin_while(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) == -1u);
+    size_t size = -(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & PCI_BAR_ADDR_MASK);
+
+    VMM_map_region(base, base + size, (vaddr_t)VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+
+    // Restore BARs
+    PCI_write_at_offset(bus, dev, 0, PCI_BAR0_OFFSET, bar0.raw);
+    PCI_write_at_offset(bus, dev, 0, PCI_BAR1_OFFSET, bar1.raw);
+
+    kernel_log("PCI: Mapped device base address to %x.", get_vaddr(base));
+    return get_vaddr(base);
 }
 
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass) {
@@ -124,11 +150,11 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
                 break;
             case PCI_DEVICE_NVME:
                 kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
-                nvme_initialise(bus, dev);
+                nvme_initialise(PCI_map_device_base_addr(bus, dev));
                 break;
             case PCI_DEVICE_XHCI:
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
-                xhc_initialise(bus, dev);
+                xhc_initialise(PCI_map_device_base_addr(bus, dev));
                 break;
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);

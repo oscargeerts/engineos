@@ -306,10 +306,10 @@ static int xhc_initialise_devices() {
     return 0;
 }
 
-void xhc_initialise(uint8_t bus, uint8_t dev) {
+void xhc_initialise(void* base) {
     kernel_log("USB: Initialising xHC.");
 
-    xhc_base_addr = xhc_get_base_addr(bus, dev);
+    xhc_base_addr = base;
     xhc_cap_regs = xhc_base_addr;
     xhc_opp_regs = xhc_base_addr + xhc_cap_regs->caplength;
     xhc_runtime_regs = xhc_base_addr + xhc_cap_regs->rtsoff;

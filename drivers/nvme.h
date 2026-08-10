@@ -145,4 +145,4 @@ typedef struct __attribute__ ((packed)) {
 int nvme_read(void* buf, uint64_t lba, uint16_t sectors);
 int nvme_write(void* buf, uint64_t lba, uint16_t sectors);
 
-int nvme_initialise(uint8_t bus, uint8_t dev);
+int nvme_initialise(void* base);

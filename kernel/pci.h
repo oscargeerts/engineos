@@ -20,6 +20,14 @@
 #define PCI_EXP_ROM_OFFSET 0x30
 #define PCI_CAP_OFFSET 0x34
 
+#define PCI_BAR_ADDR_MASK (~0xf)
+
+#define PCI_BAR_MEM 0x0
+#define PCI_BAR_IO 0x1
+
+#define PCI_MB_TYPE_32BIT 0x0
+#define PCI_MB_TYPE_64BIT 0x2
+
 #define PCI_MSI_X_CAP_ID 0x11
 
 #define PCI_MAX_BUSES 0x100
@@ -39,6 +47,24 @@ typedef struct __attribute__((packed)) {
 
     uint32_t:32;
 } pcie_mmio_descriptor_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t type:1;
+        uint32_t:31;
+    };
+    struct {
+        uint32_t:1;
+        uint32_t mb_type:2;
+        uint32_t mb_prefetchable:1;
+        uint32_t mb_addr:28;
+    };
+    struct {
+        uint32_t:2;
+        uint32_t iob_addr:30;
+    };
+} pci_bar_t;
 
 typedef struct __attribute__((packed)) {
     void* msg_addr;
