@@ -1,5 +1,6 @@
 #include <efi.h>
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdarg.h>
 
@@ -12,6 +13,9 @@
 #include "../arch/x86/apic.h"
 #include "../arch/x86/vmm.h"
 
+#undef unreachable
+#define unreachable __builtin_unreachable
+
 #if ENABLE_LOGGING
 #define uefi_log(fmt, ...) do { \
     ulprintf(L##fmt __VA_OPT__(,) __VA_ARGS__); \
@@ -22,7 +26,7 @@
 
 #undef panicif
 #define panicif(exp, fmt, ...) do { \
-    if (unlikely(!!(exp))) { \
+    if (unlikely(exp)) { \
         uefi_log(fmt __VA_OPT__(,) __VA_ARGS__); \
         for(;;); \
     } \
@@ -109,14 +113,14 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
         :: "r"(&boot_info), "m"(kernel_entry)
     );
 
-    __builtin_unreachable();
+    unreachable();
 }
 
 static __attribute__((naked)) void efi_set_control_registers() {
     __asm__ volatile(
-        // Enable PGE, PCID, and SSE/AVX exceptions
+        // Enable PGE, FSGSBASE, PCID, and SSE/AVX exceptions
         "mov rax, cr4;"
-        "or eax, 0x60080;"
+        "or eax, 0x70080;"
         "mov cr4, rax;"
 
         // Enable System Call Extensions

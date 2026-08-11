@@ -14,8 +14,8 @@ ap_trampoline:
     mov ax, ap_pml4t                ; Set cr3 to highest level page table
     mov cr3, eax
 
-    mov eax, cr4                    ; DE, PAE, MSE, PGE, OSFXSR, OSXMMEXCPT, OSXSAVE
-    or eax, 0x406e8
+    mov eax, cr4                    ; DE, PAE, MSE, PGE, OSFXSR, OSXMMEXCPT, FSGSBASE, OSXSAVE
+    or eax, 0x506e8
     mov cr4, eax
 
     mov ecx, 0xc0000080             ; EFER.SCE, EFER.LME, EFER.LMA, EFER.NXE
@@ -50,6 +50,10 @@ ap_trampoline:
 start_long_mode:
     mov ax, DATA_SEG
     mov ss, ax
+
+    mov rax, cr4                    ; PCID - triple fault if enabled before
+    bts rax, 17
+    mov cr4, rax
 
     jmp ap_start
 

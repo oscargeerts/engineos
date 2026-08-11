@@ -95,6 +95,11 @@ static size_t ext4_lba_from_inode(size_t inode) {
 }
 
 static void ext4_split_path(char** split, char* path) {
+    if (!strcmp(path, "/")) {
+        *split = NULL;
+        return;
+    }
+
     uint32_t depth = 0;
     for (int i = 0; path[i]; i++) {
         if (path[i] != '/') continue;
@@ -102,8 +107,6 @@ static void ext4_split_path(char** split, char* path) {
         path[i] = '\0';
         split[depth++] = path + i + 1;
     }
-
-    if (*split[depth-1] == '\0') split[depth-1] = NULL;
 }
 
 static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* target_filename) {

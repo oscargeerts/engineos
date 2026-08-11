@@ -74,3 +74,16 @@ static int cpuid(uint32_t leaf, uint32_t* restrict eax, uint32_t* restrict ebx, 
     // Query failed if all registers are set to zero
     return (*eax || *ebx || *ecx || *edx);
 }
+
+static void write_gs_base(uint64_t val) {
+    __asm__ volatile("wrgsbase %0" :: "r"(val));
+}
+
+static void write_kernel_gs_base(uint64_t val) {
+    __asm__ volatile(
+        "swapgs;"
+        "wrgsbase %0;"
+        "swapgs;"
+        :: "r"(val)
+    );
+}

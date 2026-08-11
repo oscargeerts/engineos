@@ -62,7 +62,7 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 			-Wno-unused-function -Wno-pointer-arith -Wno-implicit-fallthrough \
 			-Wno-multichar
 
-KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
+KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel -fanalyzer \
 		  -nostdlib -fno-common -masm=intel -mno-red-zone -fno-omit-frame-pointer \
 		  -fstrict-volatile-bitfields -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 \
 		  -I../gnu-efi/inc/protocol $(WARNINGS)

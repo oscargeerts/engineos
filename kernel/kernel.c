@@ -37,6 +37,7 @@ EFI_SYSTEM_TABLE* efi_system_table;
 __attribute__ ((noreturn)) void die() {
     kernel_log("SYSTEM: Dead.");
     for (;;) __asm__ volatile("cli; hlt");
+    unreachable();
 }
 
 __attribute__ ((noreturn)) void reboot() {

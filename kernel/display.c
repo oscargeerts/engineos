@@ -52,12 +52,12 @@ void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
 display_t* map_dev_display() {
     sections[0] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_display_text),
-        .num_pages = (&__stop_dev_display_text - &__start_dev_display_text) / PAGE_SIZE_4KB,
+        .num_pages = ((size_t)&__stop_dev_display_text - (size_t)&__start_dev_display_text) / PAGE_SIZE_4KB,
         .flags = (pt_entry_t){.p = 1, .us = 1},
     };
     sections[1] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_display_data),
-        .num_pages = (&__stop_dev_display_data - &__start_dev_display_data) / PAGE_SIZE_4KB,
+        .num_pages = ((size_t)&__stop_dev_display_data - (size_t)&__start_dev_display_data) / PAGE_SIZE_4KB,
         .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
     };
 

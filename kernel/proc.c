@@ -18,10 +18,8 @@ static void proc_free(pcb_t* pcb);
 
 static char** proc_populate_argv(pcb_t* new, int argc, char** argv);
 
-static size_t __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**);
+static void __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**);
 static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, int argc, char** argv);
-
-static size_t __attribute__((naked)) proc_exit_final();
 
 static pcb_t kernel_proc;
 pcb_t* curr_proc = &kernel_proc;
@@ -39,7 +37,8 @@ size_t proc_exec(const char* path, int argc, char** argv) {
     void* entry = elf_load_file(proc_code, path);
     errorif(entry == NULL, SH_NOT_FOUND, "PROC: Could not execute %s.", path);
 
-    return proc_spawn_initial(entry, proc_code, proc_code_size, argc, argv);
+    proc_spawn_initial(entry, proc_code, proc_code_size, argc, argv);
+    unreachable();
 }
 
 static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
@@ -110,7 +109,7 @@ static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
     return new_argv;
 }
 
-static size_t __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**) {
+static void __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**) {
     __asm__ volatile(
         "push rbp;"
         "mov rbp, rsp;"
@@ -138,7 +137,7 @@ static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, in
     pcb_t* new = proc_new_pcb(proc_code, proc_code_size);
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
-    MSR_write(MSR_KERNEL_GS_BASE, (size_t)new);
+    write_kernel_gs_base((size_t)new);
     curr_proc->pml4t = get_pml4t();
     curr_proc = new;
 
@@ -163,7 +162,7 @@ static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, in
           "c"(entry)
     );
 
-    __builtin_unreachable();
+    unreachable();
 }
 
 size_t proc_exit(size_t code) {
@@ -176,22 +175,11 @@ size_t proc_exit(size_t code) {
 
     proc_free(old_pcb);
 
-    __asm__ volatile("jmp %0" :: "g"(proc_exit_final));
-    __builtin_unreachable();
-}
-
-static size_t __attribute__((naked)) proc_exit_final() {
     FOR_ALL_GP_REGS(LOAD_GP_REG_STATE);
     FOR_ALL_AVX2_REGS(LOAD_AVX2_REG_STATE);
 
-    __asm__ volatile(
-        "push %1;"
-        "popf;"
+    __asm__ volatile("push %0; popf" :: "m"(curr_proc->rflags));
 
-        "mov rax, %0;"
-        "leave;"
-        "ret;"
-        : "=m"(exit_code)
-        : "m"(curr_proc->rflags)
-    );
+    __asm__ volatile("leave");
+    return exit_code;
 }

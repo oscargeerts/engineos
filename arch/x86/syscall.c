@@ -147,7 +147,7 @@ size_t sys_clear_line() {
 
 size_t sys_reboot() {
     reboot();
-    __builtin_unreachable();
+    unreachable();
 }
 
 size_t sys_map_device(size_t device_id, void* args) {
