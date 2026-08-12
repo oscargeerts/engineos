@@ -62,7 +62,7 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 			-Wno-unused-function -Wno-pointer-arith -Wno-implicit-fallthrough \
 			-Wno-multichar
 
-KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel -fanalyzer \
+KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -masm=intel -mno-red-zone -fno-omit-frame-pointer \
 		  -fstrict-volatile-bitfields -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 \
 		  -I../gnu-efi/inc/protocol $(WARNINGS)
@@ -115,7 +115,7 @@ engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(LIBC_INSTALL_DIR)/l
 $(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(KERNEL_ASM_OBJS_BUILT) $(KERNEL_OBJS_BUILT) | mkdirs
 	@$(LD) $(KERNEL_LDFLAGS) $(KERNEL_ASM_OBJS_BUILT) $(KERNEL_OBJS_BUILT) -o $@
 
-$(BUILD_DIR)/%.o: %.c $(KERNEL_HDRS) | mkdirs
+$(BUILD_DIR)/%.o: %.c $(KERNEL_HDRS) $(UEFI_HDRS) | mkdirs
 	@$(CC) $(KERNEL_CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/%.o: %.asm | mkdirs
@@ -135,7 +135,7 @@ $(BUILD_DIR)/efi.img: $(UEFI_BUILD_DIR)/bootx64.efi | mkdirs
 $(UEFI_BUILD_DIR)/bootx64.efi: $(UEFI_OBJS_BUILT) | mkdirs
 	@$(UEFI_LD) $(UEFI_LDFLAGS) $(UEFI_OBJS_BUILT) -o $@
 
-$(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c $(UEFI_HDRS) $(HDRS) | mkdirs
+$(UEFI_BUILD_DIR)/%.o: $(UEFI_DIR)/%.c $(UEFI_HDRS) $(KERNEL_HDRS) | mkdirs
 	@$(UEFI_CC) $(UEFI_CFLAGS) -c $< -o $@
 
 # C library

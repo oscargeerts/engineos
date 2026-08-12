@@ -12,6 +12,7 @@ typedef struct {
 typedef struct display display_t;
 struct display {
     uint32_t* framebuffer;
+    size_t framebuffer_size;
     video_mode_t* video_mode;
 
     void (*fb_memset_non_temporal)(void*, uint8_t, size_t);

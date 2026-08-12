@@ -6,6 +6,8 @@
 #include "../kernel/macros.h"
 #include "../kernel/memory.h"
 
+#include "../arch/x86/time.h"
+
 #include "../drivers/nvme.h"
 
 #include "../shell/shell.h"

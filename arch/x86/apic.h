@@ -2,8 +2,6 @@
 
 #include <stdint.h>
 
-#include "acpi.h"
-
 #include "asm.h"
 
 #include "../../kernel/macros.h"

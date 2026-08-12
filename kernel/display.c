@@ -21,6 +21,7 @@ video_mode_t __attribute__((section("dev_display_data"))) video_mode;
 
 display_t __attribute__((section("dev_display_data"))) display = (display_t) {
     .framebuffer = NULL,
+    .framebuffer_size = 0,
     .video_mode = &video_mode,
 
     .fb_memset_non_temporal = fb_memset_non_temporal,
@@ -44,6 +45,8 @@ void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
         .yres = gop_mode->Info->VerticalResolution,
         .stride = gop_mode->Info->PixelsPerScanLine,
     };
+
+    display.framebuffer_size = video_mode.stride * video_mode.yres * sizeof(uint32_t);
 
     kernel_log("Display: Set video mode to %dx%d (Framebuffer: %x, Stride: %d)",
             video_mode.xres, video_mode.yres, framebuffer, video_mode.stride);

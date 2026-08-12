@@ -246,12 +246,14 @@ static void sh_recieve_input() {
     sh_cmd_ready = 0;
     while (!sh_cmd_ready) {
         sh_key_update(keyboard_dequeue(&keyboard));
+        sh_draw_frame();
 
         if (system_clock_ms() < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
 
         last_blink_ms = system_clock_ms();
         tty.toggle_cursor(&tty, framebuffer);
     }
+    tty_disable_cursor(&tty, framebuffer);
 }
 
 static int sh_exit() {
@@ -261,7 +263,7 @@ static int sh_exit() {
 
 static void sh_clear() {
     tty.clear(&tty, framebuffer);
-    memset(vterm_buf, 0, sizeof(vterm_buf));
+    memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);
     cursor_idx = 0;
 }
 
@@ -324,13 +326,10 @@ static void sh_process_command(char* cmd) {
 
     sh_printf("%s: Command not found.  Try again.\n", cmd_buf);
     kernel_log("Shell: %s: Command not found.", cmd_buf);
-    sh_draw_frame();
 }
 
 void sh_main() {
     kernel_log("Shell: Starting.");
-
-    tty.clear(&tty, framebuffer);
 
     *keyboard.accept_keyboard_input = 1;
 
@@ -344,16 +343,14 @@ void sh_main() {
     size_t boot_time = system_clock_ms();
     size_t boot_seconds = boot_time / 1000;
     char boot_ms_str[4] = {(boot_time / 100 % 10) + '0', (boot_time / 10 % 10) + '0', boot_time % 10 + '0', '\0'};
-    sh_printf("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);
+    sh_printf_no_draw("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);
 
     while (!sh_terminated) {
-        sh_printf("system:%s# ", wd);
+        sh_printf_no_draw("system:%s# ", wd);
 
         cmd_buf_idx = cursor_idx;
 
-        sh_draw_frame();
         sh_recieve_input();
-        tty.disable_cursor(&tty, framebuffer);
         sh_process_command(vterm_buf + cmd_buf_idx);
     }
 
