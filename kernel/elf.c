@@ -4,12 +4,17 @@
 #include "debug.h"
 #include "macros.h"
 #include "memory.h"
+#include "proc.h"
+
+#include "../arch/x86/pmm.h"
+#include "../arch/x86/vmm.h"
 
 #include "../fs/ext4.h"
 
 static int elf_check_header(elf_hdr_t* hdr);
 
 static size_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs);
+static size_t elf_find_load_frames(elf_hdr_t* hdr, elf_phdr_t* phdrs);
 
 static elf_shdr_t* elf_find_section(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label);
 static size_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_shdr_t* symtab_section, elf_shdr_t* strtab_section, const char* label);
@@ -30,16 +35,28 @@ static int elf_check_header(elf_hdr_t* hdr) {
 static size_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     size_t base = -1ULL;
 
-    elf_phdr_t* curr_phdr;
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
-        curr_phdr = phdrs + i;
-        if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
+        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
 
-        size_t vaddr = (size_t)curr_phdr->vaddr;
+        size_t vaddr = (size_t)phdrs[i].vaddr;
         base = base < vaddr ? base : vaddr;
     }
 
     return base;
+}
+
+static size_t elf_find_load_frames(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+    size_t base = elf_get_base_addr(hdr, phdrs);
+    size_t load_size = 0;
+
+    for (int i = 0; i < hdr->phdr_num_entries; i++) {
+        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
+
+        size_t limit = (size_t)phdrs[i].vaddr + phdrs[i].memsz;
+        load_size = limit - base > load_size ? limit - base : load_size;
+    }
+
+    return (load_size + (FRAME_SIZE - 1)) / FRAME_SIZE;
 }
 
 static elf_shdr_t* elf_find_section(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label) {
@@ -67,21 +84,19 @@ static size_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_shdr
 static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     size_t base = elf_get_base_addr(hdr, phdrs);
 
-    elf_phdr_t* curr_phdr;
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
-        curr_phdr = phdrs + i;
-        if (curr_phdr->type != ELF_PHDR_TYPE_LOAD) continue;
+        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
 
-        void* load_addr = progbuf + (size_t)curr_phdr->vaddr - base;
-        void* file_addr = filebuf + (size_t)curr_phdr->offset;
-        memset(load_addr, 0, curr_phdr->memsz);
-        memmove(load_addr, file_addr, curr_phdr->filesz);
+        void* load_addr = progbuf + (size_t)phdrs[i].vaddr - base;
+        void* file_addr = filebuf + (size_t)phdrs[i].offset;
+        memset(load_addr, 0, phdrs[i].memsz);
+        memmove(load_addr, file_addr, phdrs[i].filesz);
     }
 
     return 0;
 }
 
-void* elf_load_file(void* progbuf, const char* path) {
+void* elf_load_file(pcb_t* pcb, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
     FILE* file = ext4_read_file(path);
@@ -90,7 +105,12 @@ void* elf_load_file(void* progbuf, const char* path) {
 
     elf_hdr_t* hdr = (elf_hdr_t*)file->buf;
     elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
-    errorif(elf_load_psegments(progbuf, file->buf, hdr, phdrs) == -1, NULL, "ELF: Failed to load program segments.");
+
+    size_t load_frames = elf_find_load_frames(hdr, phdrs);
+    pcb->proc_code = VMM_alloc_pages_kernelmode(load_frames, PAGE_SIZE_4KB);
+    pcb->proc_code_size = load_frames * PAGE_SIZE_4KB;
+
+    errorif(elf_load_psegments(pcb->proc_code, file->buf, hdr, phdrs) == -1, NULL, "ELF: Failed to load program segments.");
 
     elf_shdr_t* shdrs = (void*)hdr + (size_t)hdr->shdr_offset;
     elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
@@ -107,6 +127,6 @@ void* elf_load_file(void* progbuf, const char* path) {
     void* ret = hdr->pentry_offset;
     ext4_close_file(file);
 
-    kernel_log("ELF: Successfully loaded executable %s to %x", path, progbuf);
+    kernel_log("ELF: Successfully loaded executable %s to %x", path, pcb->proc_code);
     return ret;
 }

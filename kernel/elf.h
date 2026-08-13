@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "proc.h"
+
 #define ELF_MAGIC 0x464c457f
 
 #define ELF_WS_32 1
@@ -84,4 +86,4 @@ typedef struct __attribute__((packed)) {
     uint64_t size;
 } elf_sym_t;
 
-void* elf_load_file(void* filebuf, const char* path);
+void* elf_load_file(pcb_t* pcb, const char* path);

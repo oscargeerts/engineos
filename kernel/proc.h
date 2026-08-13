@@ -12,8 +12,8 @@
 
 #define USER_PHYS_MAP_BASE 0x400000000000ul
 
-#define PROC_CODE_BASE ((void*)0x200000)
-#define PROC_STACK_BASE ((void*)0x7fc00000)
+#define PROC_CODE_BASE 0x200000ul
+#define PROC_STACK_BASE 0x7fc00000ul
 
 #define SAVE_GP_REG_STATE(reg, ...) __asm__ volatile("mov %0, " #reg : "=m"(curr_proc->gp_regs.reg));
 #define LOAD_GP_REG_STATE(reg, ...) __asm__ volatile("mov " #reg ", %0" :: "m"(curr_proc->gp_regs.reg));

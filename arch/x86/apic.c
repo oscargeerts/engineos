@@ -26,7 +26,7 @@ void ap_start() {
         "lidt %2;"
         "mov rsp, %3;"
         "mov rbp, %3;"
-        :: "a"(cr3), "g"(gdtr), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_2MB)
+        :: "a"(cr3), "g"(gdtr), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_4KB)
     );
 
     for(;;) __asm__ volatile("hlt");
@@ -40,7 +40,7 @@ static void ap_load_info(size_t num_lapics) {
         : "=a"(cr3), "=m"(gdtr), "=m"(idtr)
     );
 
-    ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_2MB);
+    ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
 }
 
 int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, size_t num_lapics) {

@@ -59,8 +59,8 @@ __attribute__ ((noreturn)) void shutdown() {
 }
 
 int kernel_main(boot_info_t* boot_info_ptr) {
-    static __attribute__((noinit)) uint8_t init_stack[PAGE_SIZE_2MB];
-    __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "g"(init_stack + PAGE_SIZE_2MB));
+    static __attribute__((noinit)) uint8_t init_stack[PAGE_SIZE_4KB];
+    __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "g"(init_stack + PAGE_SIZE_4KB));
 
     panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
     memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
@@ -71,7 +71,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     display_initialise(boot_info.gop_mode);
     tty_initialise(&boot_info);
 
-    kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_2MB);
+    kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_4KB);
 
     GDT_initialise();
     IDT_initialise();

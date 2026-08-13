@@ -13,7 +13,7 @@ static void GDT_load_system_entry(gdt_system_entry_t* entry, void* base, uint32_
 
 static __attribute__((aligned(GDT_ALIGNMENT))) gdt_entry_t gdt[GDT_NUM_ENTRIES];
 static __attribute__((aligned(TSS_ALIGNMENT))) tss_t tss;
-static __attribute__((noinit)) uint8_t interrupt_stack[PAGE_SIZE_2MB];
+static __attribute__((noinit)) uint8_t interrupt_stack[PAGE_SIZE_4KB];
 
 static void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags) {
     *entry = (gdt_entry_t){
@@ -50,7 +50,7 @@ void GDT_initialise() {
     GDT_load_system_entry((gdt_system_entry_t*)(gdt + 5), &tss, sizeof(tss) - 1, GDT_ACCESS_TSS, GDT_FLAGS_TSS);
 
     gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
-    tss.rsp0 = interrupt_stack + PAGE_SIZE_2MB;
+    tss.rsp0 = interrupt_stack + PAGE_SIZE_4KB;
 
     __asm__ volatile(
         "lgdt %0;"

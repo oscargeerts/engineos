@@ -13,13 +13,13 @@
 
 #include "../shell/shell.h"
 
-static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size);
+static pcb_t* proc_new_pcb();
 static void proc_free(pcb_t* pcb);
 
 static char** proc_populate_argv(pcb_t* new, int argc, char** argv);
 
-static void __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**);
-static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, int argc, char** argv);
+static void __attribute__((naked)) proc_spawn_initial(void*, pcb_t*, int, char**);
+static size_t proc_spawn(void* entry, pcb_t* new, int argc, char** argv);
 
 static pcb_t kernel_proc;
 pcb_t* curr_proc = &kernel_proc;
@@ -31,30 +31,27 @@ static size_t exit_code;
 size_t proc_exec(const char* path, int argc, char** argv) {
     kernel_log("PROC: Attempting to execute %s.", path);
 
-    void* proc_code = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB);
-    size_t proc_code_size = PAGE_SIZE_2MB;
+    pcb_t* new = proc_new_pcb();
 
-    void* entry = elf_load_file(proc_code, path);
+    void* entry = elf_load_file(new, path);
     errorif(entry == NULL, SH_NOT_FOUND, "PROC: Could not execute %s.", path);
 
-    proc_spawn_initial(entry, proc_code, proc_code_size, argc, argv);
+    proc_spawn_initial(entry, new, argc, argv);
     unreachable();
 }
 
-static pcb_t* proc_new_pcb(void* proc_code, size_t proc_code_size) {
+static pcb_t* proc_new_pcb() {
     pcb_t* new = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
 
     *new = (pcb_t){
         .pid = next_free_pid,
         .parent = curr_proc,
-        .proc_code = proc_code,
-        .proc_code_size = proc_code_size,
         .proc_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
         .proc_stack_size = PAGE_SIZE_2MB,
         .proc_kernel_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
         .proc_kernel_stack_size = PAGE_SIZE_2MB,
-        .proc_allocations = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
-        .proc_allocations_size = PAGE_SIZE_2MB,
+        .proc_allocations = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB),
+        .proc_allocations_size = PAGE_SIZE_4KB,
     };
 
     memset(new->proc_stack, 0, new->proc_stack_size);
@@ -79,18 +76,17 @@ static void proc_free(pcb_t* pcb) {
         pcb->proc_num_allocated_frames -= pcb->proc_allocations[i].n;
     }
 
-    VMM_free_pages_kernelmode(pcb->proc_code, pcb->proc_code_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
+    VMM_free_pages_kernelmode(pcb->proc_code, pcb->proc_code_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
     VMM_free_pages_kernelmode(pcb->proc_stack, pcb->proc_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
-    VMM_free_pages_kernelmode(pcb->proc_kernel_stack, pcb->proc_kernel_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
-    VMM_free_pages_kernelmode(pcb->proc_allocations, pcb->proc_allocations_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
-
-    VMM_free_pages_kernelmode((void*)pcb, 1, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(pcb->proc_kernel_stack, pcb->proc_kernel_stack_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(pcb->proc_allocations, pcb->proc_allocations_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
 
     // Free all page tables including PML4T
     pt_entry_t* free_pml4t = pcb->pml4t;
     VMM_unmap_region((vaddr_t)NULL, (vaddr_t)(VMM_PHYS_MEM_BASE-1));
     set_pml4t(curr_proc->pml4t);
     VMM_free_pages_kernelmode(free_pml4t, 1, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode((void*)pcb, 1, PAGE_SIZE_4KB);
 }
 
 static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
@@ -102,14 +98,14 @@ static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
     char* curr = new->proc_stack + new->proc_stack_size - argv_len - 1;
     char** new_argv = (void*)curr - (argc * sizeof(char*));
     for (int i = 0; i < argc; i++) {
-        new_argv[i] = (void*)strcpy(curr, argv[i]) - new->proc_stack + PROC_STACK_BASE;
+        new_argv[i] = (void*)strcpy(curr, argv[i]) - new->proc_stack + (void*)PROC_STACK_BASE;
         curr += strlen(curr) + 1;
     }
 
     return new_argv;
 }
 
-static void __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int, char**) {
+static void __attribute__((naked)) proc_spawn_initial(void*, pcb_t*, int, char**) {
     __asm__ volatile(
         "push rbp;"
         "mov rbp, rsp;"
@@ -133,8 +129,7 @@ static void __attribute__((naked)) proc_spawn_initial(void*, void*, size_t, int,
     );
 }
 
-static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, int argc, char** argv) {
-    pcb_t* new = proc_new_pcb(proc_code, proc_code_size);
+static size_t proc_spawn(void* entry, pcb_t* new, int argc, char** argv) {
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
     write_kernel_gs_base((size_t)new);
@@ -144,7 +139,8 @@ static size_t proc_spawn(void* entry, void* proc_code, size_t proc_code_size, in
     char** new_argv = proc_populate_argv(new, argc, argv);
     new->pml4t = VMM_alloc_pml4t();
 
-    VMM_map_page(get_paddr(new->proc_code), (vaddr_t)PROC_CODE_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);
+    paddr_t proc_paddr = get_paddr(new->proc_code);
+    VMM_map_region(proc_paddr, proc_paddr + new->proc_code_size, (vaddr_t)(PROC_CODE_BASE - proc_paddr), (pt_entry_t){.p = 1, .rw = 1, .us = 1});
     VMM_map_page(get_paddr(new->proc_stack), (vaddr_t)PROC_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);
 
     __asm__ volatile(
@@ -171,7 +167,7 @@ size_t proc_exit(size_t code) {
     exit_code = code;
     pcb_t* old_pcb = curr_proc;
     curr_proc = curr_proc->parent;
-    MSR_write(MSR_KERNEL_GS_BASE, (size_t)curr_proc);
+    write_kernel_gs_base((size_t)curr_proc);
 
     proc_free(old_pcb);
 
