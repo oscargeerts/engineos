@@ -43,7 +43,7 @@ static volatile xhc_port_regs_t* xhc_port_regs = NULL;
 static paddr_t* xhc_dcbaa = NULL;
 static __attribute__((aligned(PAGE_SIZE_4KB))) xhc_erst_entry_t xhc_erst;
 
-static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_SIZE];
+static volatile __attribute__((aligned(PAGE_SIZE_4KB), noinit)) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_SIZE];
 static xhc_trb_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_SIZE];

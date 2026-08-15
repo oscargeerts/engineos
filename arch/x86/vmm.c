@@ -16,7 +16,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_m
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
 
-__attribute__((aligned(PT_SIZE))) pt_entry_t kernel_pml4t[PT_ENTRIES];
+__attribute__((aligned(PT_SIZE), noinit)) pt_entry_t kernel_pml4t[PT_ENTRIES];
 
 void PF_handler(pf_err_code_t err) {
     vaddr_t vaddr;
@@ -107,7 +107,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_fram
 }
 
 int VMM_initialise() {
-    static __attribute__((aligned(PT_SIZE))) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
+    static __attribute__((aligned(PT_SIZE), noinit)) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
 
     kernel_log("VMM: Initialising...");
 

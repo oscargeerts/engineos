@@ -16,7 +16,6 @@ static int ext4_load_inode_table();
 
 static size_t ext4_lba_from_block(size_t block);
 static size_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr);
-
 static size_t ext4_lba_from_inode(size_t inode);
 
 static void ext4_split_path(char** split, char* path);
@@ -31,9 +30,9 @@ static FILE* ext4_read_inode(int inode);
 
 static size_t partition_lba;
 
-static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_superblock_t superblock;
-static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_block_group_descriptor_t bg_desc;
-static __attribute__((aligned(NVME_PAGE_SIZE))) ext4_inode_t inode_table[EXT4_MAX_INODES];
+static __attribute__((aligned(NVME_PAGE_SIZE), noinit)) ext4_superblock_t superblock;
+static __attribute__((aligned(NVME_PAGE_SIZE), noinit)) ext4_block_group_descriptor_t bg_desc;
+static ext4_inode_t* inode_table = NULL;
 
 int ext4_set_partition(size_t new_partition_lba) {
     kernel_log("EXT4: Setting active partition to LBA %d", new_partition_lba);
@@ -57,6 +56,7 @@ int ext4_set_partition(size_t new_partition_lba) {
     kernel_log("EXT4: Set active partition to LBA %d", new_partition_lba);
     partition_lba = new_partition_lba;
 
+    inode_table = VMM_alloc_pages((superblock.num_inodes * sizeof(ext4_inode_t)) / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
     ext4_load_inode_table();
 
     return 0;
@@ -112,7 +112,7 @@ static void ext4_split_path(char** split, char* path) {
 }
 
 static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* target_filename) {
-    char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
+    static char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
 
     ext4_file_t* curr = directory;
     while (curr->inode != 0) {
@@ -128,10 +128,10 @@ static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const ch
 }
 
 static size_t ext4_inode_from_path(const char* path) {
-    static ext4_file_t directory_buf[256] = {};
+    __attribute__((aligned(NVME_PAGE_SIZE))) ext4_file_t directory_buf[256] = {};
 
-    char path_copy[EXT4_MAX_PATH_LEN] = {};
-    char* path_split[EXT4_MAX_FILE_DEPTH + 1] = {};
+    static char path_copy[EXT4_MAX_PATH_LEN] = {};
+    static char* path_split[EXT4_MAX_FILE_DEPTH + 1] = {};
 
     kernel_log("EXT4: Locating inode of \"%s\"", path);
 

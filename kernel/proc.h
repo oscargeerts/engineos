@@ -14,6 +14,7 @@
 
 #define PROC_CODE_BASE 0x200000ul
 #define PROC_STACK_BASE 0x7fc00000ul
+#define PROC_KERNEL_STACK_BASE 0xffffffffeffff000ul
 
 #define SAVE_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa ymmword ptr %0, " #reg : "=m"(curr_proc->avx2_regs.reg));
 #define LOAD_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa " #reg ", ymmword ptr %0" :: "m"(curr_proc->avx2_regs.reg));

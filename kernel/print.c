@@ -71,7 +71,7 @@ int kp_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    char buf[MAX_KERNEL_PRINTF_LEN] = {};
+    static char buf[MAX_KERNEL_PRINTF_LEN];
     int len = vsprintf(buf, fmt, args);
 
     kp_puts(buf);

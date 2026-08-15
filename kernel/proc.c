@@ -18,7 +18,6 @@ static void proc_free(pcb_t* pcb);
 
 static char** proc_populate_argv(pcb_t* new, int argc, char** argv);
 
-static void __attribute__((naked)) proc_spawn_initial(void*, pcb_t*, int, char**);
 static size_t proc_spawn(void* entry, pcb_t* new, int argc, char** argv);
 
 static pcb_t kernel_proc;
@@ -36,8 +35,7 @@ size_t proc_exec(const char* path, int argc, char** argv) {
     void* entry = elf_load_file(new, path);
     errorif(entry == NULL, SH_NOT_FOUND, "PROC: Could not execute %s.", path);
 
-    proc_spawn_initial(entry, new, argc, argv);
-    return 0;
+    return proc_spawn(entry, new, argc, argv);
 }
 
 static pcb_t* proc_new_pcb() {
@@ -48,15 +46,15 @@ static pcb_t* proc_new_pcb() {
         .parent = curr_proc,
         .proc_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
         .proc_stack_size = PAGE_SIZE_2MB,
-        .proc_kernel_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB),
-        .proc_kernel_stack_size = PAGE_SIZE_4KB,
+        .proc_kernel_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
+        .proc_kernel_stack_size = PAGE_SIZE_2MB,
         .proc_allocations = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB),
         .proc_allocations_size = PAGE_SIZE_4KB,
     };
 
     memset(new->proc_stack, 0, new->proc_stack_size);
     memset(new->proc_allocations, 0, new->proc_allocations_size);
-    new->kernel_rsp = new->proc_kernel_stack + PAGE_SIZE_4KB;
+    new->kernel_rsp = new->proc_kernel_stack + new->proc_kernel_stack_size;
 
     next_free_pid++;
 
@@ -104,30 +102,12 @@ static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
     return new_argv;
 }
 
-static void __attribute__((naked)) proc_spawn_initial(void*, pcb_t*, int, char**) {
-    __asm__ volatile(
-        "push rbp;"
-        "mov rbp, rsp;"
-    );
-
-    PUSH_REGS;
-    __asm__ volatile(
-        "mov %0, rsp;"
-        "mov %1, rbp;"
-        : "=m"(curr_proc->gp_regs.rsp), "=m"(curr_proc->gp_regs.rbp)
-    );
-    FOR_ALL_AVX2_REGS(SAVE_AVX2_REG_STATE);
-
-    __asm__ volatile(
-        "jmp %1;"
-        : "=m"(curr_proc->rflags)
-        : "g"(proc_spawn)
-        : "rax", "rdi", "rsi", "rdx", "rcx", "r8", "r9"
-    );
-}
-
 static size_t proc_spawn(void* entry, pcb_t* new, int argc, char** argv) {
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
+
+    PUSH_REGS;
+    __asm__ volatile("mov %0, rsp; mov %1, rbp" : "=m"(curr_proc->gp_regs.rsp), "=m"(curr_proc->gp_regs.rbp));
+    FOR_ALL_AVX2_REGS(SAVE_AVX2_REG_STATE);
 
     write_kernel_gs_base((size_t)new);
     curr_proc->pml4t = get_pml4t();
@@ -141,18 +121,13 @@ static size_t proc_spawn(void* entry, pcb_t* new, int argc, char** argv) {
     VMM_map_page(get_paddr(new->proc_stack), (vaddr_t)PROC_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);
 
     __asm__ volatile(
-        // Ensure stack and base pointers are 16-byte aligned
-        "mov rsp, rsi;"
+        "mov rsp, rsi;" // Ensure stack and base pointers are 16-byte aligned
         "and rsp, -16;"
         "mov rbp, rsp;"
 
-        // Enter usermode
-        "mov r11, 0x202;"
+        "mov r11, 0x202;" // Enter usermode
         "sysretq;"
-        :
-        : "D"(argc),
-          "S"((void*)new_argv - new->proc_stack + PROC_STACK_BASE),
-          "c"(entry)
+        :: "D"(argc), "S"((void*)new_argv - new->proc_stack + PROC_STACK_BASE), "c"(entry)
     );
 
     unreachable();
@@ -169,11 +144,7 @@ size_t proc_exit(size_t code) {
     proc_free(old_pcb);
 
     FOR_ALL_AVX2_REGS(LOAD_AVX2_REG_STATE);
-    __asm__ volatile(
-        "mov rsp, %0;"
-        "mov rbp, %1;"
-        :: "m"(curr_proc->gp_regs.rsp), "m"(curr_proc->gp_regs.rbp)
-    );
+    __asm__ volatile("mov rsp, %0; mov rbp, %1" :: "m"(curr_proc->gp_regs.rsp), "m"(curr_proc->gp_regs.rbp));
     POP_REGS;
 
     return exit_code;

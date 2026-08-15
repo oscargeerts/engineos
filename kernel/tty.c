@@ -12,7 +12,7 @@
 static __attribute__((section("dev_tty_rodata"))) tty_mode_t mode;
 static __attribute__((section("dev_tty_data"))) tty_cursor_t cursor;
 static __attribute__((section("dev_tty_bss"))) char frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
-static __attribute__((section("dev_tty_bss"))) uint8_t font_buf[TTY_MAX_FONT_DATA_SIZE];
+static __attribute__((noinit)) uint8_t font_buf[TTY_MAX_FONT_DATA_SIZE];
 
 extern char __start_dev_tty_text, __stop_dev_tty_text;
 extern char __start_dev_tty_data, __stop_dev_tty_data;
