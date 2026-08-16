@@ -16,9 +16,6 @@
 #define PROC_STACK_BASE 0x7fc00000ul
 #define PROC_KERNEL_STACK_BASE 0xffffffffeffff000ul
 
-#define SAVE_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa ymmword ptr %0, " #reg : "=m"(curr_proc->avx2_regs.reg));
-#define LOAD_AVX2_REG_STATE(reg, ...) __asm__ volatile("vmovdqa " #reg ", ymmword ptr %0" :: "m"(curr_proc->avx2_regs.reg));
-
 typedef size_t pid_t;
 
 typedef struct {
@@ -35,11 +32,7 @@ struct __attribute__((aligned(32))) pcb {
     pcb_t* next;
     pcb_t* parent;
 
-    gp_regs_t gp_regs;
-    avx2_regs_t avx2_regs;
-    size_t rflags;
-
-    pt_entry_t* pml4t;
+    void* entry;
 
     void* proc_code;
     size_t proc_code_size;
@@ -53,6 +46,11 @@ struct __attribute__((aligned(32))) pcb {
     proc_frame_allocation_t* proc_allocations;
     size_t proc_allocations_size;
     size_t proc_num_allocated_frames;
+
+    pt_entry_t* pml4t;
+    uint64_t rsp;
+    uint64_t rbp;
+    void* xsaves_buf;
 };
 
 extern pcb_t* curr_proc;

@@ -128,7 +128,7 @@ static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const ch
 }
 
 static size_t ext4_inode_from_path(const char* path) {
-    __attribute__((aligned(NVME_PAGE_SIZE))) ext4_file_t directory_buf[256] = {};
+    ext4_file_t* directory_buf = VMM_alloc_pages(1, PAGE_SIZE_4KB);
 
     static char path_copy[EXT4_MAX_PATH_LEN] = {};
     static char* path_split[EXT4_MAX_FILE_DEPTH + 1] = {};
@@ -154,6 +154,7 @@ static size_t ext4_inode_from_path(const char* path) {
     }
 
     kernel_log("EXT4: \"%s\" identified as inode %d", path, curr_inode);
+    VMM_free_pages(directory_buf, 1, PAGE_SIZE_4KB);
     return curr_inode;
 }
 

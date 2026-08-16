@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define XSAVES_ALIGN 0x40
+
 #define FOR_ALL_GP_REGS(DO) \
     DO(rax) \
     DO(rbx) \
@@ -43,7 +45,7 @@
 #define GP_REG_FMT(reg, ...) "\n"#reg": %x"
 #define GP_REG_ARG(reg, ...) ,gp_regs->reg
 
-#define PUSH_REGS __asm__ volatile ( \
+#define PUSH_GP_REGS __asm__ volatile ( \
         "push rax;" \
         "push rbx;" \
         "push rcx;" \
@@ -61,7 +63,7 @@
         "pushf" \
 )
 
-#define POP_REGS __asm__ volatile ( \
+#define POP_GP_REGS __asm__ volatile ( \
         "popf;" \
         "pop r15;" \
         "pop r14;" \
@@ -89,3 +91,31 @@ typedef size_t ymm_t __attribute__((vector_size(32)));
 typedef struct __attribute__((aligned(32))) {
     FOR_ALL_AVX2_REGS(DECLARE_AVX2_REGS_STRUCT_MEMBER)
 } avx2_regs_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t cf:1;
+        uint64_t:1;
+        uint64_t pf:1;
+        uint64_t:1;
+        uint64_t af:1;
+        uint64_t:1;
+        uint64_t zf:1;
+        uint64_t sf:1;
+        uint64_t tf:1;
+        uint64_t ie:1;
+        uint64_t df:1;
+        uint64_t of:1;
+        uint64_t iopl:2;
+        uint64_t nt:1;
+        uint64_t:1;
+        uint64_t rf:1;
+        uint64_t vm:1;
+        uint64_t ac:1;
+        uint64_t vif:1;
+        uint64_t vip:1;
+        uint64_t id:1;
+        uint64_t:42;
+    };
+} rflags_t;

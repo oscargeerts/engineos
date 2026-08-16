@@ -96,6 +96,8 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
 
+    curr_proc->xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
+
     sh_main();
 
     die();

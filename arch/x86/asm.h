@@ -3,6 +3,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "registers.h"
+
+#define fence() __asm__ volatile("" ::: "memory");
 #define spin_while(cond) while (cond) {__asm__ volatile ("pause" ::: "memory");}
 
 static inline void outb(uint16_t port, uint8_t data) {
@@ -37,16 +40,8 @@ static inline uint32_t ind(uint16_t port) {
 
 static inline size_t MSR_read(uint32_t msr) {
     size_t hi, lo;
-
-    __asm__ volatile(
-        "rdmsr;"
-        "shl rdx, 32;"
-        "or rax, rdx;"
-        : "=a"(lo), "=d"(hi)
-        : "c"(msr)
-    );
-
-    return lo;
+    __asm__ volatile("rdmsr" : "=a"(lo), "=d"(hi) : "c"(msr));
+    return hi << 32 | lo;
 }
 
 static inline void MSR_write(uint32_t msr, size_t val) {
@@ -57,19 +52,16 @@ static inline void MSR_write(uint32_t msr, size_t val) {
 
 static inline size_t TSC_read() {
     size_t hi, lo;
-
-    __asm__ volatile(
-        "rdtsc;"
-        "shl rdx, 32;"
-        "or rax, rdx;"
-        : "=a"(lo), "=d"(hi)
-    );
-
-    return lo;
+    __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
+    return hi << 32 | lo;
 }
 
-static int cpuid(uint32_t leaf, uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t* restrict ecx, uint32_t* restrict edx) {
-    __asm__ volatile("cpuid" : "=a"(*eax), "=b"(*ebx), "=c"(*ecx), "=d"(*edx) : "a"(leaf));
+static int cpuid(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t* restrict ecx, uint32_t* restrict edx) {
+    __asm__ volatile(
+        "cpuid"
+        : "=a"(*eax), "=b"(*ebx), "=c"(*ecx), "=d"(*edx)
+        : "a"(*eax), "b"(*ebx), "c"(*ecx), "d"(*edx)
+    );
 
     // Query failed if all registers are set to zero
     return (*eax || *ebx || *ecx || *edx);
@@ -86,4 +78,12 @@ static void write_kernel_gs_base(uint64_t val) {
         "swapgs;"
         :: "r"(val)
     );
+}
+
+static void xsaves(void* buf) {
+    __asm__ volatile("xsaves [%0]" :: "r"((uint64_t)buf), "a"(-1ul), "d"(-1ul) : "memory");
+}
+
+static void xrstors(void* buf) {
+    __asm__ volatile("xrstors [%0]" :: "r"((uint64_t)buf), "a"(-1ul), "d"(-1ul));
 }

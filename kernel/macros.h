@@ -73,3 +73,4 @@ static inline void __void_args(const char* format, ...) {return;}
 #define time_ms TIME_UNIQUE(system_clock_ms, __COUNTER__)
 #define time_us TIME_UNIQUE(system_clock_us, __COUNTER__)
 #define time_ns TIME_UNIQUE(system_clock_ns, __COUNTER__)
+#define time_cycles TIME_UNIQUE(TSC_read, __COUNTER__)

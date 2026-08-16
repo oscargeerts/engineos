@@ -103,8 +103,8 @@ typedef struct {
 } lapic_regs_t;
 
 static inline size_t lapic_id() {
-    uint32_t eax, ebx, ecx, edx;
-    cpuid(1, &eax, &ebx, &ecx, &edx);
+    uint32_t eax = 1, ebx = 0, ecx = 0, edx = 0;
+    cpuid(&eax, &ebx, &ecx, &edx);
     return ebx >> 24;
 }
 

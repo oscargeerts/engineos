@@ -26,9 +26,7 @@ void syscalls_initialise() {
 
     MSR_write(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
     MSR_write(MSR_IA32_LSTAR, (size_t)syscall_entry);
-    MSR_write(MSR_IA32_SFMASK, MSR_read(MSR_IA32_SFMASK) | 0x200);
-
-    kernel_log("SYSCALL: Initialised.");
+    MSR_write(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
 }
 
 void __attribute__((naked)) syscall_entry() {
@@ -36,7 +34,6 @@ void __attribute__((naked)) syscall_entry() {
         "swapgs;"
         "mov [gs:0x8], rsp;"
         "mov rsp, [gs:0x0];"
-        "swapgs;"
 
         "push rbp;"
         "mov rbp, rsp;"
@@ -76,7 +73,6 @@ void __attribute__((naked)) syscall_entry() {
 
         "leave;"
 
-        "swapgs;"
         "mov rsp, [gs:0x8];"
         "swapgs;"
 
@@ -84,7 +80,7 @@ void __attribute__((naked)) syscall_entry() {
     );
 }
 
-size_t __attribute__((sysv_abi)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t r10, size_t r8, size_t r9) {
+size_t syscall(size_t rdi, size_t rsi, size_t rdx, size_t r10, size_t r8, size_t r9) {
     volatile size_t vector;
     __asm__ volatile("mov %0, rax" : "=m"(vector));
 
