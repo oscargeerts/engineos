@@ -215,10 +215,7 @@ void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t offset, pt_entry_t flag
     vaddr_t vlimit = (vaddr_t)(limit + offset.raw);
 
     // Ensure 'vlimit' covers all required pages.
-    if (vlimit.offset) {
-        vlimit.offset = -1;
-        vlimit.raw++;
-    }
+    if (vlimit.offset) vlimit.pt++;
 
     vaddr_t curr = vbase;
     kernel_log("VMM: Mapping [%x-%x] to %x.", curr.raw, vlimit.raw, base);

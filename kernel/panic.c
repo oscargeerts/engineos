@@ -12,7 +12,7 @@ __attribute__((noreturn)) void panic(const char* fmt, ...) {
     static char print_buf[MAX_KERNEL_PRINTF_LEN];
 
     static gp_regs_t gp_regs;
-    FOR_ALL_GP_REGS(MOV_GP_REG_TO_STRUCT_MEMBER);
+    for_all_gp_regs(mov_gp_reg_to_struct_member);
 
     va_list args;
     va_start(args, fmt);

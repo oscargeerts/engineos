@@ -56,7 +56,7 @@ static inline size_t TSC_read() {
     return hi << 32 | lo;
 }
 
-static int cpuid(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t* restrict ecx, uint32_t* restrict edx) {
+static inline int cpuid(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t* restrict ecx, uint32_t* restrict edx) {
     __asm__ volatile(
         "cpuid"
         : "=a"(*eax), "=b"(*ebx), "=c"(*ecx), "=d"(*edx)
@@ -67,11 +67,11 @@ static int cpuid(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t* restr
     return (*eax || *ebx || *ecx || *edx);
 }
 
-static void write_gs_base(uint64_t val) {
+static inline void write_gs_base(uint64_t val) {
     __asm__ volatile("wrgsbase %0" :: "r"(val));
 }
 
-static void write_kernel_gs_base(uint64_t val) {
+static inline void write_kernel_gs_base(uint64_t val) {
     __asm__ volatile(
         "swapgs;"
         "wrgsbase %0;"
@@ -80,10 +80,10 @@ static void write_kernel_gs_base(uint64_t val) {
     );
 }
 
-static void xsaves(void* buf) {
+static inline void xsaves(void* buf) {
     __asm__ volatile("xsaves [%0]" :: "r"((uint64_t)buf), "a"(-1ul), "d"(-1ul) : "memory");
 }
 
-static void xrstors(void* buf) {
+static inline void xrstors(void* buf) {
     __asm__ volatile("xrstors [%0]" :: "r"((uint64_t)buf), "a"(-1ul), "d"(-1ul));
 }

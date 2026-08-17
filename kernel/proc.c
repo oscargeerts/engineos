@@ -25,8 +25,6 @@ pcb_t* curr_proc = &kernel_proc;
 
 static pid_t next_free_pid = 1;
 
-static size_t exit_code;
-
 size_t proc_exec(const char* path, int argc, char** argv) {
     kernel_log("PROC: Attempting to execute %s.", path);
 
@@ -107,8 +105,9 @@ static char** proc_populate_argv(pcb_t* new, int argc, char** argv) {
 static size_t proc_spawn(pcb_t* new, int argc, char** argv) {
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
-    PUSH_GP_REGS;
-    __asm__ volatile("mov %0, rsp; mov %1, rbp" : "=m"(curr_proc->rsp), "=m"(curr_proc->rbp));
+    for_all_callee_saved_regs(push_gp_reg);
+    push_flags();
+    __asm__ volatile("mov %0, rsp" : "=m"(curr_proc->rsp));
     xsaves(curr_proc->xsaves_buf);
 
     write_kernel_gs_base((size_t)new);
@@ -137,6 +136,8 @@ static size_t proc_spawn(pcb_t* new, int argc, char** argv) {
 }
 
 size_t proc_exit(size_t code) {
+    static size_t exit_code;
+
     kernel_log("PROC: Process %d exiting with code %d.", curr_proc->pid, code);
 
     exit_code = code;
@@ -147,8 +148,16 @@ size_t proc_exit(size_t code) {
     proc_free(old_pcb);
 
     xrstors(curr_proc->xsaves_buf);
-    __asm__ volatile("mov rsp, %0; mov rbp, %1" :: "m"(curr_proc->rsp), "m"(curr_proc->rbp));
-    POP_GP_REGS;
+    __asm__ volatile("mov rsp, %0" :: "m"(curr_proc->rsp));
+    pop_flags();
+    for_all_callee_saved_regs(pop_gp_reg);
 
-    return exit_code;
+    __asm__ volatile(
+        "mov rax, %0;"
+        "leave;"
+        "ret;"
+        :: "g"(exit_code)
+    );
+
+    unreachable();
 }
