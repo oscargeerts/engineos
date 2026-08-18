@@ -60,17 +60,17 @@ static inline void __void_args(const char* format, ...) {return;}
 
 #define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
 
-#define TIME_UNIQUE(clock, id) \
-    CONCAT(outer, id): for (size_t CONCAT(start, id) = clock(), CONCAT(end, id);;) \
+#define TIME_UNIQUE(duration, id) \
+    CONCAT(outer, id): for (size_t CONCAT(start, id) = TSC_read(), CONCAT(end, id);;) \
         if (1) goto CONCAT(body, id); \
         else while (1) \
             if (1) { \
-                CONCAT(end, id) = clock(); \
-                debug_log_printf("%d", CONCAT(end, id) - CONCAT(start, id)); \
+                CONCAT(end, id) = TSC_read(); \
+                debug_log_printf("%d", duration(CONCAT(end, id) - CONCAT(start, id))); \
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
 
-#define time_ms TIME_UNIQUE(system_clock_ms, __COUNTER__)
-#define time_us TIME_UNIQUE(system_clock_us, __COUNTER__)
-#define time_ns TIME_UNIQUE(system_clock_ns, __COUNTER__)
-#define time_cycles TIME_UNIQUE(TSC_read, __COUNTER__)
+#define time_ms TIME_UNIQUE(duration_ms, __COUNTER__)
+#define time_us TIME_UNIQUE(duration_us, __COUNTER__)
+#define time_ns TIME_UNIQUE(duration_ns, __COUNTER__)
+#define time_cycles TIME_UNIQUE(, __COUNTER__)

@@ -109,6 +109,7 @@ static void ext4_split_path(char** split, char* path) {
         path[i] = '\0';
         split[depth++] = path + i + 1;
     }
+    split[depth] = NULL;
 }
 
 static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const char* target_filename) {

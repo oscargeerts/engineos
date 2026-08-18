@@ -214,12 +214,12 @@ void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t offset, pt_entry_t flag
     vaddr_t vbase = (vaddr_t)(base + offset.raw);
     vaddr_t vlimit = (vaddr_t)(limit + offset.raw);
 
+    kernel_log("VMM: Mapping [%x-%x] to %x.", vbase.raw, vlimit.raw, base);
+
     // Ensure 'vlimit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;
 
     vaddr_t curr = vbase;
-    kernel_log("VMM: Mapping [%x-%x] to %x.", curr.raw, vlimit.raw, base);
-
     pt_entry_t* pml4t = get_pml4t();
     do {
         pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -252,15 +252,12 @@ void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t offset, pt_entry_t flag
 }
 
 void VMM_unmap_region(vaddr_t vbase, vaddr_t vlimit) {
+    kernel_log("VMM: Unmapping [%x-%x]", vbase.raw, vlimit.raw);
+
     // Ensure 'limit' covers all required pages.
-    if (vlimit.offset) {
-        vlimit.offset = -1;
-        vlimit.raw++;
-    }
+    if (vlimit.offset) vlimit.pt++;
 
     vaddr_t curr = vbase;
-    kernel_log("VMM: Unmapping [%x-%x]", curr.raw, vlimit.raw);
-
     pt_entry_t* pml4t = get_pml4t();
     do {
         if (!pml4t[curr.pml4].p) continue;

@@ -34,6 +34,9 @@ struct __attribute__((aligned(32))) pcb {
 
     void* entry;
 
+    int argc;
+    char** argv;
+
     void* proc_code;
     size_t proc_code_size;
 
