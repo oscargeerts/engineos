@@ -75,7 +75,7 @@ static void proc_free_pcb(pcb_t* pcb) {
     VMM_free_pages_kernelmode(pcb->proc_allocations, pcb->proc_allocations_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
     VMM_free_pages_kernelmode(pcb->xsaves_buf, 1, PAGE_SIZE_4KB);
 
-    VMM_free_pages_kernelmode((void*)pcb, 1, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(pcb, 1, PAGE_SIZE_4KB);
 }
 
 static void proc_free(pcb_t* pcb) {
@@ -91,7 +91,7 @@ static void proc_free(pcb_t* pcb) {
     }
 
     // Free all page tables including PML4T
-    VMM_unmap_region((vaddr_t)NULL, (vaddr_t)VMM_PHYS_MEM_BASE);
+    VMM_unmap_region(NULL, VMM_PHYS_MEM_BASE);
     set_pml4t(curr_proc->pml4t);
     VMM_free_pages_kernelmode(pcb->pml4t, 1, PAGE_SIZE_4KB);
 
@@ -122,7 +122,7 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
     __asm__ volatile("mov %0, rsp" : "=m"(curr_proc->rsp));
     xsaves(curr_proc->xsaves_buf);
 
-    write_kernel_gs_base((size_t)new);
+    write_kernel_gs_base(new);
     curr_proc->pml4t = get_pml4t();
     curr_proc = new;
 
@@ -131,8 +131,9 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
     new->pml4t = VMM_alloc_pml4t();
 
     paddr_t proc_paddr = get_paddr(new->proc_code);
-    VMM_map_region(proc_paddr, proc_paddr + new->proc_code_size, (vaddr_t)(PROC_CODE_BASE - proc_paddr), (pt_entry_t){.p = 1, .rw = 1, .us = 1});
-    VMM_map_page(get_paddr(new->proc_stack), (vaddr_t)PROC_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1}, PAGE_SIZE_2MB);
+    VMM_map_region(proc_paddr, new->proc_code_size, PROC_CODE_BASE - proc_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
+    paddr_t stack_paddr = get_paddr(new->proc_stack);
+    VMM_map_region(stack_paddr, new->proc_stack_size, PROC_STACK_BASE - stack_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
 
     __asm__ volatile(
         "mov rsp, rsi;" // Ensure stack and base pointers are 16-byte aligned
@@ -155,7 +156,7 @@ size_t proc_exit(size_t code) {
     exit_code = code;
     pcb_t* old_pcb = curr_proc;
     curr_proc = curr_proc->parent;
-    write_kernel_gs_base((size_t)curr_proc);
+    write_kernel_gs_base(curr_proc);
 
     proc_free(old_pcb);
 

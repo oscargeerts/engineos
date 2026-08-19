@@ -43,16 +43,16 @@ void PF_handler(pf_err_code_t err) {
     );
 }
 
-void* get_vaddr_kernel(uint64_t paddr) {
+void* get_vaddr_kernel(paddr_t paddr) {
     return (void*)(paddr | VMM_KERNEL_BASE_ADDR);
 }
 
-paddr_t get_paddr_kernel(void* vaddr_ptr) {
-    return (uint64_t)vaddr_ptr & ~VMM_KERNEL_BASE_ADDR;
+paddr_t get_paddr_kernel(vaddr_t vaddr) {
+    return vaddr.raw & ~VMM_KERNEL_BASE_ADDR;
 }
 
-void* get_vaddr(uint64_t paddr) {
-    return (void*)paddr + VMM_PHYS_MEM_BASE;
+void* get_vaddr(paddr_t paddr) {
+    return (void*)(paddr | VMM_PHYS_MEM_BASE);
 }
 
 pt_entry_t* get_pml4t() {
@@ -66,8 +66,7 @@ void set_pml4t(pt_entry_t* new_pml4t) {
     __asm__ volatile("mov cr3, %0" :: "r"(cr3));
 }
 
-paddr_t get_paddr(void* vaddr_ptr) {
-    vaddr_t vaddr = {vaddr_ptr};
+paddr_t get_paddr(vaddr_t vaddr) {
     pt_entry_t* pml4t = get_pml4t();
 
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -122,7 +121,7 @@ int VMM_initialise() {
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    VMM_remap_phys_mem(kernel_pml4t, (vaddr_t)VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
+    VMM_remap_phys_mem(kernel_pml4t, VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
 
     // Replace old page tables with new and remove initial identity mapping
     __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_kernel(kernel_pml4t)));
@@ -210,9 +209,9 @@ void VMM_unmap_page(vaddr_t vaddr, page_size_t size) {
     pt[vaddr.pt] = (pt_entry_t){};
 }
 
-void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t offset, pt_entry_t flags) {
+void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags) {
     vaddr_t vbase = (vaddr_t)(base + offset.raw);
-    vaddr_t vlimit = (vaddr_t)(limit + offset.raw);
+    vaddr_t vlimit = (vaddr_t)(base + size + offset.raw);
 
     kernel_log("VMM: Mapping [%x-%x] to %x.", vbase.raw, vlimit.raw, base);
 
@@ -251,7 +250,9 @@ void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t offset, pt_entry_t flag
     } while (++curr.pml4 && curr.addr < vlimit.addr);
 }
 
-void VMM_unmap_region(vaddr_t vbase, vaddr_t vlimit) {
+void VMM_unmap_region(vaddr_t vbase, size_t size) {
+    vaddr_t vlimit = (vaddr_t)(vbase.raw + size);
+
     kernel_log("VMM: Unmapping [%x-%x]", vbase.raw, vlimit.raw);
 
     // Ensure 'limit' covers all required pages.
@@ -287,7 +288,7 @@ void* VMM_alloc_pages(size_t n, page_size_t size) {
     return VMM_alloc_pages_kernelmode(n, size);
 }
 
-void VMM_free_pages(void* base, size_t n, page_size_t size) {
+void VMM_free_pages(vaddr_t base, size_t n, page_size_t size) {
     if (curr_proc->pid) return VMM_free_pages_usermode(base, n * size / FRAME_SIZE);
     return VMM_free_pages_kernelmode(base, n, size);
 }
@@ -302,7 +303,7 @@ void* VMM_alloc_pages_kernelmode(size_t n, page_size_t size) {
 
 void* VMM_alloc_pages_usermode(size_t n) {
     paddr_t base = PMM_alloc_frames(n);
-    VMM_map_region(base, base + n * FRAME_SIZE, (vaddr_t)USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
+    VMM_map_region(base, n * FRAME_SIZE, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
 
     proc_frame_allocation_t* alloc_table = curr_proc->proc_allocations;
     for (size_t i = 0; i < curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
@@ -316,12 +317,12 @@ void* VMM_alloc_pages_usermode(size_t n) {
     return (void*)base + USER_PHYS_MAP_BASE;
 }
 
-void VMM_free_pages_kernelmode(void* base, size_t n, page_size_t size) {
+void VMM_free_pages_kernelmode(vaddr_t base, size_t n, page_size_t size) {
     PMM_free_frames(get_paddr(base), n * size / FRAME_SIZE);
 }
 
-void VMM_free_pages_usermode(void* base, size_t n) {
-    paddr_t base_paddr = (size_t)base - USER_PHYS_MAP_BASE;
+void VMM_free_pages_usermode(vaddr_t base, size_t n) {
+    paddr_t base_paddr = base.raw - USER_PHYS_MAP_BASE;
 
     proc_frame_allocation_t* alloc_table = curr_proc->proc_allocations;
     for (size_t i = 0; i < curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
@@ -333,7 +334,7 @@ void VMM_free_pages_usermode(void* base, size_t n) {
     }
 
     PMM_free_frames(base_paddr, n);
-    VMM_unmap_region((vaddr_t)base, (vaddr_t)(base + n * FRAME_SIZE));
+    VMM_unmap_region(base, n * FRAME_SIZE);
 }
 
 void* VMM_map_framebuffer(paddr_t fb_paddr) {

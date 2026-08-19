@@ -79,7 +79,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     PMM_initialise(&boot_info);
     VMM_initialise();
 
-    VMM_map_page(get_paddr_kernel(init_stack), (vaddr_t)PROC_KERNEL_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1}, PAGE_SIZE_4KB);
+    VMM_map_page(get_paddr_kernel(init_stack), PROC_KERNEL_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1}, PAGE_SIZE_4KB);
     __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "g"(PROC_KERNEL_STACK_BASE + PAGE_SIZE_4KB));
 
     panicif(boot_info.system_table == NULL, "Kernel: Invalid EFI system table.");

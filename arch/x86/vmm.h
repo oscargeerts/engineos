@@ -73,7 +73,7 @@ typedef union {
     };
 } pt_entry_t;
 
-typedef union {
+typedef union __attribute__((transparent_union)) {
     void* ptr;
     uint64_t raw;
     struct {
@@ -95,28 +95,28 @@ extern pt_entry_t kernel_pml4t[PT_ENTRIES];
 void PF_handler(pf_err_code_t err);
 
 void* get_vaddr_kernel(uint64_t paddr);
-paddr_t get_paddr_kernel(void* vaddr_ptr);
+paddr_t get_paddr_kernel(vaddr_t vaddr);
 
 void* get_vaddr(uint64_t paddr);
 pt_entry_t* get_pml4t();
 void set_pml4t(pt_entry_t* new_pml4t);
-paddr_t get_paddr(void* vaddr_ptr);
+paddr_t get_paddr(vaddr_t vaddr);
 
 int VMM_initialise();
 
 pt_entry_t* VMM_alloc_pml4t();
 
-int VMM_map_page(uint64_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
+int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size);
 
-void VMM_map_region(paddr_t base, paddr_t limit, vaddr_t vbase, pt_entry_t flags);
-void VMM_unmap_region(vaddr_t vbase, vaddr_t vlimit);
+void VMM_map_region(paddr_t base, size_t size, vaddr_t vbase, pt_entry_t flags);
+void VMM_unmap_region(vaddr_t vbase, size_t size);
 
 __attribute__((alloc_size(1, 2), alloc_align(2))) void* VMM_alloc_pages(size_t n, page_size_t size);
-void VMM_free_pages(void* base, size_t n, page_size_t size);
+void VMM_free_pages(vaddr_t base, size_t n, page_size_t size);
 __attribute__((alloc_size(1, 2), alloc_align(2))) void* VMM_alloc_pages_kernelmode(size_t n, page_size_t size);
-void VMM_free_pages_kernelmode(void* base, size_t n, page_size_t size);
+void VMM_free_pages_kernelmode(vaddr_t base, size_t n, page_size_t size);
 void* VMM_alloc_pages_usermode(size_t n);
-void VMM_free_pages_usermode(void* base, size_t n);
+void VMM_free_pages_usermode(vaddr_t base, size_t n);
 
 void* VMM_map_framebuffer(paddr_t fb_paddr);

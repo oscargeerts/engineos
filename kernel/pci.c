@@ -32,7 +32,7 @@ int PCIe_load_mmio_regions(sdt_hdr_t* mcfg) {
     size_t n = (mcfg->length - sizeof(sdt_hdr_t) - sizeof(uint64_t)) / sizeof(pcie_mmio_descriptor_t);
     errorif(n > 1, -1, "PCI: More than one PCIe segment found.");
 
-    VMM_map_page(mmio_region->base, (vaddr_t)get_vaddr(mmio_region->base), (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1}, PAGE_SIZE_2MB);
+    VMM_map_page(mmio_region->base, get_vaddr(mmio_region->base), (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1}, PAGE_SIZE_2MB);
     PCIe_mmio_base = get_vaddr(mmio_region->base);
 
     return 0;
@@ -71,7 +71,7 @@ static void* PCI_map_device_base_addr(uint8_t bus, uint8_t dev) {
     spin_while(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) == -1u);
     size_t size = -(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & PCI_BAR_ADDR_MASK);
 
-    VMM_map_region(base, base + size, (vaddr_t)VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+    VMM_map_region(base, size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
 
     // Restore BARs
     PCI_write_at_offset(bus, dev, 0, PCI_BAR0_OFFSET, bar0.raw);

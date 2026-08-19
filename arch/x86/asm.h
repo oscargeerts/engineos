@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "registers.h"
+#include "vmm.h"
 
 #define fence() __asm__ volatile("" ::: "memory");
 #define spin_while(cond) while (cond) {__asm__ volatile ("pause" ::: "memory");}
@@ -67,11 +68,11 @@ static inline int cpuid(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t
     return (*eax || *ebx || *ecx || *edx);
 }
 
-static inline void write_gs_base(uint64_t val) {
+static inline void write_gs_base(vaddr_t val) {
     __asm__ volatile("wrgsbase %0" :: "r"(val));
 }
 
-static inline void write_kernel_gs_base(uint64_t val) {
+static inline void write_kernel_gs_base(vaddr_t val) {
     __asm__ volatile(
         "swapgs;"
         "wrgsbase %0;"
@@ -80,10 +81,10 @@ static inline void write_kernel_gs_base(uint64_t val) {
     );
 }
 
-static inline void xsaves(void* buf) {
-    __asm__ volatile("xsaves [%0]" :: "r"((uint64_t)buf), "a"(-1ul), "d"(-1ul) : "memory");
+static inline void xsaves(vaddr_t buf) {
+    __asm__ volatile("xsaves [%0]" :: "r"(buf), "a"(-1ul), "d"(-1ul) : "memory");
 }
 
-static inline void xrstors(void* buf) {
-    __asm__ volatile("xrstors [%0]" :: "r"((uint64_t)buf), "a"(-1ul), "d"(-1ul));
+static inline void xrstors(vaddr_t buf) {
+    __asm__ volatile("xrstors [%0]" :: "r"(buf), "a"(-1ul), "d"(-1ul));
 }

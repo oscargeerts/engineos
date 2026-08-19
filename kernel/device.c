@@ -14,12 +14,7 @@ void** map_device(dev_section_t* sections, size_t num_sections, void** members, 
 
     // Map each required section with appropriate permission flags.
     for (size_t i = 0; i < num_sections; i++) {
-        VMM_map_region(
-            sections[i].base,
-            sections[i].base + sections[i].num_pages * PAGE_SIZE_4KB,
-            (vaddr_t)USER_PHYS_MAP_BASE,
-            sections[i].flags
-        );
+        VMM_map_region(sections[i].base, sections[i].num_pages * PAGE_SIZE_4KB, USER_PHYS_MAP_BASE, sections[i].flags);
     }
 
     // Assemble return struct and convert all pointers to reside within usermode-accessible regions.
@@ -38,9 +33,6 @@ void unmap_device(void** device, size_t device_size, dev_section_t* sections, si
     VMM_free_pages_usermode(device, device_size / FRAME_SIZE + !!(device_size % FRAME_SIZE));
 
     for (size_t i = 0; i < num_sections; i++) {
-        VMM_unmap_region(
-            (vaddr_t)(sections[i].base + USER_PHYS_MAP_BASE),
-            (vaddr_t)(sections[i].base + sections[i].num_pages * FRAME_SIZE + USER_PHYS_MAP_BASE)
-        );
+        VMM_unmap_region(sections[i].base + USER_PHYS_MAP_BASE, sections[i].num_pages * FRAME_SIZE);
     }
 }

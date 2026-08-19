@@ -65,12 +65,7 @@ display_t* map_dev_display() {
     };
 
     paddr_t fb_paddr = get_paddr(framebuffer);
-    VMM_map_region(
-        fb_paddr,
-        fb_paddr + video_mode.stride*video_mode.yres*sizeof(uint32_t),
-        (vaddr_t)USER_PHYS_MAP_BASE,
-        (pt_entry_t){.p = 1, .rw = 1, .us = 1}
-    );
+    VMM_map_region(fb_paddr, display.framebuffer_size, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
 
     return (display_t*)map_device(sections, DISPLAY_NUM_DEVICE_SECTIONS, (void**)&display, sizeof(display_t));
 }
