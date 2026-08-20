@@ -18,7 +18,7 @@ static void proc_free_pcb(pcb_t* pcb);
 
 static void proc_free(pcb_t* pcb);
 
-static char** proc_populate_argv(pcb_t* new);
+static char** proc_populate_argv(pcb_t* pcb, int argc, char** argv);
 
 static size_t proc_spawn(pcb_t* new);
 
@@ -49,15 +49,17 @@ static pcb_t* proc_new_pcb(int argc, char** argv) {
         .pid = next_free_pid,
         .parent = curr_proc,
         .argc = argc,
-        .argv = argv,
         .proc_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_2MB),
         .proc_stack_size = PAGE_SIZE_2MB,
         .proc_kernel_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB),
         .proc_kernel_stack_size = PAGE_SIZE_4KB,
         .proc_allocations = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB),
         .proc_allocations_size = PAGE_SIZE_4KB,
+        .pml4t = VMM_alloc_pml4t(),
         .xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB),
     };
+
+    new->argv = proc_populate_argv(new, argc, argv);
 
     memset(new->proc_stack, 0, new->proc_stack_size);
     memset(new->proc_allocations, 0, new->proc_allocations_size);
@@ -68,11 +70,28 @@ static pcb_t* proc_new_pcb(int argc, char** argv) {
     return new;
 }
 
+static char** proc_populate_argv(pcb_t* pcb, int argc, char** argv) {
+    size_t argv_len = 0;
+    for (int i = 0; i < argc; i++) {
+        argv_len += strlen(argv[i]) + 1;
+    }
+
+    char* curr = pcb->proc_stack + pcb->proc_stack_size - argv_len - 1;
+    char** new_argv = (void*)curr - (argc * sizeof(char*));
+    for (int i = 0; i < argc; i++) {
+        new_argv[i] = (void*)strcpy(curr, argv[i]) - pcb->proc_stack + (void*)PROC_STACK_BASE;
+        curr += strlen(curr) + 1;
+    }
+
+    return (void*)new_argv - pcb->proc_stack + (void*)PROC_STACK_BASE;
+}
+
 static void proc_free_pcb(pcb_t* pcb) {
     VMM_free_pages_kernelmode(pcb->proc_code, pcb->proc_code_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
     VMM_free_pages_kernelmode(pcb->proc_stack, pcb->proc_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
     VMM_free_pages_kernelmode(pcb->proc_kernel_stack, pcb->proc_kernel_stack_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
     VMM_free_pages_kernelmode(pcb->proc_allocations, pcb->proc_allocations_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(pcb->pml4t, 1, PAGE_SIZE_4KB);
     VMM_free_pages_kernelmode(pcb->xsaves_buf, 1, PAGE_SIZE_4KB);
 
     VMM_free_pages_kernelmode(pcb, 1, PAGE_SIZE_4KB);
@@ -90,28 +109,12 @@ static void proc_free(pcb_t* pcb) {
         pcb->proc_num_allocated_frames -= pcb->proc_allocations[i].n;
     }
 
-    // Free all page tables including PML4T
+    // Free all page tables
     VMM_unmap_region(NULL, VMM_PHYS_MEM_BASE);
     set_pml4t(curr_proc->pml4t);
-    VMM_free_pages_kernelmode(pcb->pml4t, 1, PAGE_SIZE_4KB);
 
+    // Free kernel process structures
     proc_free_pcb(pcb);
-}
-
-static char** proc_populate_argv(pcb_t* new) {
-    size_t argv_len = 0;
-    for (int i = 0; i < new->argc; i++) {
-        argv_len += strlen(new->argv[i]) + 1;
-    }
-
-    char* curr = new->proc_stack + new->proc_stack_size - argv_len - 1;
-    char** new_argv = (void*)curr - (new->argc * sizeof(char*));
-    for (int i = 0; i < new->argc; i++) {
-        new_argv[i] = (void*)strcpy(curr, new->argv[i]) - new->proc_stack + (void*)PROC_STACK_BASE;
-        curr += strlen(curr) + 1;
-    }
-
-    return new_argv;
 }
 
 static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
@@ -119,16 +122,13 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
 
     for_all_callee_saved_regs(push_gp_reg);
     push_flags();
-    __asm__ volatile("mov %0, rsp" : "=m"(curr_proc->rsp));
+    __asm__ volatile("mov %0, rsp" : "=r"(curr_proc->rsp));
     xsaves(curr_proc->xsaves_buf);
 
     write_kernel_gs_base(new);
     curr_proc->pml4t = get_pml4t();
+    set_pml4t(new->pml4t);
     curr_proc = new;
-
-    char** new_argv = proc_populate_argv(new);
-
-    new->pml4t = VMM_alloc_pml4t();
 
     paddr_t proc_paddr = get_paddr(new->proc_code);
     VMM_map_region(proc_paddr, new->proc_code_size, PROC_CODE_BASE - proc_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
@@ -136,13 +136,12 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
     VMM_map_region(stack_paddr, new->proc_stack_size, PROC_STACK_BASE - stack_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
 
     __asm__ volatile(
-        "mov rsp, rsi;" // Ensure stack and base pointers are 16-byte aligned
+        "mov rsp, rsi;" // Ensure stack pointer is 16-byte aligned
         "and rsp, -16;"
-        "mov rbp, rsp;"
 
-        "mov r11, 0x202;" // Enter usermode
+        "mov r11, %3;" // Enter usermode
         "sysretq;"
-        :: "D"(new->argc), "S"((void*)new_argv - new->proc_stack + PROC_STACK_BASE), "c"(new->entry)
+        :: "c"(new->entry), "D"(new->argc), "S"(new->argv), "i"(PROC_ENTRY_FLAGS)
     );
 
     unreachable();
@@ -161,7 +160,7 @@ size_t proc_exit(size_t code) {
     proc_free(old_pcb);
 
     xrstors(curr_proc->xsaves_buf);
-    __asm__ volatile("mov rsp, %0" :: "m"(curr_proc->rsp));
+    __asm__ volatile("mov rsp, %0" :: "r"(curr_proc->rsp));
     pop_flags();
     for_all_callee_saved_regs(pop_gp_reg);
 

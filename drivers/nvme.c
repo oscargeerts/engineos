@@ -8,14 +8,13 @@
 #include "../kernel/pci.h"
 
 #include "../arch/x86/asm.h"
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 static void* nvme_get_base_addr(uint8_t bus, uint8_t dev);
 
 static void nvme_disable_controller();
 static void nvme_enable_controller();
-
-static uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq);
 
 static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, uint64_t data[2], uint32_t cmd_specific[6]);
 static int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp);
@@ -49,18 +48,14 @@ static void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
 
 static void nvme_disable_controller() {
     nvme_regs->cc.en = 0;
+    kernel_log("NVMe: Disabling controller.");
     spin_while(nvme_regs->csts.rdy);
-    kernel_log("NVMe: Controller disabled.");
 }
 
 static void nvme_enable_controller() {
     nvme_regs->cc.en = 1;
+    kernel_log("NVMe: Enabling controller.");
     spin_while(!nvme_regs->csts.rdy);
-    kernel_log("NVMe: Controller enabled.");
-}
-
-static uint8_t nvme_get_compq_phase_bit(nvme_comp_queue_t* compq) {
-    return ((volatile nvme_comp_queue_entry_t*)compq->addr)[compq->tail].phase_status & 1;
 }
 
 static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq, uint16_t opcode, uint32_t nsid, uint64_t data[2], uint32_t cmd_specific[6]) {
@@ -77,22 +72,21 @@ static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq,
     memcpy((submq->addr + submq->tail)->data_ptr, data, 2*sizeof(void*));
     memcpy((submq->addr + submq->tail)->cmd_specific, cmd_specific, 6*sizeof(uint32_t));
 
-    uint8_t curr_phase = nvme_get_compq_phase_bit(compq);
+    uint8_t curr_phase = compq->addr[compq->tail].phase;
     nvme_doorbells[submq->queue_id].submq_doorbell = ++submq->tail;
     if (submq->tail == submq->size) submq->tail = 0;
-
-    kernel_log("NVMe: Sending command (Opcode %d)", opcode);
-    spin_while(nvme_get_compq_phase_bit(compq) == curr_phase);
-
-    nvme_doorbells[compq->queue_id].compq_doorbell = ++compq->tail;
-    if (compq->tail == compq->size) compq->tail = 0;
 
     submq->curr_cmd_id++;
     compq->curr_cmd_id++;
 
-    errorif(compq->addr->phase_status >> 1 != 0, -1, "NVMe: Command failed with status = %x", compq->addr->phase_status);
+    kernel_log("NVMe: Sending command (Opcode %d)", opcode);
+    spin_while(compq->addr[compq->tail].phase == curr_phase);
+    uint16_t status = compq->addr[compq->tail].status;
 
-    return 0;
+    nvme_doorbells[compq->queue_id].compq_doorbell = ++compq->tail;
+    if (compq->tail == compq->size) compq->tail = 0;
+
+    return status;
 }
 
 static int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t* comp) {
@@ -108,8 +102,7 @@ static int nvme_create_io_queue_pair(nvme_subm_queue_t* subm, nvme_comp_queue_t*
 
     int submq_status = nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_COMP_QUEUE_OPCODE, 0, compq_cmd_data, compq_cmd_specific);
     int compq_status = nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_CREATE_SUBM_QUEUE_OPCODE, 0, submq_cmd_data, submq_cmd_specific);
-
-    errorif(submq_status == -1 || compq_status == -1, -1, "NVMe: Failed to create IO queue pair.");
+    errorif(submq_status || compq_status, -1, "NVMe: Failed to create IO queue pair.  Statuses: SQ: %d, CQ: %d.", submq_status, compq_status);
 
     kernel_log("NVMe: IO queue pair created.  SUBM %d at %x, COMP %d at %x.", queue_id, subm->addr, queue_id, comp->addr);
     queue_id++;
@@ -128,8 +121,8 @@ int nvme_read(void* buf, uint64_t lba, uint16_t sectors) {
     uint64_t data[2] = {get_paddr(buf), get_paddr(prp_list)};
     uint32_t cmd_specific[6] = {lba, lba >> 32, sectors - 1, 0, 0, 0};
 
-    errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific) == -1, -1,
-          "NVMe: Failed to read %d sectors at LBA %d to %x", sectors, lba, buf);
+    int status = nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific);
+    errorif(status, -1, "NVMe: Failed to read %d sectors at LBA %d to %x.  Status: %d.", sectors, lba, buf, status);
 
     kernel_log("NVMe: Read %d sectors at LBA %d to %x", sectors, lba, buf);
     return 0;
@@ -140,8 +133,8 @@ int nvme_write(void* buf, uint64_t lba, uint16_t sectors) {
     uint64_t data[2] = {get_paddr(buf), (get_paddr(buf) + NVME_PAGE_SIZE) & ~(0xfffULL)};
     uint32_t cmd_specific[6] = {lba, 0, sectors - 1, 0, 0, 0};
 
-    errorif(nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific) == -1, -1,
-            "NVMe: Failed to write %d sectors at LBA %d from %x", sectors, lba, buf);
+    int status = nvme_send_command(&io_subm_queue, &io_comp_queue, NVME_WRITE_OPCODE, 1, data, cmd_specific);
+    errorif(status, -1, "NVMe: Failed to write %d sectors at LBA %d from %x.  Status: %d.", sectors, lba, buf, status);
 
     kernel_log("NVMe: Wrote %d sectors at LBA %d from %x", sectors, lba, buf);
 #else
@@ -167,8 +160,8 @@ int nvme_initialise(void* base) {
 
     nvme_enable_controller();
 
-    errorif(nvme_create_io_queue_pair(&io_subm_queue, &io_comp_queue) == -1, -1,
-            "NVMe: Initialisation failed: Unable to generate IO queue.");
+    int ioqp_status = nvme_create_io_queue_pair(&io_subm_queue, &io_comp_queue);
+    errorif(ioqp_status, -1, "NVMe: Initialisation failed: Unable to generate IO queue.  Status: %d.", ioqp_status);
 
     kernel_log("NVMe: Initialisation complete.");
     return 0;

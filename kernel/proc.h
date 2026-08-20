@@ -16,6 +16,8 @@
 #define PROC_STACK_BASE 0x7fc00000ul
 #define PROC_KERNEL_STACK_BASE 0xffffffffeffff000ul
 
+#define PROC_ENTRY_FLAGS ((rflags_t){.always_1 = 1, .ie = 1}).raw
+
 typedef size_t pid_t;
 
 typedef struct {
@@ -51,8 +53,9 @@ struct __attribute__((aligned(32))) pcb {
     size_t proc_num_allocated_frames;
 
     pt_entry_t* pml4t;
+
     uint64_t rsp;
-    uint64_t rbp;
+
     void* xsaves_buf;
 };
 

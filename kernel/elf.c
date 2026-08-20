@@ -7,6 +7,7 @@
 #include "proc.h"
 
 #include "../arch/x86/pmm.h"
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 #include "../fs/ext4.h"

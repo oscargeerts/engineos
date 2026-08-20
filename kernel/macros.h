@@ -61,8 +61,11 @@ static inline void __void_args(const char* format, ...) {return;}
 #define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
 
 #define TIME_UNIQUE(duration, id) \
-    CONCAT(outer, id): for (size_t CONCAT(start, id) = TSC_read(), CONCAT(end, id);;) \
-        if (1) goto CONCAT(body, id); \
+    CONCAT(outer, id): for (static size_t CONCAT(start, id), CONCAT(end, id);;) \
+        if (1) { \
+            CONCAT(start, id) = TSC_read(); \
+            goto CONCAT(body, id); \
+        } \
         else while (1) \
             if (1) { \
                 CONCAT(end, id) = TSC_read(); \

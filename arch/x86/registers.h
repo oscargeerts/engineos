@@ -53,7 +53,7 @@ typedef union {
     uint64_t raw;
     struct {
         uint64_t cf:1;
-        uint64_t:1;
+        uint64_t always_1:1;
         uint64_t pf:1;
         uint64_t:1;
         uint64_t af:1;

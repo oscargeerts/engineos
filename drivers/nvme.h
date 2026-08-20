@@ -2,7 +2,8 @@
 
 #include <stdint.h>
 
-#include "../arch/x86/vmm.h"
+#include "../kernel/macros.h"
+#include "../arch/x86/pmm.h"
 
 #define NVME_DB_OFFSET 0x1000
 
@@ -93,7 +94,7 @@ typedef struct {
     uint32_t intms;
     uint32_t intmc;
     nvme_cc_t cc;
-    uint32_t:32;
+    pad_bytes(4);
     nvme_csts_t csts;
     uint32_t nssr;
     nvme_aqa_t aqa;
@@ -111,7 +112,7 @@ typedef struct __attribute__ ((packed)) {
     uint8_t misc_flags;
     uint16_t cmd_id;
     uint32_t nsid;
-    uint64_t:64;
+    pad_bytes(8);
     void* metadata;
     void* data_ptr[2];
     uint32_t cmd_specific[6];
@@ -119,11 +120,12 @@ typedef struct __attribute__ ((packed)) {
 
 typedef struct __attribute__ ((packed)) {
     uint32_t cmd_specific;
-    uint32_t:32;
+    pad_bytes(4);
     uint16_t subm_queue_head_ptr;
     uint16_t subm_queue_id;
     uint16_t cmd_id;
-    uint16_t phase_status;
+    uint16_t phase:1;
+    uint16_t status:15;
 } nvme_comp_queue_entry_t;
 
 typedef struct __attribute__ ((packed)) {

@@ -133,13 +133,11 @@ int VMM_initialise() {
 
 pt_entry_t* VMM_alloc_pml4t() {
     pt_entry_t* new_pml4t = get_vaddr(PMM_alloc_frames(1));
-    memset(new_pml4t, 0, PAGE_SIZE_4KB);
+    memset(new_pml4t, 0, PT_SIZE / 2);
 
     // Ensure all kernel pages remain mapped
     pt_entry_t* curr_pml4t = get_pml4t();
     memcpy(new_pml4t + 256, curr_pml4t + 256, PT_SIZE / 2);
-
-    set_pml4t(new_pml4t);
 
     return new_pml4t;
 }

@@ -110,8 +110,7 @@ size_t syscall(size_t rdi, size_t rsi, size_t rdx, size_t r10, size_t r8, size_t
 }
 
 size_t sys_exec(const char* path, int argc, char** argv) {
-    size_t ret = proc_exec(path, argc, argv);
-    return ret;
+    return proc_exec(path, argc, argv);
 }
 
 size_t sys_exit(size_t code) {
