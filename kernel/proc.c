@@ -59,11 +59,11 @@ static pcb_t* proc_new_pcb(int argc, char** argv) {
         .xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB),
     };
 
-    new->argv = proc_populate_argv(new, argc, argv);
-
     memset(new->proc_stack, 0, new->proc_stack_size);
     memset(new->proc_allocations, 0, new->proc_allocations_size);
     new->kernel_rsp = new->proc_kernel_stack + new->proc_kernel_stack_size;
+
+    new->argv = proc_populate_argv(new, argc, argv);
 
     next_free_pid++;
 
@@ -120,10 +120,7 @@ static void proc_free(pcb_t* pcb) {
 static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
-    for_all_callee_saved_regs(push_gp_reg);
-    push_flags();
-    __asm__ volatile("mov %0, rsp" : "=r"(curr_proc->rsp));
-    xsaves(curr_proc->xsaves_buf);
+    cpu_save_state(curr_proc);
 
     write_kernel_gs_base(new);
     curr_proc->pml4t = get_pml4t();
@@ -157,12 +154,9 @@ size_t proc_exit(size_t code) {
     curr_proc = curr_proc->parent;
     write_kernel_gs_base(curr_proc);
 
-    proc_free(old_pcb);
+    cpu_load_state(curr_proc);
 
-    xrstors(curr_proc->xsaves_buf);
-    __asm__ volatile("mov rsp, %0" :: "r"(curr_proc->rsp));
-    pop_flags();
-    for_all_callee_saved_regs(pop_gp_reg);
+    proc_free(old_pcb);
 
     __asm__ volatile(
         "mov rax, %0;"

@@ -6,8 +6,13 @@
 #include "registers.h"
 #include "vmm.h"
 
+#include "../../kernel/proc.h"
+
 #define fence() __asm__ volatile("" ::: "memory");
 #define spin_while(cond) while (cond) {__asm__ volatile ("pause" ::: "memory");}
+
+#define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr))
+#define load_stack(ptr) __asm__ volatile("mov rsp, %0" :: "r"(ptr))
 
 static inline void outb(uint16_t port, uint8_t data) {
     __asm__ volatile("out dx, al" :: "d"(port), "a"(data));
@@ -87,4 +92,18 @@ static inline void xsaves(vaddr_t buf) {
 
 static inline void xrstors(vaddr_t buf) {
     __asm__ volatile("xrstors [%0]" :: "r"(buf), "a"(-1ul), "d"(-1ul));
+}
+
+static inline void cpu_save_state(pcb_t* pcb) {
+    for_all_callee_saved_regs(push_gp_reg);
+    push_flags();
+    save_stack(pcb->rsp);
+    xsaves(pcb->xsaves_buf);
+}
+
+static inline void cpu_load_state(pcb_t* pcb) {
+    xrstors(pcb->xsaves_buf);
+    load_stack(pcb->rsp);
+    pop_flags();
+    for_all_callee_saved_regs(pop_gp_reg);
 }
