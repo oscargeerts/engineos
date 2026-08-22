@@ -90,14 +90,16 @@ typedef union __attribute__((transparent_union)) {
     };
 } vaddr_t;
 
-extern pt_entry_t kernel_pml4t[PT_ENTRIES];
-
 void PF_handler(pf_err_code_t err);
 
-void* get_vaddr_kernel(uint64_t paddr);
+void* get_vaddr_kernel(paddr_t paddr);
 paddr_t get_paddr_kernel(vaddr_t vaddr);
 
-void* get_vaddr(uint64_t paddr);
+void* get_vaddr(paddr_t paddr);
+paddr_t get_paddr_direct(vaddr_t vaddr);
+void* get_vaddr_user(paddr_t paddr);
+paddr_t get_paddr_user(vaddr_t vaddr);
+
 pt_entry_t* get_pml4t();
 void set_pml4t(pt_entry_t* new_pml4t);
 paddr_t get_paddr(vaddr_t vaddr);

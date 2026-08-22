@@ -34,18 +34,6 @@ static nvme_subm_queue_t io_subm_queue = {io_subm_queue_buf, 1, 0, NVME_QUEUE_SI
 static __attribute__((aligned(NVME_PAGE_SIZE))) nvme_comp_queue_entry_t io_comp_queue_buf[NVME_QUEUE_SIZE];
 static nvme_comp_queue_t io_comp_queue = {io_comp_queue_buf, 1, 0, NVME_QUEUE_SIZE - 1, 0};
 
-static void* nvme_get_base_addr(uint8_t bus, uint8_t dev) {
-    uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
-    uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
-
-    uint64_t paddr = (bar1 << 32) | (bar0 & 0xfffffff0);
-
-    kernel_log("NVMe: Found base address at %x.", paddr);
-
-    VMM_map_page(paddr, get_vaddr(paddr), (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1}, PAGE_SIZE_2MB);
-    return get_vaddr(paddr);
-}
-
 static void nvme_disable_controller() {
     nvme_regs->cc.en = 0;
     kernel_log("NVMe: Disabling controller.");

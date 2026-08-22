@@ -127,9 +127,9 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
     set_pml4t(new->pml4t);
     curr_proc = new;
 
-    paddr_t proc_paddr = get_paddr(new->proc_code);
+    paddr_t proc_paddr = get_paddr_direct(new->proc_code);
     VMM_map_region(proc_paddr, new->proc_code_size, PROC_CODE_BASE - proc_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
-    paddr_t stack_paddr = get_paddr(new->proc_stack);
+    paddr_t stack_paddr = get_paddr_direct(new->proc_stack);
     VMM_map_region(stack_paddr, new->proc_stack_size, PROC_STACK_BASE - stack_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
 
     __asm__ volatile(

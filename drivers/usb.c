@@ -51,18 +51,6 @@ static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_CMD_RING_SIZE, .r
 
 static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
-static void* xhc_get_base_addr(uint8_t bus, uint8_t dev) {
-    uint64_t bar0 = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET);
-    uint64_t bar1 = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET);
-
-    uint64_t paddr = (bar1 << 32) | (bar0 & ~0xf);
-
-    kernel_log("USB: Found xHC base paddress at %x.", paddr);
-
-    VMM_map_page(paddr, get_vaddr(paddr), (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1}, PAGE_SIZE_2MB);
-    return get_vaddr(paddr);
-}
-
 static void xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
     spin_while_timeout(!xhc_opp_regs->usbsts.hch, 100);

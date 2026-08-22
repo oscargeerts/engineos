@@ -3,6 +3,7 @@
 #include <efi.h>
 
 #include "vmm.h"
+#include "time.h"
 
 #include "../../kernel/macros.h"
 #include "../../kernel/memory.h"
@@ -15,8 +16,6 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_m
 
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
-
-__attribute__((aligned(PT_SIZE), noinit)) pt_entry_t kernel_pml4t[PT_ENTRIES];
 
 void PF_handler(pf_err_code_t err) {
     vaddr_t vaddr;
@@ -55,6 +54,18 @@ void* get_vaddr(paddr_t paddr) {
     return (void*)(paddr | VMM_PHYS_MEM_BASE);
 }
 
+paddr_t get_paddr_direct(vaddr_t vaddr) {
+    return vaddr.raw & ~VMM_PHYS_MEM_BASE;
+}
+
+void* get_vaddr_user(paddr_t paddr) {
+    return (void*)(paddr | USER_PHYS_MAP_BASE);
+}
+
+paddr_t get_paddr_user(vaddr_t vaddr) {
+    return vaddr.raw & (USER_PHYS_MAP_BASE-1);
+}
+
 pt_entry_t* get_pml4t() {
     paddr_t cr3;
     __asm__ volatile("mov %0, cr3" : "=r"(cr3));
@@ -67,6 +78,11 @@ void set_pml4t(pt_entry_t* new_pml4t) {
 }
 
 paddr_t get_paddr(vaddr_t vaddr) {
+    // Avoid the general case page table walk if possible
+    if (vaddr.raw > VMM_KERNEL_BASE_ADDR) return get_paddr_kernel(vaddr);
+    if (vaddr.raw > VMM_PHYS_MEM_BASE && vaddr.raw < VMM_FRAMEBUFFER_BASE) return get_paddr_direct(vaddr);
+    if (vaddr.raw > USER_PHYS_MAP_BASE && vaddr.raw < VMM_PHYS_MEM_BASE) return get_paddr_user(vaddr);
+
     pt_entry_t* pml4t = get_pml4t();
 
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -106,26 +122,28 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_fram
 }
 
 int VMM_initialise() {
-    static __attribute__((aligned(PT_SIZE), noinit)) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
+    static __attribute__((aligned(PT_SIZE))) pt_entry_t kernel_pml4t[PT_ENTRIES];
+    static __attribute__((aligned(PT_SIZE))) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
 
     kernel_log("VMM: Initialising...");
 
-    pt_entry_t* pml4t = NULL;
-    __asm__ volatile("mov %0, cr3" : "+r"(pml4t));
+    pt_entry_t* pml4t;
+    __asm__ volatile("mov %0, cr3" : "=r"(pml4t));
 
     // Move page tables from low virtual memory to higher half
     vaddr_t kernel_base = {.raw = VMM_KERNEL_BASE_ADDR};
-    memcpy(kernel_pml4t, pml4t, PT_SIZE);
-    memcpy(init_kernel_pdpt, (void*)(pml4t[kernel_base.pml4].raw & PT_ENTRY_ADDR_MASK), PT_SIZE);
+    pt_entry_t* pdpt = (void*)(pml4t[kernel_base.pml4].raw & PT_ENTRY_ADDR_MASK);
+    init_kernel_pdpt[PT_ENTRIES - 4] = pdpt[PT_ENTRIES - 4];
+    init_kernel_pdpt[PT_ENTRIES - 2] = pdpt[PT_ENTRIES - 2];
+    init_kernel_pdpt[PT_ENTRIES - 1] = pdpt[PT_ENTRIES - 1];
     kernel_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_kernel(init_kernel_pdpt) >> 12, .p = 1, .rw = 1};
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
     VMM_remap_phys_mem(kernel_pml4t, VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
 
-    // Replace old page tables with new and remove initial identity mapping
+    // Load new page tables
     __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_kernel(kernel_pml4t)));
-    kernel_pml4t[0] = (pt_entry_t){};
 
     kernel_log("VMM: Initialised.");
     return 0;
@@ -133,11 +151,11 @@ int VMM_initialise() {
 
 pt_entry_t* VMM_alloc_pml4t() {
     pt_entry_t* new_pml4t = get_vaddr(PMM_alloc_frames(1));
-    memset(new_pml4t, 0, PT_SIZE / 2);
 
     // Ensure all kernel pages remain mapped
     pt_entry_t* curr_pml4t = get_pml4t();
-    memcpy(new_pml4t + 256, curr_pml4t + 256, PT_SIZE / 2);
+    memset(new_pml4t, 0, PT_SIZE / 2);
+    memcpy(new_pml4t + PT_ENTRIES / 2, curr_pml4t + PT_ENTRIES / 2, PT_SIZE / 2);
 
     return new_pml4t;
 }
@@ -158,7 +176,7 @@ static void VMM_free_page_table(pt_entry_t* table_ptr) {
         if (table[i].raw) return;
     }
 
-    paddr_t table_paddr = get_paddr(table);
+    paddr_t table_paddr = get_paddr_direct(table);
     PMM_free_frames(table_paddr, 1);
     *table_ptr = (pt_entry_t){};
 }
@@ -312,15 +330,15 @@ void* VMM_alloc_pages_usermode(size_t n) {
         break;
     }
 
-    return (void*)base + USER_PHYS_MAP_BASE;
+    return get_vaddr_user(base);
 }
 
 void VMM_free_pages_kernelmode(vaddr_t base, size_t n, page_size_t size) {
-    PMM_free_frames(get_paddr(base), n * size / FRAME_SIZE);
+    PMM_free_frames(get_paddr_direct(base), n * size / FRAME_SIZE);
 }
 
 void VMM_free_pages_usermode(vaddr_t base, size_t n) {
-    paddr_t base_paddr = base.raw - USER_PHYS_MAP_BASE;
+    paddr_t base_paddr = get_paddr_user(base);
 
     proc_frame_allocation_t* alloc_table = curr_proc->proc_allocations;
     for (size_t i = 0; i < curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
