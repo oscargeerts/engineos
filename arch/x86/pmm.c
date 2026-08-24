@@ -129,7 +129,7 @@ paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment) {
     PMM_state.first_free_frame = PMM_get_contiguous_frames(1, FRAME_SIZE);
     PMM_state.frames_allocated += n;
 
-    kernel_log("PMM: Allocated %d frames at %x.", n, base_frame << 12);
+    kernel_log("PMM: Alloc: %d %x", n, base_frame << 12);
     return base_frame << 12;
 }
 
@@ -144,7 +144,7 @@ void PMM_free_frames(paddr_t base, size_t n) {
     if (base_frame < PMM_state.first_free_frame) PMM_state.first_free_frame = base_frame;
     PMM_state.frames_allocated -= n;
 
-    kernel_log("PMM: Freed %d frames at %x.", n, base);
+    kernel_log("PMM: Free: %d %x", n, base);
 }
 
 static size_t PMM_get_total_frames(boot_info_t* boot_info) {

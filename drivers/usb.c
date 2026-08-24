@@ -10,8 +10,6 @@
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
-static void* xhc_get_base_addr(uint8_t bus, uint8_t dev);
-
 static void xhc_reset_controller();
 
 static void xhc_initialise_opp_regs();
