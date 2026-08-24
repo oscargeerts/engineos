@@ -18,6 +18,10 @@
 #define NVME_READ_OPCODE 0x2
 #define NVME_WRITE_OPCODE 0x1
 
+#define NVME_IDENTIFY_NAMESPACE 0
+#define NVME_IDENTIFY_CONTROLLER 1
+#define NVME_IDENTIFY_NAMESPACE_LIST 2
+
 #define NVME_QUEUE_CONTIGUOUS 0x1
 
 typedef union {
@@ -143,6 +147,104 @@ typedef struct __attribute__ ((packed)) {
     uint8_t size;
     uint8_t tail;
 } nvme_comp_queue_t;
+
+typedef struct __attribute__((packed)) {
+    // TODO
+    pad_bytes(32);
+} nvme_power_state_descriptor_t;
+
+typedef struct __attribute__((packed)) {
+    uint16_t vid;
+    uint16_t ssvid;
+    uint8_t sn[20];
+    uint8_t mn[40];
+    uint64_t fr;
+    uint8_t rab;
+    uint8_t ieee[3];
+    uint8_t cmic_bitfield;
+    uint8_t mdts;
+    uint16_t cntlid;
+    uint32_t ver;
+    uint32_t rtd3r;
+    uint32_t rtd3e;
+    uint32_t oaes_bitfield;
+    uint32_t ctratt_bitfield;
+    uint16_t rrls_bitfield;
+    pad_bytes(9);
+    uint8_t ctnrltype;
+    uint8_t fguid[16];
+    uint16_t crdt1;
+    uint16_t crdt2;
+    uint16_t crdt3;
+
+    pad_bytes(106);
+    pad_bytes(16); // Management interface
+
+    uint16_t oacs_bitfield;
+    uint8_t acl;
+    uint8_t aerl;
+    uint8_t frmw;
+    uint8_t lpa;
+    uint8_t elpe;
+    uint8_t npss;
+    uint8_t avscc_bitfield;
+    uint8_t apsta_bitfield;
+    uint16_t wctemp;
+    uint16_t cctemp;
+    uint16_t mtfa;
+    uint32_t hmpre;
+    uint32_t hmmin;
+    uint8_t tnvmcap[16];
+    uint8_t unvmcap[16];
+    uint32_t rpmbs_bitfield;
+    uint16_t edstt;
+    uint8_t dsto_bitfield;
+    uint8_t fwug;
+    uint16_t kas;
+    uint16_t hctma_bitfield;
+    uint16_t mntmt;
+    uint16_t mxtmt;
+    uint32_t sanicap_bitfield;
+    uint32_t hmminds;
+    uint16_t hmmaxd;
+    uint16_t nsetidmax;
+    uint16_t endgidmax;
+    uint8_t anatt;
+    uint8_t anacap_bitfield;
+    uint32_t anagrpmax;
+    uint32_t nanagrpid;
+    uint32_t pels;
+
+    pad_bytes(156);
+
+    uint8_t sqes;
+    uint8_t cqes;
+    uint16_t maxcmd;
+    uint32_t nn;
+    uint16_t oncs_bitfield;
+    uint16_t fuses_bitfield;
+    uint8_t fna_bitfield;
+    uint8_t vwc_bitfield;
+    uint16_t awun;
+    uint16_t awupf;
+    uint8_t nvscc_btifield;
+    uint8_t nwpc_bitfield;
+    uint16_t acwu;
+    pad_bytes(2);
+    uint32_t sgls_bitfield;
+    uint32_t mnan;
+
+    pad_bytes(224);
+
+    char subnqn[256];
+
+    pad_bytes(768);
+    pad_bytes(256); // NVMe over fabrics
+
+    nvme_power_state_descriptor_t psd[32];
+
+    pad_bytes(1024);
+} nvme_identify_controller_t;
 
 int nvme_read(void* buf, uint64_t lba, uint16_t sectors);
 int nvme_write(void* buf, uint64_t lba, uint16_t sectors);

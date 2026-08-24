@@ -20,6 +20,8 @@ static int nvme_create_io_queue_pair(nvme_subm_queue_t** subm, nvme_comp_queue_t
 static volatile nvme_regs_t* nvme_regs = NULL;
 static volatile nvme_doorbell_t* nvme_doorbells = NULL;
 
+static nvme_identify_controller_t controller_info;
+
 static __attribute__((aligned(NVME_PAGE_SIZE))) nvme_subm_queue_entry_t admin_subm_queue_buf[NVME_QUEUE_SIZE];
 static __attribute__((aligned(NVME_PAGE_SIZE))) nvme_comp_queue_entry_t admin_comp_queue_buf[NVME_QUEUE_SIZE];
 static nvme_subm_queue_t admin_subm_queue = {.addr = admin_subm_queue_buf, .size = NVME_QUEUE_SIZE - 1};
@@ -69,6 +71,13 @@ static int nvme_send_command(nvme_subm_queue_t* submq, nvme_comp_queue_t* compq,
     if (compq->tail == compq->size) compq->tail = 0;
 
     return status;
+}
+
+static int nvme_identify_controller() {
+    uint64_t data[2] = {get_paddr(&controller_info), 0};
+    uint32_t cmd_specific[6] = {NVME_IDENTIFY_CONTROLLER, 0, 0, 0, 0, 0};
+
+    return nvme_send_command(&admin_subm_queue, &admin_comp_queue, NVME_IDENTIFY_OPCODE, 0, data, cmd_specific);
 }
 
 static int nvme_create_io_queue_pair(nvme_subm_queue_t** subm, nvme_comp_queue_t** comp) {
@@ -150,6 +159,7 @@ int nvme_initialise(void* base) {
     nvme_regs->cc = (nvme_cc_t){.iosqes = 6, .iocqes = 4}; // 2**6 == 64
 
     nvme_enable_controller();
+    nvme_identify_controller();
 
     int ioqp_status = nvme_create_io_queue_pair(&io_subm_queue, &io_comp_queue);
     errorif(ioqp_status, -1, "NVMe: Initialisation failed: Unable to create IO queue pair.  Status: %d.", ioqp_status);
