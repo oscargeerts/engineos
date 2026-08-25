@@ -97,6 +97,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 #endif
 
     curr_proc->xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
+    memset(curr_proc->xsaves_buf, 0, PAGE_SIZE_4KB);
 
     sh_main();
 

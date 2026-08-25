@@ -180,15 +180,7 @@ static int ef_read_file(uint8_t* buf, const char* path) {
     uint64_t file_size = file.info.file_size;
     uint64_t file_blocks = file_size / EXFAT_SECTOR_SIZE + 1;
 
-    for (uint64_t i = 0; i < file_blocks; i += NVME_MAX_TRANSFER_SECTORS) {
-        uint64_t read_blocks =  (file_blocks - i <= NVME_MAX_TRANSFER_SECTORS) ? (file_blocks - i - 1) : NVME_MAX_TRANSFER_SECTORS;
-        errorif(nvme_read(buf + i*EXFAT_SECTOR_SIZE, start_lba + i, read_blocks) == -1, -1,
-                "ExFAT: Failed to read %s", path);
-    }
-
-    uint8_t end_buf[EXFAT_SECTOR_SIZE];
-    nvme_read(end_buf, start_lba + file_blocks - 1, 1);
-    memmove(buf + (file_blocks - 1)*EXFAT_SECTOR_SIZE, end_buf, file_size % EXFAT_SECTOR_SIZE);
+    errorif(nvme_read(buf, start_lba, file_blocks) == -1, -1, "ExFAT: Failed to read %s", path);
 
     kernel_log("ExFAT: Read file %s to %x", path, buf);
     return 0;

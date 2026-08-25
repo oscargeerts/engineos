@@ -61,6 +61,7 @@ static pcb_t* proc_new_pcb(int argc, char** argv) {
 
     memset(new->proc_stack, 0, new->proc_stack_size);
     memset(new->proc_allocations, 0, new->proc_allocations_size);
+    memset(new->xsaves_buf, 0, PAGE_SIZE_4KB);
     new->kernel_rsp = new->proc_kernel_stack + new->proc_kernel_stack_size;
 
     new->argv = proc_populate_argv(new, argc, argv);

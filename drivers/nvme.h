@@ -10,7 +10,6 @@
 #define NVME_QUEUE_SIZE 64
 #define NVME_SECTOR_SIZE 0x200
 #define NVME_PAGE_SIZE 0x1000
-#define NVME_MAX_TRANSFER_SECTORS 0x400
 
 #define NVME_CREATE_SUBM_QUEUE_OPCODE 0x1
 #define NVME_CREATE_COMP_QUEUE_OPCODE 0x5
@@ -246,7 +245,7 @@ typedef struct __attribute__((packed)) {
     pad_bytes(1024);
 } nvme_identify_controller_t;
 
-int nvme_read(void* buf, uint64_t lba, uint16_t sectors);
-int nvme_write(void* buf, uint64_t lba, uint16_t sectors);
+int nvme_read(void* buf, size_t lba, size_t sectors);
+int nvme_write(void* buf, size_t lba, size_t sectors);
 
 int nvme_initialise(void* base);

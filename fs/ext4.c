@@ -68,11 +68,7 @@ static int ext4_load_inode_table() {
     size_t lba = ext4_lba_from_block(bg_desc.inode_table_addr_low);
     size_t sectors = (superblock.inode_size * superblock.num_inodes_per_group) / NVME_SECTOR_SIZE;
 
-    for (size_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
-        size_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
-        errorif(nvme_read((void*)inode_table + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1, -1,
-                "EXT4: Failed to read inode table.");
-    }
+    errorif(nvme_read((void*)inode_table, lba, sectors) == -1, -1, "EXT4: Failed to read inode table.");
 
     return 0;
 }
@@ -199,11 +195,7 @@ static FILE* ext4_read_inode(int inode) {
             curr_buf_ptr += sparse_bytes;
         }
 
-        for (size_t j = 0; j < sectors; j += NVME_MAX_TRANSFER_SECTORS) {
-            size_t read_blocks = (sectors - j <= NVME_MAX_TRANSFER_SECTORS) ? sectors - j : NVME_MAX_TRANSFER_SECTORS;
-            errorif(nvme_read(curr_buf_ptr + j*NVME_SECTOR_SIZE, lba + j, read_blocks) == -1, NULL,
-                    "EXT4: Failed to read inode %d", inode);
-        }
+        errorif(nvme_read(curr_buf_ptr, lba, sectors) == -1, NULL, "EXT4: Failed to read inode %d", inode);
 
         curr_buf_ptr += sectors * NVME_SECTOR_SIZE;
     }
