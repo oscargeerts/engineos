@@ -21,14 +21,6 @@
 
 #include "../../shell/shell.h"
 
-void syscalls_initialise() {
-    kernel_log("SYSCALL: Initialising System Call MSRs.");
-
-    MSR_write(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
-    MSR_write(MSR_IA32_LSTAR, (size_t)syscall_entry);
-    MSR_write(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
-}
-
 void __attribute__((naked)) syscall_entry() {
     __asm__ volatile(
         "swapgs;"

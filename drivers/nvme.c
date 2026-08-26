@@ -125,13 +125,14 @@ int nvme_read(void* buf, size_t lba, size_t sectors) {
         size_t curr_sectors = min(sectors - done_sectors, max_transfer_sectors);
 
         paddr_t prp_list_start = get_paddr(curr_buf) & ~(NVME_PAGE_SIZE - 1);
-        for (size_t i = 1; i*8 <= curr_sectors; i++) {
+        for (size_t i = 1; i <= curr_sectors/8; i++) {
             prp_list[i-1] = prp_list_start + i * NVME_PAGE_SIZE;
         }
 
         uint64_t data[2] = {get_paddr(curr_buf), get_paddr(prp_list)};
         uint32_t cmd_specific[6] = {curr_lba, curr_lba >> 32, (uint16_t)curr_sectors - 1, 0, 0, 0};
-        status |= nvme_send_command(io_subm_queue, io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific);
+        status = nvme_send_command(io_subm_queue, io_comp_queue, NVME_READ_OPCODE, 1, data, cmd_specific);
+        if (status) break;
     }
 
     VMM_free_pages_kernelmode(prp_list, NVME_PAGE_SIZE / PAGE_SIZE_4KB, PAGE_SIZE_4KB);

@@ -7,6 +7,12 @@
 
 #include "../arch/x86/vmm.h"
 
+#define MSR_IA32_EFER 0xc0000080
+#define MSR_IA32_STAR 0xc0000081
+#define MSR_IA32_LSTAR 0xc0000082
+#define MSR_IA32_CSTAR 0xc0000083
+#define MSR_IA32_SFMASK 0xc0000084
+
 #define MSR_GS_BASE 0xc0000101
 #define MSR_KERNEL_GS_BASE 0xc0000102
 
@@ -60,6 +66,8 @@ struct __attribute__((aligned(32))) pcb {
 };
 
 extern pcb_t* curr_proc;
+
+void proc_initialise();
 
 size_t proc_exec(const char* path, int argc, char** argv);
 size_t proc_exit(size_t code);

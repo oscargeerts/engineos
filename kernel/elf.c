@@ -38,9 +38,7 @@ static size_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
 
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
         if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
-
-        size_t vaddr = (size_t)phdrs[i].vaddr;
-        base = base < vaddr ? base : vaddr;
+        base = min(base, (size_t)phdrs[i].vaddr);
     }
 
     return base;
@@ -54,7 +52,7 @@ static size_t elf_find_load_frames(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
         if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
 
         size_t limit = (size_t)phdrs[i].vaddr + phdrs[i].memsz;
-        load_size = limit - base > load_size ? limit - base : load_size;
+        load_size = max(limit - base, load_size);
     }
 
     return (load_size + (FRAME_SIZE - 1)) / FRAME_SIZE;

@@ -6,13 +6,6 @@
 
 #include "../../fs/ext4.h"
 
-#define MSR_IA32_EFER 0xc0000080
-#define MSR_IA32_STAR 0xc0000081
-#define MSR_IA32_LSTAR 0xc0000082
-#define MSR_IA32_CSTAR 0xc0000083
-#define MSR_IA32_SFMASK 0xc0000084
-
-void syscalls_initialise();
 void syscall_entry();
 
 size_t syscall(size_t rdi, size_t rsi, size_t rdx, size_t rcx, size_t r8, size_t r9);

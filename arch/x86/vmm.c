@@ -12,6 +12,10 @@
 
 #include "../../shell/shell.h"
 
+#define VMM_trace_log(fmt, ...) do { \
+    if (VMM_TRACE) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
+} while (0)
+
 static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
 
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
@@ -229,7 +233,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
     vaddr_t vbase = (vaddr_t)(base + offset.raw);
     vaddr_t vlimit = (vaddr_t)(base + size + offset.raw);
 
-    kernel_log("VMM: Mapping [%x-%x] to %x.", vbase.raw, vlimit.raw, base);
+    VMM_trace_log("VMM: Mapping [%x-%x] to %x.", vbase.raw, vlimit.raw, base);
 
     // Ensure 'vlimit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;
@@ -269,7 +273,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
 void VMM_unmap_region(vaddr_t vbase, size_t size) {
     vaddr_t vlimit = (vaddr_t)(vbase.raw + size);
 
-    kernel_log("VMM: Unmapping [%x-%x]", vbase.raw, vlimit.raw);
+    VMM_trace_log("VMM: Unmapping [%x-%x]", vbase.raw, vlimit.raw);
 
     // Ensure 'limit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;

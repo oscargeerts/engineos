@@ -12,7 +12,7 @@
 #define spin_while(cond) while (cond) {__asm__ volatile ("pause" ::: "memory");}
 
 #define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr))
-#define load_stack(ptr) __asm__ volatile("mov rsp, %0" :: "r"(ptr))
+#define set_stack(ptr) __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(ptr))
 
 static inline void outb(uint16_t port, uint8_t data) {
     __asm__ volatile("out dx, al" :: "d"(port), "a"(data));
@@ -103,7 +103,7 @@ static inline void cpu_save_state(pcb_t* pcb) {
 
 static inline void cpu_load_state(pcb_t* pcb) {
     xrstors(pcb->xsaves_buf);
-    load_stack(pcb->rsp);
+    set_stack(pcb->rsp);
     pop_flags();
     for_all_callee_saved_regs(pop_gp_reg);
 }

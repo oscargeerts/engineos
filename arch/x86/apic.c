@@ -59,7 +59,7 @@ int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, siz
         lapic_regs->icr1 = (lapic_icr1_t){.delivery_mode = LAPIC_DELIVERY_INIT, .init_deassert = INIT_NO_DEASSERT};
         spin_while(lapic_regs->rrd >> 12 & 1);
 
-        paddr_t vector = get_paddr_kernel(ap_trampoline) >> 12;
+        paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
         lapic_regs->icr2.ap_id = lapic_ids[i];
         lapic_regs->icr1 = (lapic_icr1_t){.vector = vector, .delivery_mode = LAPIC_DELIVERY_SIPI, .init_deassert = INIT_NO_DEASSERT};
         spin_while(lapic_regs->rrd >> 12 & 1);

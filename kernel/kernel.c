@@ -60,7 +60,7 @@ __attribute__ ((noreturn)) void shutdown() {
 
 int kernel_main(boot_info_t* boot_info_ptr) {
     static __attribute__((noinit)) uint8_t init_stack[PAGE_SIZE_4KB];
-    __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "g"(init_stack + PAGE_SIZE_4KB));
+    set_stack(init_stack + PAGE_SIZE_4KB);
 
     panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
     memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
@@ -80,14 +80,12 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     VMM_initialise();
 
     VMM_map_page(get_paddr_kernel(init_stack), PROC_KERNEL_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1}, PAGE_SIZE_4KB);
-    __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "g"(PROC_KERNEL_STACK_BASE + PAGE_SIZE_4KB));
+    set_stack(PROC_KERNEL_STACK_BASE + PAGE_SIZE_4KB);
 
     panicif(boot_info.system_table == NULL, "Kernel: Invalid EFI system table.");
     efi_system_table = get_vaddr((paddr_t)boot_info.system_table);
 
     ACPI_initialise();
-
-    syscalls_initialise();
 
     PCI_probe_devices();
 
@@ -96,8 +94,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
 
-    curr_proc->xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
-    memset(curr_proc->xsaves_buf, 0, PAGE_SIZE_4KB);
+    proc_initialise();
 
     sh_main();
 
