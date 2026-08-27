@@ -110,6 +110,20 @@ typedef struct __attribute__ ((packed)) {
     uint32_t compq_doorbell;
 } nvme_doorbell_t;
 
+typedef struct __attribute__((packed)) {
+    paddr_t prp1;
+    paddr_t prp2;
+} nvme_cmd_data_t;
+
+typedef struct __attribute__((packed)) {
+    uint32_t dword10;
+    uint32_t dword11;
+    uint32_t dword12;
+    uint32_t dword13;
+    uint32_t dword14;
+    uint32_t dword15;
+} nvme_cmd_specific_t;
+
 typedef struct __attribute__ ((packed)) {
     uint8_t opcode;
     uint8_t misc_flags;
@@ -117,35 +131,41 @@ typedef struct __attribute__ ((packed)) {
     uint32_t nsid;
     pad_bytes(8);
     void* metadata;
-    void* data_ptr[2];
-    uint32_t cmd_specific[6];
-} nvme_subm_queue_entry_t;
+    nvme_cmd_data_t data;
+    nvme_cmd_specific_t cmd_specific;
+} nvme_submq_entry_t;
 
 typedef struct __attribute__ ((packed)) {
     uint32_t cmd_specific;
     pad_bytes(4);
-    uint16_t subm_queue_head_ptr;
-    uint16_t subm_queue_id;
+    uint16_t submq_head_ptr;
+    uint16_t submq_id;
     uint16_t cmd_id;
-    uint16_t phase:1;
-    uint16_t status:15;
-} nvme_comp_queue_entry_t;
+
+    union {
+        uint16_t phase_status;
+        struct {
+            uint16_t phase:1;
+            uint16_t status:15;
+        };
+    };
+} nvme_compq_entry_t;
 
 typedef struct __attribute__ ((packed)) {
-    nvme_subm_queue_entry_t* addr;
+    nvme_submq_entry_t* addr;
     uint16_t queue_id;
     uint16_t curr_cmd_id;
     uint8_t size;
     uint8_t tail;
-} nvme_subm_queue_t;
+} nvme_submq_t;
 
 typedef struct __attribute__ ((packed)) {
-    nvme_comp_queue_entry_t* addr;
+    nvme_compq_entry_t* addr;
     uint16_t queue_id;
     uint16_t curr_cmd_id;
     uint8_t size;
     uint8_t tail;
-} nvme_comp_queue_t;
+} nvme_compq_t;
 
 typedef struct __attribute__((packed)) {
     // TODO
