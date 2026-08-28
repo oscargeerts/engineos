@@ -8,8 +8,8 @@
 
 #include "../../kernel/proc.h"
 
-#define fence() __asm__ volatile("" ::: "memory");
-#define spin_while(cond) while (cond) {__asm__ volatile ("pause" ::: "memory");}
+#define fence() __asm__ volatile("" ::: "memory")
+#define pause() __asm__ volatile ("pause" ::: "memory")
 
 #define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr))
 #define set_stack(ptr) __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(ptr))

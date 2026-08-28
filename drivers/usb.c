@@ -51,10 +51,10 @@ static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
 static void xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
-    spin_while_timeout(!xhc_opp_regs->usbsts.hch, 100);
+    spin_while_timeout_ms(!xhc_opp_regs->usbsts.hch, 100);
 
     xhc_opp_regs->usbcmd.hcrst = 1;
-    spin_while_timeout(xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr, 100);
+    spin_while_timeout_ms(xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr, 100);
 
     kernel_log("USB: xHC reset.");
 }
@@ -63,7 +63,7 @@ static void xhc_start_controller() {
     xhc_opp_regs->usbcmd.rs = 1;
     xhc_opp_regs->usbcmd.inte = 1;
 
-    spin_while_timeout(xhc_opp_regs->usbsts.hch, 100);
+    spin_while_timeout_ms(xhc_opp_regs->usbsts.hch, 100);
 
     kernel_log("USB: xHC started.");
 }
@@ -195,7 +195,7 @@ static int xhc_reset_port(size_t port) {
     if (xhc_port_regs[port].portsc.pp == 0) {
         xhc_port_regs[port].portsc.pp = 1;
         kernel_log("USB: Powering on port %d.", port);
-        spin_while_timeout(xhc_port_regs[port].portsc.pp == 0, 20);
+        spin_while_timeout_ms(xhc_port_regs[port].portsc.pp == 0, 20);
     }
 
     // Clear any lingering status bits
@@ -205,10 +205,10 @@ static int xhc_reset_port(size_t port) {
     if (port_info[port].major_version == 3) {
         xhc_port_regs[port].portsc.wpr = 1;
         kernel_log("USB: Warm resetting port %d.", port);
-        spin_while_timeout(xhc_port_regs[port].portsc.wrc == 0, 20);
+        spin_while_timeout_ms(xhc_port_regs[port].portsc.wrc == 0, 20);
     } else {
         xhc_port_regs[port].portsc.pr = 1;
-        spin_while_timeout(xhc_port_regs[port].portsc.prc == 0, 20);
+        spin_while_timeout_ms(xhc_port_regs[port].portsc.prc == 0, 20);
     }
 
     // Clear status

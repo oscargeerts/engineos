@@ -15,13 +15,9 @@ static inline void __void_args(const char* format, ...) {return;}
 #endif
 
 #if ENABLE_LOGGING
-#define kernel_log(fmt, ...) do { \
-    debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
-} while (0)
+#define kernel_log(fmt, ...) debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__)
 #else
-#define kernel_log(fmt, ...) do { \
-    __void_args(fmt __VA_OPT__(,) __VA_ARGS__); \
-} while (0)
+#define kernel_log(fmt, ...) __void_args(fmt __VA_OPT__(,) __VA_ARGS__)
 #endif
 
 #define errorif(exp, ret, fmt, ...) do { \
@@ -42,13 +38,14 @@ static inline void __void_args(const char* format, ...) {return;}
 #define min(a, b) ({typeof(a) _a = (a); typeof(b) _b = (b); _a < _b ? _a : _b;})
 #define max(a, b) ({typeof(a) _a = (a); typeof(b) _b = (b); _a > _b ? _a : _b;})
 
-#define SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ms, id) do { \
-    size_t CONCAT(start, id) = system_clock_ms(), CONCAT(_cond, id); \
-    spin_while((CONCAT(_cond, id) = (cond)) && (system_clock_ms() - CONCAT(start, id) < timeout_ms)); \
-    if (CONCAT(_cond, id)) debug_log_printf("Error: \""#cond "\" timed out after %d ms (%s:%d %s())", timeout_ms, __FILE__, __LINE__, __func__); \
-} while (0)
+#define SPIN_WHILE_UNIQUE(cond, id) \
+    while (cond) \
+        if (1) { \
+            pause(); \
+            goto CONCAT(body, id); \
+        } else CONCAT(body, id):
 
-#define spin_while_timeout(cond, timeout_ms) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ms, __COUNTER__)
+#define spin_while(cond) SPIN_WHILE_UNIQUE(cond, __COUNTER__)
 
 #define THREAD_LOCKED_UNIQUE(memorder, id) \
     CONCAT(outer, id): for (static volatile bool CONCAT(lock, id) = 0;;) \
@@ -80,3 +77,19 @@ static inline void __void_args(const char* format, ...) {return;}
 #define time_us TIME_UNIQUE(duration_us, __COUNTER__)
 #define time_ns TIME_UNIQUE(duration_ns, __COUNTER__)
 #define time_cycles TIME_UNIQUE(, __COUNTER__)
+
+#define SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout, duration, id) \
+    CONCAT(outer, id): for (size_t CONCAT(start, id) = TSC_read();;) \
+        if (1) goto CONCAT(body, id); \
+        else while (1) \
+            if (1) { /* Loop timed out.  TODO give invoker control of this block */ \
+                debug_log_printf("Error: \""#cond "\" timed out after %d " #duration " (%s:%d %s())", timeout, __FILE__, __LINE__, __func__); \
+                break CONCAT(outer, id); \
+            } else while (cond) \
+                if (duration(TSC_read() - CONCAT(start, id)) > timeout) break; \
+                else CONCAT(body, id):
+
+#define spin_while_timeout_ms(cond, timeout_ms) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ms, duration_ms, __COUNTER__)
+#define spin_while_timeout_us(cond, timeout_us) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_us, duration_us, __COUNTER__)
+#define spin_while_timeout_ns(cond, timeout_ns) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ns, duration_ns, __COUNTER__)
+#define spin_while_timeout_cycles(cond, timeout_cycles) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_cycles, , __COUNTER__)

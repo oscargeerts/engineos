@@ -4,6 +4,8 @@
 
 #include "asm.h"
 
+#include "../../kernel/macros.h"
+
 extern size_t TSC_base;
 extern size_t TSC_frequency;
 
