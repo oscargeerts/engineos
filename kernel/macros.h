@@ -45,6 +45,9 @@ static inline void __void_args(const char* format, ...) {return;}
             goto CONCAT(body, id); \
         } else CONCAT(body, id):
 
+// spin_while (...) {
+//     ...
+// }
 #define spin_while(cond) SPIN_WHILE_UNIQUE(cond, __COUNTER__)
 
 #define THREAD_LOCKED_UNIQUE(memorder, id) \
@@ -58,6 +61,9 @@ static inline void __void_args(const char* format, ...) {return;}
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
 
+// thread_locked(...) {
+//     ...
+// }
 #define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
 
 #define TIME_UNIQUE(duration, id) \
@@ -73,23 +79,37 @@ static inline void __void_args(const char* format, ...) {return;}
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
 
+// time_* {
+//     ...
+// }
 #define time_ms TIME_UNIQUE(duration_ms, __COUNTER__)
 #define time_us TIME_UNIQUE(duration_us, __COUNTER__)
 #define time_ns TIME_UNIQUE(duration_ns, __COUNTER__)
 #define time_cycles TIME_UNIQUE(, __COUNTER__)
 
 #define SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout, duration, id) \
-    CONCAT(outer, id): for (size_t CONCAT(start, id) = TSC_read();;) \
-        if (1) goto CONCAT(body, id); \
-        else while (1) \
-            if (1) { /* Loop timed out.  TODO give invoker control of this block */ \
-                debug_log_printf("Error: \""#cond "\" timed out after %d " #duration " (%s:%d %s())", timeout, __FILE__, __LINE__, __func__); \
-                break CONCAT(outer, id); \
-            } else while (cond) \
-                if (duration(TSC_read() - CONCAT(start, id)) > timeout) break; \
-                else CONCAT(body, id):
+    CONCAT(outer, id): for (size_t CONCAT(i, id) = 0, CONCAT(start, id) = TSC_read(); CONCAT(i, id) < 1; CONCAT(i, id)++) \
+        if (1) goto CONCAT(conds, id); \
+        else CONCAT(timed_out, id): \
+            if (0) \
+                spin_while (1) \
+                    if (1) CONCAT(conds, id): { \
+                        if (duration(TSC_read() - CONCAT(start, id)) > timeout) goto CONCAT(timed_out, id); \
+                        if (!(cond)) break CONCAT(outer, id); \
+                        goto CONCAT(body, id); \
+                    } else CONCAT(body, id):
 
+// spin_while_timeout_*(...) {
+//     ...
+// }
 #define spin_while_timeout_ms(cond, timeout_ms) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ms, duration_ms, __COUNTER__)
 #define spin_while_timeout_us(cond, timeout_us) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_us, duration_us, __COUNTER__)
 #define spin_while_timeout_ns(cond, timeout_ns) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ns, duration_ns, __COUNTER__)
 #define spin_while_timeout_cycles(cond, timeout_cycles) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_cycles, , __COUNTER__)
+
+// spin_while_timeout_* (...) {
+//     ...
+// } if_timeout {
+//     ...
+// }
+#define if_timeout else

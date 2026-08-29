@@ -10,7 +10,8 @@
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
-static void xhc_reset_controller();
+static int xhc_reset_controller();
+static int xhc_start_controller();
 
 static void xhc_initialise_opp_regs();
 static void xhc_initialise_dcbaa();
@@ -49,23 +50,37 @@ static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_CMD_RING_SIZE, .r
 
 static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
-static void xhc_reset_controller() {
+static int xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
     spin_while_timeout_ms(!xhc_opp_regs->usbsts.hch, 100);
+    if_timeout {
+        kernel_log("USB: Could not reset controller.");
+        return -1;
+    }
 
     xhc_opp_regs->usbcmd.hcrst = 1;
     spin_while_timeout_ms(xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr, 100);
+    if_timeout {
+        kernel_log("USB: Could not reset controller.");
+        return -1;
+    }
 
     kernel_log("USB: xHC reset.");
+    return 0;
 }
 
-static void xhc_start_controller() {
+static int xhc_start_controller() {
     xhc_opp_regs->usbcmd.rs = 1;
     xhc_opp_regs->usbcmd.inte = 1;
 
     spin_while_timeout_ms(xhc_opp_regs->usbsts.hch, 100);
+    if_timeout {
+        kernel_log("USB: Could not start controller.");
+        return -1;
+    }
 
     kernel_log("USB: xHC started.");
+    return 0;
 }
 
 static void xhc_initialise_opp_regs() {
@@ -196,6 +211,10 @@ static int xhc_reset_port(size_t port) {
         xhc_port_regs[port].portsc.pp = 1;
         kernel_log("USB: Powering on port %d.", port);
         spin_while_timeout_ms(xhc_port_regs[port].portsc.pp == 0, 20);
+        if_timeout {
+            kernel_log("USB: Could not power on port %d", port);
+            return -1;
+        }
     }
 
     // Clear any lingering status bits
@@ -206,9 +225,17 @@ static int xhc_reset_port(size_t port) {
         xhc_port_regs[port].portsc.wpr = 1;
         kernel_log("USB: Warm resetting port %d.", port);
         spin_while_timeout_ms(xhc_port_regs[port].portsc.wrc == 0, 20);
+        if_timeout {
+            kernel_log("USB: Could not warm reset port %d.", port);
+            return -1;
+        }
     } else {
         xhc_port_regs[port].portsc.pr = 1;
         spin_while_timeout_ms(xhc_port_regs[port].portsc.prc == 0, 20);
+        if_timeout {
+            kernel_log("USB: Could not reset port %d.", port);
+            return -1;
+        }
     }
 
     // Clear status
@@ -283,7 +310,7 @@ static int xhc_initialise_devices() {
 
         kernel_log("USB: USB %d.%d device found on port %d.", port_info[i].major_version, port_info[i].minor_version, i);
 
-        xhc_reset_port(i);
+        if (xhc_reset_port(i) == -1) continue;
         xhc_enable_slot(i);
         xhc_allocate_input_context(i);
     }
@@ -302,7 +329,7 @@ void xhc_initialise(void* base) {
     xhc_doorbells = xhc_base_addr + xhc_cap_regs->dboff;
     xhc_port_regs = (void*)xhc_opp_regs + XHC_PORT_REGS_OFFSET;
 
-    xhc_reset_controller();
+    errorif(xhc_reset_controller() == -1,, "USB: Initialisation falied.");
 
     xhc_initialise_opp_regs();
 
@@ -316,7 +343,7 @@ void xhc_initialise(void* base) {
 
     xhc_parse_ext_caps();
 
-    xhc_start_controller();
+    errorif(xhc_start_controller() == -1,, "USB: Initialisation falied.");
 
     xhc_initialise_devices();
 

@@ -63,7 +63,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     set_stack(init_stack + PAGE_SIZE_4KB);
 
     panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
-    memcpy(&boot_info, boot_info_ptr, sizeof(boot_info_t));
+    boot_info = *boot_info_ptr;
 
     TSC_base = boot_info.TSC_base;
     TSC_frequency = boot_info.TSC_freqneucy;
