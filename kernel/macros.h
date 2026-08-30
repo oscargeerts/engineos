@@ -66,7 +66,7 @@ static inline void __void_args(const char* format, ...) {return;}
 // }
 #define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
 
-#define TIME_UNIQUE(duration, id) \
+#define TIME_UNIQUE(conversion, id) \
     CONCAT(outer, id): for (static size_t CONCAT(start, id), CONCAT(end, id);;) \
         if (1) { \
             CONCAT(start, id) = TSC_read(); \
@@ -75,26 +75,28 @@ static inline void __void_args(const char* format, ...) {return;}
         else while (1) \
             if (1) { \
                 CONCAT(end, id) = TSC_read(); \
-                debug_log_printf("%d", duration(CONCAT(end, id) - CONCAT(start, id))); \
+                debug_log_printf("%d", conversion(CONCAT(end, id) - CONCAT(start, id))); \
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
 
 // time_* {
 //     ...
 // }
-#define time_ms TIME_UNIQUE(duration_ms, __COUNTER__)
-#define time_us TIME_UNIQUE(duration_us, __COUNTER__)
-#define time_ns TIME_UNIQUE(duration_ns, __COUNTER__)
+#define time_ms TIME_UNIQUE(cycles_to_ms, __COUNTER__)
+#define time_us TIME_UNIQUE(cycles_to_us, __COUNTER__)
+#define time_ns TIME_UNIQUE(cycles_to_ns, __COUNTER__)
 #define time_cycles TIME_UNIQUE(, __COUNTER__)
 
-#define SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout, duration, id) \
-    CONCAT(outer, id): for (size_t CONCAT(i, id) = 0, CONCAT(start, id) = TSC_read(); CONCAT(i, id) < 1; CONCAT(i, id)++) \
+#define SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout, conversion, id) \
+    CONCAT(outer, id): for (size_t CONCAT(timeout_TSC, id) = TSC_read() + conversion(timeout), CONCAT(i, id) = 0; \
+            likely(cond) && CONCAT(i, id) < 1; \
+            CONCAT(i, id)++) \
         if (1) goto CONCAT(conds, id); \
         else CONCAT(timed_out, id): \
             if (0) \
                 spin_while (1) \
                     if (1) CONCAT(conds, id): { \
-                        if (duration(TSC_read() - CONCAT(start, id)) > timeout) goto CONCAT(timed_out, id); \
+                        if (TSC_read() >= CONCAT(timeout_TSC, id)) goto CONCAT(timed_out, id); \
                         if (!(cond)) break CONCAT(outer, id); \
                         goto CONCAT(body, id); \
                     } else CONCAT(body, id):
@@ -102,9 +104,9 @@ static inline void __void_args(const char* format, ...) {return;}
 // spin_while_timeout_*(...) {
 //     ...
 // }
-#define spin_while_timeout_ms(cond, timeout_ms) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ms, duration_ms, __COUNTER__)
-#define spin_while_timeout_us(cond, timeout_us) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_us, duration_us, __COUNTER__)
-#define spin_while_timeout_ns(cond, timeout_ns) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ns, duration_ns, __COUNTER__)
+#define spin_while_timeout_ms(cond, timeout_ms) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ms, ms_to_cycles, __COUNTER__)
+#define spin_while_timeout_us(cond, timeout_us) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_us, us_to_cycles, __COUNTER__)
+#define spin_while_timeout_ns(cond, timeout_ns) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ns, ns_to_cycles, __COUNTER__)
 #define spin_while_timeout_cycles(cond, timeout_cycles) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_cycles, , __COUNTER__)
 
 // spin_while_timeout_* (...) {
@@ -113,3 +115,11 @@ static inline void __void_args(const char* format, ...) {return;}
 //     ...
 // }
 #define if_timeout else
+
+// spin_while_timeout_* (...) {
+//     ...
+// } error_if_timeout (...);
+#define error_if_timeout(ret, fmt, ...) else do { \
+    debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
+    return ret; \
+} while (0)

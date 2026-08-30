@@ -11,8 +11,8 @@
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
-static void nvme_disable_controller();
-static void nvme_enable_controller();
+static int nvme_disable_controller();
+static int nvme_enable_controller();
 
 static int nvme_send_command(nvme_submq_t* submq, nvme_compq_t* compq, size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific);
 static int nvme_create_io_queue_pair(nvme_submq_t** subm, nvme_compq_t** comp);
@@ -31,16 +31,22 @@ static nvme_compq_t admin_compq = {.addr = admin_compq_buf, .size = NVME_QUEUE_S
 static nvme_submq_t* io_submq = NULL;
 static nvme_compq_t* io_compq = NULL;
 
-static void nvme_disable_controller() {
+static int nvme_disable_controller() {
     nvme_regs->cc.en = 0;
     kernel_log("NVMe: Disabling controller.");
-    spin_while(nvme_regs->csts.rdy);
+    spin_while_timeout_ms(nvme_regs->csts.rdy, 20);
+    error_if_timeout(-1, "NVMe: Could not disable controller.");
+
+    return 0;
 }
 
-static void nvme_enable_controller() {
+static int nvme_enable_controller() {
     nvme_regs->cc.en = 1;
     kernel_log("NVMe: Enabling controller.");
-    spin_while(!nvme_regs->csts.rdy);
+    spin_while_timeout_ms(!nvme_regs->csts.rdy, 20);
+    error_if_timeout(-1, "NVMe: Could not enable controller.");
+
+    return 0;
 }
 
 static int nvme_send_command(nvme_submq_t* submq, nvme_compq_t* compq, size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific) {
@@ -158,14 +164,14 @@ int nvme_initialise(void* base) {
     nvme_regs = base;
     nvme_doorbells = base + NVME_DB_OFFSET;
 
-    nvme_disable_controller();
+    errorif(nvme_disable_controller() == -1, -1, "NVMe: Initialisation failed.");
 
     nvme_regs->asq = get_paddr(admin_submq.addr);
     nvme_regs->acq = get_paddr(admin_compq.addr);
     nvme_regs->aqa = (nvme_aqa_t){.asqs = admin_submq.size, .acqs = admin_compq.size};
     nvme_regs->cc = (nvme_cc_t){.iosqes = 6, .iocqes = 4}; // 2**6 == 64
 
-    nvme_enable_controller();
+    errorif(nvme_enable_controller() == -1, -1, "NVMe: Initialisation failed.");
 
     nvme_identify_controller();
     max_transfer_sectors = ((1 << (12 + nvme_regs->cap.mpsmin)) << controller_info.mdts) / NVME_SECTOR_SIZE;

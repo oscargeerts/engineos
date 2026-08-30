@@ -203,8 +203,8 @@ static size_t TSC_frequency() {
 #if QEMU
     size_t freq = MSR_read(HV_X64_MSR_TSC_FREQUENCY);
 #else
-    uint32_t eax, ebx, ecx, edx;
-    cpuid(CPUID_CLOCK_FREQUENCY, &eax, &ebx, &ecx, &edx);
+    uint32_t eax = CPUID_CLOCK_FREQUENCY, ebx = 0, ecx = 0, edx = 0;
+    cpuid(&eax, &ebx, &ecx, &edx);
     size_t freq = (size_t)eax*1000000;
 #endif
     return freq ? freq : 1;

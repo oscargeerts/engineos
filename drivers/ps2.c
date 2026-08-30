@@ -175,7 +175,7 @@ static void keyboard_enqueue(uint8_t key) {
     key_enqueue_idx = (key_enqueue_idx + 1) % KEYBOARD_MAX_QUEUE_LEN;
 }
 
-void keyboard_ISR() {
+void __attribute__((used)) keyboard_ISR() {
     static volatile uint8_t is_multibyte_scancode = 0;
 
     ps2_key_scancode_t scancode = {.raw = inb(PS2_DATA)};
