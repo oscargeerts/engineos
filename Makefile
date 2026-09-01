@@ -60,7 +60,7 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 			-Wmissing-prototypes -Wmissing-declarations -Wredundant-decls \
 			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
 			-Wno-unused-function -Wno-pointer-arith -Wno-implicit-fallthrough \
-			-Wno-multichar -Wno-empty-body -Wno-dangling-else
+			-Wno-multichar -Wno-empty-body -Wno-dangling-else -Wno-inline
 
 KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -masm=intel -mno-red-zone -fno-omit-frame-pointer \

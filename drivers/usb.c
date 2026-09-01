@@ -53,11 +53,11 @@ static xhc_port_info_t port_info[XHC_MAX_PORTS];
 static int xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
     spin_while_timeout_ms(!xhc_opp_regs->usbsts.hch, 100);
-    error_if_timeout(-1, "USB: Could not reset controller.");
+    error_if_timeout(return -1, "USB: Could not reset controller.");
 
     xhc_opp_regs->usbcmd.hcrst = 1;
     spin_while_timeout_ms(xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr, 100);
-    error_if_timeout(-1, "USB: Could not reset controller.");
+    error_if_timeout(return -1, "USB: Could not reset controller.");
 
     kernel_log("USB: xHC reset.");
     return 0;
@@ -68,7 +68,7 @@ static int xhc_start_controller() {
     xhc_opp_regs->usbcmd.inte = 1;
 
     spin_while_timeout_ms(xhc_opp_regs->usbsts.hch, 100);
-    error_if_timeout(-1, "USB: Could not start controller.");
+    error_if_timeout(return -1, "USB: Could not start controller.");
 
     kernel_log("USB: xHC started.");
     return 0;
@@ -202,7 +202,7 @@ static int xhc_reset_port(size_t port) {
         xhc_port_regs[port].portsc.pp = 1;
         kernel_log("USB: Powering on port %d.", port);
         spin_while_timeout_ms(xhc_port_regs[port].portsc.pp == 0, 20);
-        error_if_timeout(-1, "USB: Could not power on port %d", port);
+        error_if_timeout(return -1, "USB: Could not power on port %d", port);
     }
 
     // Clear any lingering status bits
@@ -213,11 +213,11 @@ static int xhc_reset_port(size_t port) {
         xhc_port_regs[port].portsc.wpr = 1;
         kernel_log("USB: Warm resetting port %d.", port);
         spin_while_timeout_ms(xhc_port_regs[port].portsc.wrc == 0, 20);
-        error_if_timeout(-1, "USB: Could not warm reset port %d.", port);
+        error_if_timeout(return -1, "USB: Could not warm reset port %d.", port);
     } else {
         xhc_port_regs[port].portsc.pr = 1;
         spin_while_timeout_ms(xhc_port_regs[port].portsc.prc == 0, 20);
-        error_if_timeout(-1, "USB: Could not reset port %d.", port);
+        error_if_timeout(return -1, "USB: Could not reset port %d.", port);
     }
 
     // Clear status
@@ -241,10 +241,9 @@ static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* t
     xhc_doorbells[XHC_CMD_RING_DB] = (xhc_db_t){};
 
     kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
-    while (event_ring_buf[event_ring.tail].control.trb_type != XHC_TRB_ID_COMMAND_COMPLETION_EVENT) {
+    spin_while_timeout_ms(event_ring_buf[event_ring.tail].control.trb_type != XHC_TRB_ID_COMMAND_COMPLETION_EVENT, 20) {
         if (event_ring_buf[event_ring.tail].control.trb_type != 0) event_ring.tail++; 
-        __asm__ volatile("pause" ::: "memory");
-    }
+    } error_if_timeout(return (xhc_command_completion_event_trb){}, "USB: Command failed due to timeout.");
 
     xhc_command_completion_event_trb* completion = (xhc_command_completion_event_trb*)event_ring_buf + event_ring.tail;
     if (completion->completion_code != XHC_EVENT_CC_SUCCESS) {
@@ -271,7 +270,7 @@ static int xhc_enable_slot(size_t port) {
     };
 
     xhc_command_completion_event_trb completion = xhc_send_controller_command((void*)&trb);
-    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, -1, "Could not assign port %d.", port);
+    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "Could not assign port %d.", port);
     port_info[port].slot = completion.slot_id;
 
     kernel_log("USB: Port %d assigned to slot %d.", port, completion.slot_id);
@@ -311,7 +310,7 @@ int xhc_initialise(void* base) {
     xhc_doorbells = xhc_base_addr + xhc_cap_regs->dboff;
     xhc_port_regs = (void*)xhc_opp_regs + XHC_PORT_REGS_OFFSET;
 
-    errorif(xhc_reset_controller() == -1, -1, "USB: Initialisation falied.");
+    errorif(xhc_reset_controller() == -1, return -1, "USB: Initialisation falied.");
 
     xhc_initialise_opp_regs();
 
@@ -325,7 +324,7 @@ int xhc_initialise(void* base) {
 
     xhc_parse_ext_caps();
 
-    errorif(xhc_start_controller() == -1, -1, "USB: Initialisation falied.");
+    errorif(xhc_start_controller() == -1, return -1, "USB: Initialisation falied.");
 
     xhc_initialise_devices();
 

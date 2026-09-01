@@ -39,18 +39,18 @@ int ext4_set_partition(size_t new_partition_lba) {
 
     kernel_log("EXT4: Reading Ext4 superblock of partition LBA %d to %x", new_partition_lba, &superblock);
     memset(&superblock, 0, sizeof(ext4_superblock_t));
-    errorif(nvme_read(&superblock, new_partition_lba + 2, 2) == -1, -1,
+    errorif(nvme_read(&superblock, new_partition_lba + 2, 2) == -1, return -1,
             "EXT4: Error: cannot read superblock at LBA %d.", new_partition_lba);
 
-    errorif(superblock.magic != EXT4_MAGIC, -1, "EXT4: Error: not an Ext4 partition.");
+    errorif(superblock.magic != EXT4_MAGIC, return -1, "EXT4: Error: not an Ext4 partition.");
 
     size_t num_block_groups1 = superblock.num_blocks / superblock.num_blocks_per_group; 
     size_t num_block_groups2 = superblock.num_inodes / superblock.num_inodes_per_group; 
-    errorif(num_block_groups1 != num_block_groups2, -1, "EXT4: Error: Inconsistant block group count.");
+    errorif(num_block_groups1 != num_block_groups2, return -1, "EXT4: Error: Inconsistant block group count.");
 
     kernel_log("EXT4: Reading Ext4 Block Group Descriptor 0 of partition LBA %d to %x", new_partition_lba, &bg_desc);
     memset(&bg_desc, 0, sizeof(ext4_block_group_descriptor_t));
-    errorif(nvme_read(&bg_desc, new_partition_lba + 4, 1) == -1, -1,
+    errorif(nvme_read(&bg_desc, new_partition_lba + 4, 1) == -1, return -1,
             "EXT4: Error: cannot read Block Group Descriptor at LBA %d.", new_partition_lba + 4);
 
     kernel_log("EXT4: Set active partition to LBA %d", new_partition_lba);
@@ -68,7 +68,7 @@ static int ext4_load_inode_table() {
     size_t lba = ext4_lba_from_block(bg_desc.inode_table_addr_low);
     size_t sectors = (superblock.inode_size * superblock.num_inodes_per_group) / NVME_SECTOR_SIZE;
 
-    errorif(nvme_read((void*)inode_table, lba, sectors) == -1, -1, "EXT4: Failed to read inode table.");
+    errorif(nvme_read((void*)inode_table, lba, sectors) == -1, return -1, "EXT4: Failed to read inode table.");
 
     return 0;
 }
@@ -78,7 +78,7 @@ static size_t ext4_lba_from_block(size_t block) {
 }
 
 static size_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
-    errorif(extent_hdr->depth != 0, -1, "EXT4: Non-leaf extent tree headers are currently unsupported.");
+    errorif(extent_hdr->depth != 0, return -1, "EXT4: Non-leaf extent tree headers are currently unsupported.");
 
     ext4_extent_t* extent = (void*)(extent_hdr + 1);
     size_t start_block = (size_t)extent->start_high << 32 | extent->start_low;
@@ -86,7 +86,7 @@ static size_t ext4_lba_from_extent_tree(ext4_extent_header_t* extent_hdr) {
 }
 
 static size_t ext4_lba_from_inode(size_t inode) {
-    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, -1, "EXT4: Error: volume does not support extent trees.");
+    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, return -1, "EXT4: Error: volume does not support extent trees.");
 
     size_t lba = ext4_lba_from_extent_tree(&(inode_table[inode-1].extent_hdr));
     return lba;
@@ -132,7 +132,7 @@ static size_t ext4_inode_from_path(const char* path) {
 
     kernel_log("EXT4: Locating inode of \"%s\"", path);
 
-    errorif(path[0] != '/', -1, "EXT4: %s: Invalid path.", path);
+    errorif(path[0] != '/', return -1, "EXT4: %s: Invalid path.", path);
 
     strcpy(path_copy, path);
     ext4_split_path(path_split, path_copy);
@@ -140,13 +140,13 @@ static size_t ext4_inode_from_path(const char* path) {
     size_t curr_inode = EXT4_ROOT_INODE;
     for (int i = 0; path_split[i] && i < EXT4_MAX_FILE_DEPTH; i++) {
         size_t curr_directory_lba = ext4_lba_from_inode(curr_inode);
-        errorif(curr_directory_lba == -1ULL, -1, "EXT4: Failed to resolve LBA of inode %d", curr_inode);
+        errorif(curr_directory_lba == -1ULL, return -1, "EXT4: Failed to resolve LBA of inode %d", curr_inode);
 
-        errorif(nvme_read(directory_buf, curr_directory_lba, 8) == -1, -1,
+        errorif(nvme_read(directory_buf, curr_directory_lba, 8) == -1, return -1,
                 "EXT4: Failed to read directory contents at LBA %d.", curr_directory_lba);
 
         ext4_file_t* next_file = ext4_find_file_in_directory(directory_buf, path_split[i]);
-        errorif(next_file == NULL, -1, "EXT4: %s: File not found.", path);
+        errorif(next_file == NULL, return -1, "EXT4: %s: File not found.", path);
         curr_inode = next_file->inode;
     }
 
@@ -170,7 +170,7 @@ static size_t ext4_get_inode_size(int inode) {
 static FILE* ext4_read_inode(int inode) {
     kernel_log("EXT4: Reading data of inode %d.", inode);
 
-    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, NULL,
+    errorif((inode_table[inode-1].flags & EXT4_EXTENTS_FLAG) == 0, return NULL,
             "EXT4: Error: volume does not support extent trees.");
 
     ext4_extent_header_t* extent_header = &inode_table[inode-1].extent_hdr;
@@ -195,7 +195,7 @@ static FILE* ext4_read_inode(int inode) {
             curr_buf_ptr += sparse_bytes;
         }
 
-        errorif(nvme_read(curr_buf_ptr, lba, sectors) == -1, NULL, "EXT4: Failed to read inode %d", inode);
+        errorif(nvme_read(curr_buf_ptr, lba, sectors) == -1, return NULL, "EXT4: Failed to read inode %d", inode);
 
         curr_buf_ptr += sectors * NVME_SECTOR_SIZE;
     }
@@ -209,20 +209,20 @@ FILE* ext4_read_file(const char* path) {
     kernel_log("EXT4: Reading file %s.", path);
 
     size_t file_inode = ext4_inode_from_path(path);
-    errorif(file_inode == -1ULL, NULL, "EXT4: Cannot locate %s.", path);
+    errorif(file_inode == -1ULL, return NULL, "EXT4: Cannot locate %s.", path);
 
     FILE* ret = ext4_read_inode(file_inode);
-    errorif(file_is_invalid(ret), NULL, "EXT4: Could not read %s", path);
+    errorif(file_is_invalid(ret), return NULL, "EXT4: Could not read %s", path);
 
     kernel_log("EXT4: Successfully Read %s to %x.", path, ret->buf);
     return ret;
 }
 
 int ext4_list_directory_contents(const char* path) {
-    errorif(!ext4_is_directory(path), -1, "EXT4: Error: cannot list contents of non-directory \"%s\"", path);
+    errorif(!ext4_is_directory(path), return -1, "EXT4: Error: cannot list contents of non-directory \"%s\"", path);
 
     FILE* dir = ext4_read_file(path);
-    errorif(file_is_invalid(dir), -1, "EXT4: Could not read directory \"%s\"", path);
+    errorif(file_is_invalid(dir), return -1, "EXT4: Could not read directory \"%s\"", path);
 
     ext4_file_t* directory = (void*)dir->buf;
     char filename_buf[EXT4_MAX_FILENAME_LEN + 1];

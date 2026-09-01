@@ -16,7 +16,7 @@ int nv_initialise(uint8_t bus, uint8_t dev) {
 
     nv_bar0_addr = get_vaddr(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & ~(0xfff));
 
-    errorif(*(uint32_t*)nv_bar0_addr >> 16 != NVIDIA_ID_TU102, -1, "NVIDIA: Unsupported (non-TU102) GPU detected.  Aborting.");
+    errorif(*(uint32_t*)nv_bar0_addr >> 16 != NVIDIA_ID_TU102, return -1, "NVIDIA: Unsupported (non-TU102) GPU detected.  Aborting.");
 
     kernel_log("NVIDIA: PMC status == %x", *(uint32_t*)(nv_bar0_addr + 0x200));
 

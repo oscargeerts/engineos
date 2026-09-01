@@ -23,12 +23,12 @@ static size_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_shdr
 static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
 
 static int elf_check_header(elf_hdr_t* hdr) {
-    errorif(hdr->magic != ELF_MAGIC, -1, "ELF: Not an ELF executable.");
-    errorif(hdr->word_size != ELF_WS_64, -1, "ELF: Unsupported word size.");
-    errorif(hdr->endian != ELF_LITTLE_ENDIAN, -1, "ELF: Unsupported endian-ness.");
-    errorif(hdr->instruction_set != ELF_X86_64, -1, "ELF: Unsupported instruction set.");
-    errorif(hdr->header_version != ELF_VERSION_1, -1, "ELF: Unsupported ELF version.");
-    errorif(hdr->type != ELF_TYPE_EXECUTABLE, -1, "ELF: Unsupported ELF type.");
+    errorif(hdr->magic != ELF_MAGIC, return -1, "ELF: Not an ELF executable.");
+    errorif(hdr->word_size != ELF_WS_64, return -1, "ELF: Unsupported word size.");
+    errorif(hdr->endian != ELF_LITTLE_ENDIAN, return -1, "ELF: Unsupported endian-ness.");
+    errorif(hdr->instruction_set != ELF_X86_64, return -1, "ELF: Unsupported instruction set.");
+    errorif(hdr->header_version != ELF_VERSION_1, return -1, "ELF: Unsupported ELF version.");
+    errorif(hdr->type != ELF_TYPE_EXECUTABLE, return -1, "ELF: Unsupported ELF type.");
 
     return 0;
 }
@@ -99,8 +99,8 @@ void* elf_load_file(pcb_t* pcb, const char* path) {
     kernel_log("ELF: Attempting to load %s.", path);
 
     FILE* file = ext4_read_file(path);
-    errorif(file_is_invalid(file), NULL, "ELF: Failed to read file %s", path);
-    errorif(elf_check_header(file->buf) == -1, NULL, "ELF: Failed to load %s", path);
+    errorif(file_is_invalid(file), return NULL, "ELF: Failed to read file %s", path);
+    errorif(elf_check_header(file->buf) == -1, return NULL, "ELF: Failed to load %s", path);
 
     elf_hdr_t* hdr = (elf_hdr_t*)file->buf;
     elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
@@ -109,19 +109,19 @@ void* elf_load_file(pcb_t* pcb, const char* path) {
     pcb->proc_code = VMM_alloc_pages_kernelmode(load_frames, PAGE_SIZE_4KB);
     pcb->proc_code_size = load_frames * PAGE_SIZE_4KB;
 
-    errorif(elf_load_psegments(pcb->proc_code, file->buf, hdr, phdrs) == -1, NULL, "ELF: Failed to load program segments.");
+    errorif(elf_load_psegments(pcb->proc_code, file->buf, hdr, phdrs) == -1, return NULL, "ELF: Failed to load program segments.");
 
     elf_shdr_t* shdrs = (void*)hdr + (size_t)hdr->shdr_offset;
     elf_shdr_t* str_table_shdr = shdrs + hdr->shdr_strings_idx;
     char* string_table = file->buf + str_table_shdr->offset;
 
     elf_shdr_t* symtab_section = elf_find_section(string_table, hdr, shdrs, ".symtab");
-    errorif(symtab_section == NULL, NULL, "ELF: Failed to find symbol table");
+    errorif(symtab_section == NULL, return NULL, "ELF: Failed to find symbol table");
     elf_shdr_t* strtab_section = elf_find_section(string_table, hdr, shdrs, ".strtab");
-    errorif(strtab_section == NULL, NULL, "ELF: Failed to find symbol string table");
+    errorif(strtab_section == NULL, return NULL, "ELF: Failed to find symbol string table");
 
     size_t program_entry = elf_find_symbol_offset(hdr, phdrs, symtab_section, strtab_section, "_start");
-    errorif(program_entry == -1ULL, NULL, "ELF: Failed to find _start");
+    errorif(program_entry == -1ULL, return NULL, "ELF: Failed to find _start");
 
     void* ret = hdr->pentry_offset;
     ext4_close_file(file);

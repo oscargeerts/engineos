@@ -35,7 +35,7 @@ static int nvme_disable_controller() {
     nvme_regs->cc.en = 0;
     kernel_log("NVMe: Disabling controller.");
     spin_while_timeout_ms(nvme_regs->csts.rdy, 20);
-    error_if_timeout(-1, "NVMe: Could not disable controller.");
+    error_if_timeout(return -1, "NVMe: Could not disable controller.");
 
     return 0;
 }
@@ -44,7 +44,7 @@ static int nvme_enable_controller() {
     nvme_regs->cc.en = 1;
     kernel_log("NVMe: Enabling controller.");
     spin_while_timeout_ms(!nvme_regs->csts.rdy, 20);
-    error_if_timeout(-1, "NVMe: Could not enable controller.");
+    error_if_timeout(return -1, "NVMe: Could not enable controller.");
 
     return 0;
 }
@@ -80,7 +80,7 @@ static int nvme_identify_controller() {
     nvme_cmd_specific_t cmd_specific = {.dword10 = NVME_IDENTIFY_CONTROLLER};
 
     int status = nvme_send_command(&admin_submq, &admin_compq, NVME_IDENTIFY_OPCODE, 0, data, cmd_specific);
-    errorif(status, -1, "NVMe: Failed to load controller info.");
+    errorif(status, return -1, "NVMe: Failed to load controller info.");
 
     kernel_log("NVMe: Loaded controller info.");
     return status;
@@ -106,7 +106,7 @@ static int nvme_create_io_queue_pair(nvme_submq_t** subm, nvme_compq_t** comp) {
 
     int subm_status = nvme_send_command(&admin_submq, &admin_compq, NVME_CREATE_COMP_QUEUE_OPCODE, 0, comp_cmd_data, comp_cmd_specific);
     int comp_status = nvme_send_command(&admin_submq, &admin_compq, NVME_CREATE_SUBM_QUEUE_OPCODE, 0, subm_cmd_data, subm_cmd_specific);
-    errorif(subm_status || comp_status, -1, "NVMe: Failed to create IO queue pair.  Statuses: SQ: %d, CQ: %d.", subm_status, comp_status);
+    errorif(subm_status || comp_status, return -1, "NVMe: Failed to create IO queue pair.  Statuses: SQ: %d, CQ: %d.", subm_status, comp_status);
 
     kernel_log("NVMe: IO queue pair created.  SUBM %d at %x, COMP %d at %x.", queue_id, subm_addr, queue_id, comp_addr);
     queue_id++;
@@ -135,7 +135,7 @@ int nvme_read(void* buf, size_t lba, size_t sectors) {
     }
 
     VMM_free_pages_kernelmode(prp_list, NVME_PAGE_SIZE / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
-    errorif(status, -1, "NVMe: Failed to read %d sectors at LBA %d to %x.  Status: %d.", sectors, lba, buf, status);
+    errorif(status, return -1, "NVMe: Failed to read %d sectors at LBA %d to %x.  Status: %d.", sectors, lba, buf, status);
 
     kernel_log("NVMe: Read %d sectors at LBA %d to %x", sectors, lba, buf);
     return 0;
@@ -147,7 +147,7 @@ int nvme_write(void* buf, size_t lba, size_t sectors) {
     nvme_cmd_specific_t cmd_specific = {lba, 0, sectors - 1, 0, 0, 0};
 
     int status = nvme_send_command(io_submq, io_compq, NVME_WRITE_OPCODE, 1, data, cmd_specific);
-    errorif(status, -1, "NVMe: Failed to write %d sectors at LBA %d from %x.  Status: %d.", sectors, lba, buf, status);
+    errorif(status, return -1, "NVMe: Failed to write %d sectors at LBA %d from %x.  Status: %d.", sectors, lba, buf, status);
 
     kernel_log("NVMe: Wrote %d sectors at LBA %d from %x", sectors, lba, buf);
 #else
@@ -164,20 +164,20 @@ int nvme_initialise(void* base) {
     nvme_regs = base;
     nvme_doorbells = base + NVME_DB_OFFSET;
 
-    errorif(nvme_disable_controller() == -1, -1, "NVMe: Initialisation failed.");
+    errorif(nvme_disable_controller() == -1, return -1, "NVMe: Initialisation failed.");
 
     nvme_regs->asq = get_paddr(admin_submq.addr);
     nvme_regs->acq = get_paddr(admin_compq.addr);
     nvme_regs->aqa = (nvme_aqa_t){.asqs = admin_submq.size, .acqs = admin_compq.size};
     nvme_regs->cc = (nvme_cc_t){.iosqes = 6, .iocqes = 4}; // 2**6 == 64
 
-    errorif(nvme_enable_controller() == -1, -1, "NVMe: Initialisation failed.");
+    errorif(nvme_enable_controller() == -1, return -1, "NVMe: Initialisation failed.");
 
     nvme_identify_controller();
     max_transfer_sectors = ((1 << (12 + nvme_regs->cap.mpsmin)) << controller_info.mdts) / NVME_SECTOR_SIZE;
 
     int ioqp_status = nvme_create_io_queue_pair(&io_submq, &io_compq);
-    errorif(ioqp_status, -1, "NVMe: Initialisation failed: Unable to create IO queue pair.  Status: %d.", ioqp_status);
+    errorif(ioqp_status, return -1, "NVMe: Initialisation failed: Unable to create IO queue pair.  Status: %d.", ioqp_status);
 
     kernel_log("NVMe: Initialisation complete.");
     return 0;

@@ -110,7 +110,7 @@ size_t sys_exit(size_t code) {
 }
 
 size_t sys_print(size_t location, char* str) {
-    errorif(str == NULL, -1, "PRINT: Invalid string pointer");
+    errorif(str == NULL, return -1, "PRINT: Invalid string pointer");
 
     (void)location;
     sh_printf("%s", str);
@@ -163,7 +163,7 @@ size_t sys_unmap_device(size_t device_id, void** device) {
 size_t sys_fopen(const char* path) {
     kernel_log("SYSCALL: Attempting to open file %s", path);
     FILE* file = ext4_read_file(path);
-    errorif(file == NULL, (size_t)NULL, "SYSCALL: Could not open file %s.", path);
+    errorif(file == NULL, return (size_t)NULL, "SYSCALL: Could not open file %s.", path);
     return (size_t)file;
 }
 

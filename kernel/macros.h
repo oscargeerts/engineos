@@ -20,10 +20,10 @@ static inline void __void_args(const char* format, ...) {return;}
 #define kernel_log(fmt, ...) __void_args(fmt __VA_OPT__(,) __VA_ARGS__)
 #endif
 
-#define errorif(exp, ret, fmt, ...) do { \
+#define errorif(exp, action, fmt, ...) do { \
     if (unlikely(exp)) { \
         debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
-        return ret; \
+        action; \
     } \
 } while (0)
 
@@ -88,18 +88,20 @@ static inline void __void_args(const char* format, ...) {return;}
 #define time_cycles TIME_UNIQUE(, __COUNTER__)
 
 #define SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout, conversion, id) \
-    CONCAT(outer, id): for (size_t CONCAT(timeout_TSC, id) = TSC_read() + conversion(timeout), CONCAT(i, id) = 0; \
-            likely(cond) && CONCAT(i, id) < 1; \
-            CONCAT(i, id)++) \
-        if (1) goto CONCAT(conds, id); \
-        else CONCAT(timed_out, id): \
-            if (0) \
-                spin_while (1) \
-                    if (1) CONCAT(conds, id): { \
-                        if (TSC_read() >= CONCAT(timeout_TSC, id)) goto CONCAT(timed_out, id); \
-                        if (!(cond)) break CONCAT(outer, id); \
-                        goto CONCAT(body, id); \
-                    } else CONCAT(body, id):
+    if (likely(cond)) \
+        CONCAT(outer, id): for (size_t CONCAT(timeout_TSC, id), CONCAT(i, id) = 0; CONCAT(i, id)++ < 1;) \
+            if (1) { \
+                CONCAT(timeout_TSC, id) = TSC_read() + conversion(timeout); \
+                goto CONCAT(conds, id); \
+            } \
+            else CONCAT(timed_out, id): \
+                if (0) \
+                    spin_while (1) \
+                        if (1) CONCAT(conds, id): { \
+                            if (TSC_read() >= CONCAT(timeout_TSC, id)) goto CONCAT(timed_out, id); \
+                            if (!(cond)) break CONCAT(outer, id); \
+                            goto CONCAT(body, id); \
+                        } else CONCAT(body, id):
 
 // spin_while_timeout_*(...) {
 //     ...
@@ -119,7 +121,7 @@ static inline void __void_args(const char* format, ...) {return;}
 // spin_while_timeout_* (...) {
 //     ...
 // } error_if_timeout (...);
-#define error_if_timeout(ret, fmt, ...) else do { \
+#define error_if_timeout(action, fmt, ...) else do { \
     debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
-    return ret; \
+    action; \
 } while (0)

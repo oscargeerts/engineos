@@ -8,6 +8,7 @@
 
 #include "../kernel/debug.h"
 #include "../kernel/elf.h"
+#include "../kernel/macros.h"
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
@@ -17,9 +18,7 @@
 #define unreachable __builtin_unreachable
 
 #if ENABLE_LOGGING
-#define uefi_log(fmt, ...) do { \
-    ulprintf(L##fmt __VA_OPT__(,) __VA_ARGS__); \
-} while (0)
+#define uefi_log(fmt, ...) ulprintf(L##fmt __VA_OPT__(,) __VA_ARGS__);
 #else
 #define uefi_log(fmt, ...)
 #endif
