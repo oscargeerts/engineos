@@ -34,7 +34,7 @@ static nvme_compq_t* io_compq = NULL;
 static int nvme_disable_controller() {
     nvme_regs->cc.en = 0;
     kernel_log("NVMe: Disabling controller.");
-    spin_while_timeout_ms(nvme_regs->csts.rdy, 20);
+    spin_while_timeout_ms (nvme_regs->csts.rdy, 20);
     error_if_timeout(return -1, "NVMe: Could not disable controller.");
 
     return 0;
@@ -43,7 +43,7 @@ static int nvme_disable_controller() {
 static int nvme_enable_controller() {
     nvme_regs->cc.en = 1;
     kernel_log("NVMe: Enabling controller.");
-    spin_while_timeout_ms(!nvme_regs->csts.rdy, 20);
+    spin_while_timeout_ms (!nvme_regs->csts.rdy, 20);
     error_if_timeout(return -1, "NVMe: Could not enable controller.");
 
     return 0;
@@ -66,7 +66,7 @@ static int nvme_send_command(nvme_submq_t* submq, nvme_compq_t* compq, size_t op
     compq->curr_cmd_id++;
 
     kernel_log("NVMe: Sending command (Opcode %d)", opcode);
-    spin_while(compq->addr[compq->tail].phase == curr_phase);
+    spin_while (compq->addr[compq->tail].phase == curr_phase);
     uint16_t status = compq->addr[compq->tail].status;
 
     nvme_doorbells[compq->queue_id].compq_doorbell = ++compq->tail;

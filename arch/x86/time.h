@@ -52,17 +52,17 @@ static inline size_t system_clock_ns() {
 static inline void sleep_ms(size_t ms) {
     size_t start = TSC_read();
     size_t end = start + ms_to_cycles(ms);
-    spin_while(TSC_read() < end);
+    spin_while (TSC_read() < end);
 }
 
 static inline void sleep_us(size_t us) {
     size_t start = TSC_read();
     size_t end = start + us_to_cycles(us);
-    spin_while(TSC_read() < end);
+    spin_while (TSC_read() < end);
 }
 
 static inline void sleep_ns(size_t ns) {
     size_t start = TSC_read();
     size_t end = start + ns_to_cycles(ns);
-    spin_while(TSC_read() < end);
+    spin_while (TSC_read() < end);
 }

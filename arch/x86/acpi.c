@@ -73,7 +73,7 @@ static int ACPI_parse_MADT() {
                 break;
             case MADT_ENTRY_IOAPIC:
                 acpi_madt_ioapic_t* curr_ioapic = (void*)curr;
-                (void)curr_ioapic;
+                ioapic_initialise(curr_ioapic);
                 break;
             case MADT_ENTRY_IOAPIC_OVERRIDE:
                 acpi_madt_ioapic_override_t* curr_ioapic_iso = (void*)curr;

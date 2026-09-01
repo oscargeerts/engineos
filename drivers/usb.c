@@ -52,11 +52,11 @@ static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
 static int xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
-    spin_while_timeout_ms(!xhc_opp_regs->usbsts.hch, 100);
+    spin_while_timeout_ms (!xhc_opp_regs->usbsts.hch, 100);
     error_if_timeout(return -1, "USB: Could not reset controller.");
 
     xhc_opp_regs->usbcmd.hcrst = 1;
-    spin_while_timeout_ms(xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr, 100);
+    spin_while_timeout_ms (xhc_opp_regs->usbcmd.hcrst || xhc_opp_regs->usbsts.cnr, 100);
     error_if_timeout(return -1, "USB: Could not reset controller.");
 
     kernel_log("USB: xHC reset.");
@@ -67,7 +67,7 @@ static int xhc_start_controller() {
     xhc_opp_regs->usbcmd.rs = 1;
     xhc_opp_regs->usbcmd.inte = 1;
 
-    spin_while_timeout_ms(xhc_opp_regs->usbsts.hch, 100);
+    spin_while_timeout_ms (xhc_opp_regs->usbsts.hch, 100);
     error_if_timeout(return -1, "USB: Could not start controller.");
 
     kernel_log("USB: xHC started.");
@@ -201,7 +201,7 @@ static int xhc_reset_port(size_t port) {
     if (xhc_port_regs[port].portsc.pp == 0) {
         xhc_port_regs[port].portsc.pp = 1;
         kernel_log("USB: Powering on port %d.", port);
-        spin_while_timeout_ms(xhc_port_regs[port].portsc.pp == 0, 20);
+        spin_while_timeout_ms (xhc_port_regs[port].portsc.pp == 0, 20);
         error_if_timeout(return -1, "USB: Could not power on port %d", port);
     }
 
@@ -212,11 +212,11 @@ static int xhc_reset_port(size_t port) {
     if (port_info[port].major_version == 3) {
         xhc_port_regs[port].portsc.wpr = 1;
         kernel_log("USB: Warm resetting port %d.", port);
-        spin_while_timeout_ms(xhc_port_regs[port].portsc.wrc == 0, 20);
+        spin_while_timeout_ms (xhc_port_regs[port].portsc.wrc == 0, 20);
         error_if_timeout(return -1, "USB: Could not warm reset port %d.", port);
     } else {
         xhc_port_regs[port].portsc.pr = 1;
-        spin_while_timeout_ms(xhc_port_regs[port].portsc.prc == 0, 20);
+        spin_while_timeout_ms (xhc_port_regs[port].portsc.prc == 0, 20);
         error_if_timeout(return -1, "USB: Could not reset port %d.", port);
     }
 
@@ -241,7 +241,7 @@ static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* t
     xhc_doorbells[XHC_CMD_RING_DB] = (xhc_db_t){};
 
     kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
-    spin_while_timeout_ms(event_ring_buf[event_ring.tail].control.trb_type != XHC_TRB_ID_COMMAND_COMPLETION_EVENT, 20) {
+    spin_while_timeout_ms (event_ring_buf[event_ring.tail].control.trb_type != XHC_TRB_ID_COMMAND_COMPLETION_EVENT, 20) {
         if (event_ring_buf[event_ring.tail].control.trb_type != 0) event_ring.tail++; 
     } error_if_timeout(return (xhc_command_completion_event_trb){}, "USB: Command failed due to timeout.");
 

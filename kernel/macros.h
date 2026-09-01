@@ -53,7 +53,7 @@ static inline void __void_args(const char* format, ...) {return;}
 #define THREAD_LOCKED_UNIQUE(memorder, id) \
     CONCAT(outer, id): for (static volatile bool CONCAT(lock, id) = 0;;) \
         if (1) { \
-            spin_while(__atomic_test_and_set(&CONCAT(lock, id), memorder)); \
+            spin_while (__atomic_test_and_set(&CONCAT(lock, id), memorder)); \
             goto CONCAT(body, id); \
         } else while (1) \
             if (1) { \
@@ -61,7 +61,7 @@ static inline void __void_args(const char* format, ...) {return;}
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
 
-// thread_locked(...) {
+// thread_locked (...) {
 //     ...
 // }
 #define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
@@ -96,14 +96,14 @@ static inline void __void_args(const char* format, ...) {return;}
             } \
             else CONCAT(timed_out, id): \
                 if (0) \
-                    spin_while (1) \
+                    spin_while  (1) \
                         if (1) CONCAT(conds, id): { \
                             if (TSC_read() >= CONCAT(timeout_TSC, id)) goto CONCAT(timed_out, id); \
                             if (!(cond)) break CONCAT(outer, id); \
                             goto CONCAT(body, id); \
                         } else CONCAT(body, id):
 
-// spin_while_timeout_*(...) {
+// spin_while_timeout_* (...) {
 //     ...
 // }
 #define spin_while_timeout_ms(cond, timeout_ms) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ms, ms_to_cycles, __COUNTER__)
@@ -120,7 +120,7 @@ static inline void __void_args(const char* format, ...) {return;}
 
 // spin_while_timeout_* (...) {
 //     ...
-// } error_if_timeout (...);
+// } error_if_timeout(...);
 #define error_if_timeout(action, fmt, ...) else do { \
     debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
     action; \

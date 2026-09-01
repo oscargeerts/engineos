@@ -68,7 +68,7 @@ static void* PCI_map_device_base_addr(uint8_t bus, uint8_t dev) {
 
     paddr_t base = bar0.raw & PCI_BAR_ADDR_MASK;
     if (bar0.mb_type == PCI_MB_TYPE_64BIT) base |= ((size_t)bar1.raw << 32);
-    spin_while(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) == -1u);
+    spin_while (PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) == -1u);
     size_t size = -(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & PCI_BAR_ADDR_MASK);
 
     VMM_map_region(base, size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});

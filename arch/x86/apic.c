@@ -57,14 +57,28 @@ int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, siz
 
         lapic_regs->icr2.ap_id = lapic_ids[i];
         lapic_regs->icr1 = (lapic_icr1_t){.delivery_mode = LAPIC_DELIVERY_INIT, .init_deassert = INIT_NO_DEASSERT};
-        spin_while(lapic_regs->rrd >> 12 & 1);
+        spin_while (lapic_regs->rrd >> 12 & 1);
 
         paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
         lapic_regs->icr2.ap_id = lapic_ids[i];
         lapic_regs->icr1 = (lapic_icr1_t){.vector = vector, .delivery_mode = LAPIC_DELIVERY_SIPI, .init_deassert = INIT_NO_DEASSERT};
-        spin_while(lapic_regs->rrd >> 12 & 1);
+        spin_while (lapic_regs->rrd >> 12 & 1);
     }
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
+    return 0;
+}
+
+int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info) {
+    volatile uint32_t* ioregsel = get_vaddr(ioapic_info->ioapic_addr);
+    volatile uint32_t* ioregwin = get_vaddr(ioapic_info->ioapic_addr + 0x10);
+
+    kernel_log("IOAPIC: Initialising...");
+
+    for (int i = 0; i < 64; i++) {
+        *ioregsel = i;
+        kernel_log("%x", *ioregwin);
+    }
+
     return 0;
 }

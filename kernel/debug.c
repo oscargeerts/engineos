@@ -20,7 +20,7 @@ void debug_log_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    thread_locked(__ATOMIC_RELAXED) {
+    thread_locked (__ATOMIC_RELAXED) {
         static char buf[MAX_KERNEL_PRINTF_LEN] = {};
         int len = vsprintf(buf, fmt, args);
 

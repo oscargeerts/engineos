@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "acpi.h"
 #include "asm.h"
 
 #include "../../kernel/macros.h"
@@ -102,6 +103,42 @@ typedef struct {
     pad_bytes(0x50);
 } lapic_regs_t;
 
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t version:8;
+        uint32_t:8;
+        uint32_t max_redirection_entry:8;
+        uint32_t:8;
+    };
+} ioapicver_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t vector:8;
+        uint64_t delivery_mode:3;
+        uint64_t destination_mode:1;
+        uint64_t delivery_status:1;
+        uint64_t pin_polarity:1;
+        uint64_t remote_irr:1;
+        uint64_t trigger_mode:1;
+        uint64_t mask:1;
+        uint64_t:39;
+        uint64_t destination:8;
+    };
+} ioredtbl_entry_t;
+
+typedef struct {
+    uint32_t ioapicid;
+    ioapicver_t ioapicver;
+    uint32_t ioapicarb;
+
+    pad_bytes(52);
+
+    ioredtbl_entry_t ioredtbl[];
+} ioapic_regs_t;
+
 static inline size_t lapic_id() {
     uint32_t eax = 1, ebx = 0, ecx = 0, edx = 0;
     cpuid(&eax, &ebx, &ecx, &edx);
@@ -115,3 +152,4 @@ static inline bool is_bsp() {
 void ap_start();
 
 int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, size_t num_lapics);
+int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info);
