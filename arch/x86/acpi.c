@@ -4,6 +4,7 @@
 #include "acpi.h"
 #include "apic.h"
 #include "asm.h"
+#include "ioapic.h"
 #include "time.h"
 #include "vmm.h"
 

@@ -68,17 +68,3 @@ int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, siz
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
     return 0;
 }
-
-int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info) {
-    volatile uint32_t* ioregsel = get_vaddr(ioapic_info->ioapic_addr);
-    volatile uint32_t* ioregwin = get_vaddr(ioapic_info->ioapic_addr + 0x10);
-
-    kernel_log("IOAPIC: Initialising...");
-
-    for (int i = 0; i < 64; i++) {
-        *ioregsel = i;
-        kernel_log("%x", *ioregwin);
-    }
-
-    return 0;
-}
