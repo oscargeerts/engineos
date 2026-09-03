@@ -9,13 +9,35 @@
 
 #define MSR_LAPIC_BASE 0x1b
 
-#define INIT_NO_DEASSERT 0b01
-#define INIT_DEASSERT 0b10
+#define NO_DEASSERT 0b01
+#define DEASSERT 0b10
 
-#define LAPIC_DELIVERY_INIT 5
-#define LAPIC_DELIVERY_SIPI 6
+#define DELIVERY_INIT 5
+#define DELIVERY_SIPI 6
+
+#define DEST_NON_BSP 0b11
 
 #define lapic_reg(type_and_name) type_and_name; pad_bytes(12)
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t:12;
+        uint32_t delivery_status:1;
+        uint32_t:19;
+    };
+} lapic_rrd_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t spurious_int_vector:8;
+        uint32_t apic_enable:1;
+        uint32_t:3;
+        uint32_t eoi_no_broadcast:1;
+        uint32_t:19;
+    };
+} lapic_sivr_t;
 
 typedef union {
     uint32_t raw;
@@ -39,17 +61,6 @@ typedef union {
     };
 } lapic_icr2_t;
 
-typedef union {
-    uint32_t raw;
-    struct {
-        uint32_t spurious_int_vector:8;
-        uint32_t apic_enable:1;
-        uint32_t:3;
-        uint32_t eoi_no_broadcast:1;
-        uint32_t:19;
-    };
-} lapic_sivr_t;
-
 typedef struct {
     pad_bytes(0x20);
 
@@ -64,7 +75,7 @@ typedef struct {
 
     lapic_reg(uint32_t eoi);
 
-    lapic_reg(uint32_t rrd);
+    lapic_reg(lapic_rrd_t rrd);
     lapic_reg(uint32_t ldr);
     lapic_reg(uint32_t dfr);
     lapic_reg(lapic_sivr_t sivr);

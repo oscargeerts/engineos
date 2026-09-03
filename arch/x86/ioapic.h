@@ -4,11 +4,9 @@
 
 #include "acpi.h"
 
-#include "../../kernel/macros.h"
-
 #define IOAPIC_REGWIN_OFFSET 0x10
 
-#define IOAPIC_REDTBL_OFFSET_BASE 0x10
+#define IOAPIC_REDTBL_OFFSET 0x10
 
 typedef union {
     uint32_t raw;
@@ -19,6 +17,8 @@ typedef union {
         uint32_t:8;
     };
 } ioapicver_t;
+
+#define ioapicver ((ioapicver_t)ioapic_reg_read(1))
 
 typedef union {
     uint64_t raw;
@@ -35,15 +35,5 @@ typedef union {
         uint64_t destination:8;
     };
 } ioredtbl_entry_t;
-
-typedef struct {
-    uint32_t ioapicid;
-    ioapicver_t ioapicver;
-    uint32_t ioapicarb;
-
-    pad_bytes(52);
-
-    ioredtbl_entry_t ioredtbl[];
-} ioapic_regs_t;
 
 int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info);

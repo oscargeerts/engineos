@@ -53,17 +53,16 @@ int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, siz
 
     size_t bsp_lapic_id = lapic_id();
     for (size_t i = 0; i < num_lapics; i++) {
-        if (lapic_ids[i] == bsp_lapic_id) continue;
+        if (unlikely(lapic_ids[i] == bsp_lapic_id)) continue;
 
         lapic_regs->icr2.ap_id = lapic_ids[i];
-        lapic_regs->icr1 = (lapic_icr1_t){.delivery_mode = LAPIC_DELIVERY_INIT, .init_deassert = INIT_NO_DEASSERT};
-        spin_while (lapic_regs->rrd >> 12 & 1);
-
-        paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
-        lapic_regs->icr2.ap_id = lapic_ids[i];
-        lapic_regs->icr1 = (lapic_icr1_t){.vector = vector, .delivery_mode = LAPIC_DELIVERY_SIPI, .init_deassert = INIT_NO_DEASSERT};
-        spin_while (lapic_regs->rrd >> 12 & 1);
+        lapic_regs->icr1 = (lapic_icr1_t){.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
+        spin_while (lapic_regs->rrd.delivery_status);
     }
+
+    paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
+    lapic_regs->icr1 = (lapic_icr1_t){.vector = vector, .dest_type = DEST_NON_BSP, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
+    spin_while (lapic_regs->rrd.delivery_status);
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
     return 0;
