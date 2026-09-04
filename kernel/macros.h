@@ -96,7 +96,7 @@ static inline void __void_args(const char* format, ...) {return;}
             } \
             else CONCAT(timed_out, id): \
                 if (0) \
-                    spin_while  (1) \
+                    spin_while (1) \
                         if (1) CONCAT(conds, id): { \
                             if (TSC_read() >= CONCAT(timeout_TSC, id)) goto CONCAT(timed_out, id); \
                             if (!(cond)) break CONCAT(outer, id); \

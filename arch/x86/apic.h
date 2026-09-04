@@ -126,4 +126,6 @@ static inline bool is_bsp() {
 
 void ap_start();
 
-int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, size_t num_lapics);
+int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics);
+
+void lapic_send_eoi();

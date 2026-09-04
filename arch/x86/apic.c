@@ -13,8 +13,9 @@
 extern void ap_trampoline();
 static void ap_load_info(size_t num_lapics);
 
-static void* ap_stacks = NULL;
+static volatile lapic_regs_t* lapic_regs = NULL;
 
+static void* ap_stacks = NULL;
 static paddr_t cr3;
 static gdtr_t gdtr;
 static idtr_t idtr;
@@ -43,12 +44,13 @@ static void ap_load_info(size_t num_lapics) {
     ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
 }
 
-int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, size_t num_lapics) {
+int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics) {
     kernel_log("APIC: Initialising %d Local APICs...", num_lapics);
 
+    lapic_regs = base;
     ap_load_info(num_lapics);
 
-    //lapic_regs->sivr = (lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1};
+    lapic_regs->sivr = (lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1};
     lapic_regs->tpr = 0;
 
     size_t bsp_lapic_id = lapic_id();
@@ -66,4 +68,8 @@ int lapics_initialise(volatile lapic_regs_t* lapic_regs, uint8_t* lapic_ids, siz
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
     return 0;
+}
+
+void lapic_send_eoi() {
+    lapic_regs->eoi = 0;
 }

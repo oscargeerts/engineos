@@ -1,9 +1,12 @@
 #include <stdint.h>
 
 #include "ioapic.h"
+#include "interrupts.h"
 #include "vmm.h"
 
 #include "../../kernel/macros.h"
+
+#include "../../drivers/ps2.h"
 
 static void ioapic_reg_write(uint32_t offset, uint32_t val);
 static uint32_t ioapic_reg_read(uint32_t offset);
@@ -35,6 +38,18 @@ static ioredtbl_entry_t ioapic_read_redtbl_entry(size_t vector) {
     return (ioredtbl_entry_t)(hi << 32 | lo);
 }
 
+void ioapic_redtbl_mask_irq(size_t vector) {
+    ioredtbl_entry_t entry = ioapic_read_redtbl_entry(vector);
+    entry.mask = 1;
+    ioapic_write_redtbl_entry(vector, entry);
+}
+
+void ioapic_redtbl_unmask_irq(size_t vector) {
+    ioredtbl_entry_t entry = ioapic_read_redtbl_entry(vector);
+    entry.mask = 0;
+    ioapic_write_redtbl_entry(vector, entry);
+}
+
 int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info) {
     kernel_log("IOAPIC: Initialising...");
 
@@ -42,13 +57,9 @@ int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info) {
     ioregsel = ioapic_base;
     ioregwin = ioapic_base + IOAPIC_REGWIN_OFFSET;
 
-    for (int i = 0; i < 3; i++) {
-        kernel_log("%x", ioapic_reg_read(i));
-    }
+    ioredtbl_entry_t ps2_isr = (ioredtbl_entry_t){.vector = PIC1_OFFSET + KEYBOARD_IRQ_LINE, .mask = 1};
+    ioapic_write_redtbl_entry(KEYBOARD_IRQ_LINE, ps2_isr);
 
-    for (int i = 0; i < ioapicver.max_redirection_entry; i++) {
-        kernel_log("%x", ioapic_read_redtbl_entry(i));
-    }
-
+    kernel_log("IOAPIC: Initialised.");
     return 0;
 }

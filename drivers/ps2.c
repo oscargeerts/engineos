@@ -9,6 +9,8 @@
 #include "../kernel/print.h"
 
 #include "../arch/x86/asm.h"
+#include "../arch/x86/apic.h"
+#include "../arch/x86/ioapic.h"
 #include "../arch/x86/interrupts.h"
 #include "../arch/x86/vmm.h"
 
@@ -106,10 +108,10 @@ int PS2_initialise() {
     PS2_send_device_command(1, KEYBOARD_SET_RATE_DELAY, 1);
     PS2_send_device_command(1, KEYBOARD_RATE_30HZ | KEYBOARD_DELAY_250MS, 1);
 
-    PIC_unmask(KEYBOARD_IRQ_LINE);
-    kernel_log("PS2: Keyboard initialised.");
-    //PIC_unmask(MOUSE_IRQ_LINE);
+    ioapic_redtbl_unmask_irq(KEYBOARD_IRQ_LINE);
+    //ioapic_redtbl_unmask_irq(MOUSE_IRQ_LINE);
 
+    kernel_log("PS2: Keyboard initialised.");
     return 0;
 }
 
@@ -180,21 +182,20 @@ void __attribute__((used)) keyboard_ISR() {
 
     ps2_key_scancode_t scancode = {.raw = inb(PS2_DATA)};
 
-    if (scancode.raw == 0xfa) goto end;
-    if (scancode.raw == 0xe0) {is_multibyte_scancode = 1; goto end;}
+    if (scancode.raw == 0xfa) goto eoi;
+    if (scancode.raw == 0xe0) {is_multibyte_scancode = 1; goto eoi;}
 
     uint8_t key = is_multibyte_scancode ? ext_keys[scancode.key] : keys[scancode.key];
 
-    if (key == KEY_NONE) goto end;
+    if (key == KEY_NONE) goto eoi;
     if (scancode.is_released) key |= KEY_RELEASED;
 
     update_keyboard_state(key);
     keyboard_enqueue(key);
 
     is_multibyte_scancode = 0;
-end:
-    PIC_send_EOI(KEYBOARD_IRQ_LINE);
-    return;
+eoi:
+    lapic_send_eoi();
 }
 
 keyboard_t* map_dev_keyboard() {

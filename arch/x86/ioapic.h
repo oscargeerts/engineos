@@ -36,4 +36,7 @@ typedef union {
     };
 } ioredtbl_entry_t;
 
+void ioapic_redtbl_mask_irq(size_t vector);
+void ioapic_redtbl_unmask_irq(size_t vector);
+
 int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info);

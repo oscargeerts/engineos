@@ -2,9 +2,9 @@
 #include <stdint.h>
 
 #include "interrupts.h"
-
 #include "asm.h"
 #include "gdt.h"
+#include "apic.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/macros.h"
@@ -45,7 +45,11 @@ void IDT_initialise() {
     PIC_disable();
 
     idtr_t idtr = {sizeof(idt) - 1, &idt};
-    __asm__ volatile("lidt %0; sti"::"m"(idtr));
+    __asm__ volatile(
+        "lidt %0;"
+        "sti;"
+        :: "m"(idtr)
+    );
 
     kernel_log("IDT: Initialised.");
 }
@@ -58,14 +62,14 @@ static void PIC_disable() {
 }
 
 static void PIC_remap() {
-	outb(PIC1_COMMAND, ICW1_INIT | ICW4_PRESENT);
-	outb(PIC2_COMMAND, ICW1_INIT | ICW4_PRESENT);
+    outb(PIC1_COMMAND, ICW1_INIT | ICW4_PRESENT);
+    outb(PIC2_COMMAND, ICW1_INIT | ICW4_PRESENT);
 
-	outb(PIC1_DATA, PIC1_OFFSET);
-	outb(PIC2_DATA, PIC2_OFFSET);
+    outb(PIC1_DATA, PIC1_OFFSET);
+    outb(PIC2_DATA, PIC2_OFFSET);
 
-	outb(PIC1_DATA, 1 << CASCADE_IRQ);
-	outb(PIC2_DATA, 1 << CASCADE_IRQ);
+    outb(PIC1_DATA, 1 << CASCADE_IRQ);
+    outb(PIC2_DATA, 1 << CASCADE_IRQ);
 
     outb(PIC1_DATA, ICW4_8086);
     outb(PIC2_DATA, ICW4_8086);
@@ -104,8 +108,7 @@ __attribute__((noreturn)) void placeholder_handler_no_error_code(size_t vector) 
 
 void IRQ_placeholder_handler(uint8_t vector) {
     kernel_log("WARNING: Unhandled IRQ %d", vector);
-
-    PIC_send_EOI(vector - PIC1_OFFSET);
+    lapic_send_eoi();
 }
 
 __attribute__((noreturn)) void DF_handler(size_t err) {
