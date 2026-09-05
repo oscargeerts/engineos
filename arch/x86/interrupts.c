@@ -19,8 +19,6 @@ extern void (*ISR_table[IDT_MAX_INTERUPTS])();
 __attribute__((aligned(IDT_ALIGNMENT))) static idt_entry_t idt[IDT_MAX_INTERUPTS];
 
 void IDT_set_ISR(uint8_t vector, void (*handler)()) {
-    panicif(handler == NULL, "IDT: Invalid handler for vector %d.", vector);
-
     isr_offset_t offset = (isr_offset_t)handler;
 
     idt[vector] = (idt_entry_t){
@@ -41,15 +39,8 @@ void IDT_initialise() {
         IDT_set_ISR(v, ISR_table[v]);
     }
 
-    PIC_remap();
-    PIC_disable();
-
     idtr_t idtr = {sizeof(idt) - 1, &idt};
-    __asm__ volatile(
-        "lidt %0;"
-        "sti;"
-        :: "m"(idtr)
-    );
+    __asm__ volatile("lidt %0" :: "m"(idtr));
 
     kernel_log("IDT: Initialised.");
 }
@@ -98,19 +89,19 @@ void PIC_send_EOI(uint8_t IRQ_line) {
     outb(PIC1_COMMAND, PIC_EOI);
 }
 
-__attribute__((noreturn)) void placeholder_handler(size_t vector, size_t err) {
+void __attribute__((noreturn, used)) placeholder_handler(size_t vector, size_t err) {
     panic("Unhandled exception %d.\nError code: %x", vector, err);
 }
 
-__attribute__((noreturn)) void placeholder_handler_no_error_code(size_t vector) {
+void __attribute__((noreturn, used)) placeholder_handler_no_error_code(size_t vector) {
     panic("Unhandled exception %d", vector);
 }
 
-void IRQ_placeholder_handler(uint8_t vector) {
+void __attribute__((used)) IRQ_placeholder_handler(uint8_t vector) {
     kernel_log("WARNING: Unhandled IRQ %d", vector);
     lapic_send_eoi();
 }
 
-__attribute__((noreturn)) void DF_handler(size_t err) {
+void __attribute__((noreturn, used)) DF_handler(size_t err) {
     panic("Double fault.\nError code: %x", err);
 }

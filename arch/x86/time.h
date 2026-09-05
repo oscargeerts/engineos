@@ -13,16 +13,16 @@
 extern size_t TSC_base;
 extern size_t TSC_frequency;
 
-static inline size_t cycles_to_ms(size_t TSC_diff) {
-    return (TSC_diff * S_TO_MS) / TSC_frequency;
+static inline size_t cycles_to_ms(size_t cycles) {
+    return (cycles * S_TO_MS) / TSC_frequency;
 }
 
-static inline size_t cycles_to_us(size_t TSC_diff) {
-    return (TSC_diff * S_TO_US) / TSC_frequency;
+static inline size_t cycles_to_us(size_t cycles) {
+    return (cycles * S_TO_US) / TSC_frequency;
 }
 
-static inline size_t cycles_to_ns(size_t TSC_diff) {
-    return (TSC_diff * S_TO_NS) / TSC_frequency;
+static inline size_t cycles_to_ns(size_t cycles) {
+    return (cycles * S_TO_NS) / TSC_frequency;
 }
 
 static inline size_t ms_to_cycles(size_t ms) {

@@ -366,11 +366,12 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
     panicif(EFI_ERROR(status), "UEFI: Fatal: GetInfo failed with status = %x", status);
     *file_size = file_info->FileSize;
 
-    void* file_buf = NULL;
-    status = system_table->BootServices->AllocatePool(EfiBootServicesData, file_info->FileSize, &file_buf);
+    paddr_t file_buf = 0x7fffffff;
+    size_t num_pages = (file_info->FileSize + 0xfff) >> 12;
+    status = system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, num_pages, &file_buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
-    status = file->Read(file, &file_info->FileSize, file_buf);
+    status = file->Read(file, &file_info->FileSize, (void*)file_buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: Read failed with status = %x", status);
 
     status = system_table->BootServices->FreePool(file_info);
@@ -380,7 +381,7 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
 
     uefi_log("UEFI: Read EFI:%s to %x", path, file_buf);
 
-    return file_buf;
+    return (void*)file_buf;
 }
 
 static void efi_print_gop_modes(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {

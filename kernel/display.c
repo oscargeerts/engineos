@@ -9,6 +9,7 @@
 #include "proc.h"
 #include "tty.h"
 
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 extern char __start_dev_display_text, __stop_dev_display_text;
@@ -29,15 +30,6 @@ display_t __attribute__((section("dev_display_data"))) display = (display_t) {
 };
 
 void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
-    panicif(gop_mode == NULL, "Display: Video mode information not found.");
-    panicif(gop_mode->FrameBufferBase == 0, "Display: Framebuffer not found.");
-    panicif(gop_mode->FrameBufferSize == 0 ||
-            gop_mode->Info == NULL ||
-            gop_mode->SizeOfInfo == 0 ||
-            gop_mode->Info->HorizontalResolution == 0 ||
-            gop_mode->Info->VerticalResolution == 0,
-            "Display: Invalid video mode.");
-
     framebuffer = VMM_map_framebuffer(gop_mode->FrameBufferBase);
 
     video_mode = (video_mode_t){

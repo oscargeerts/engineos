@@ -60,6 +60,8 @@ int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info) {
     ioredtbl_entry_t ps2_isr = (ioredtbl_entry_t){.vector = PIC1_OFFSET + KEYBOARD_IRQ_LINE, .mask = 1};
     ioapic_write_redtbl_entry(KEYBOARD_IRQ_LINE, ps2_isr);
 
+    __asm__ volatile("sti");
+
     kernel_log("IOAPIC: Initialised.");
     return 0;
 }

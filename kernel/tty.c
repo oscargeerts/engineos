@@ -12,7 +12,6 @@
 static __attribute__((section("dev_tty_rodata"))) tty_mode_t mode;
 static __attribute__((section("dev_tty_data"))) tty_cursor_t cursor;
 static __attribute__((section("dev_tty_bss"))) char frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
-static __attribute__((noinit)) uint8_t font_buf[TTY_MAX_FONT_DATA_SIZE];
 
 extern char __start_dev_tty_text, __stop_dev_tty_text;
 extern char __start_dev_tty_data, __stop_dev_tty_data;
@@ -22,7 +21,7 @@ extern char __start_dev_tty_bss, __stop_dev_tty_bss;
 static dev_section_t sections[TTY_NUM_DEVICE_SECTIONS];
 
 __attribute__((section("dev_tty_data"))) tty_t tty = {
-    .font = (void*)font_buf,
+    .font = NULL,
     .mode = &mode,
     .display = &display,
 
@@ -42,12 +41,7 @@ __attribute__((section("dev_tty_data"))) tty_t tty = {
 };
 
 void tty_initialise(boot_info_t* boot_info) {
-    panicif(boot_info->font == NULL || boot_info->font_size == 0, "TTY: Font not found.");
-
-    // VMM isn't initialised; in order to guarantee a valid virtual
-    // address for `font`, it needs to be memcpy-ed into kernel pages
-    memcpy(font_buf, boot_info->font, boot_info->font_size);
-    panicif(tty.font->glyph_height == 0 || tty.font->glyph_width == 0, "TTY: Invalid font.");
+    tty.font = get_vaddr_kernel((paddr_t)boot_info->font);
 
     mode = (tty_mode_t){
         .cols = (boot_info->gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / tty.font->glyph_width,
