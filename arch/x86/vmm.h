@@ -10,12 +10,12 @@
 #define PT_ENTRY_SIZE 0x8
 #define PT_NUM_PDTS 0x4
 
+#define USER_PHYS_MAP_BASE 0x400000000000ul
 #define VMM_PHYS_MEM_BASE 0xffff800000000000ul
-#define VADDR_NULL ((void*)VMM_PHYS_MEM_BASE)
 #define VMM_FRAMEBUFFER_BASE 0xffffffff00000000ul
 #define VMM_KERNEL_BASE_ADDR 0xffffffff80000000ul
 
-#define MAX_EFI_RUNTIME_REGIONS 64
+#define VADDR_NULL ((void*)VMM_PHYS_MEM_BASE)
 
 #define PT_ENTRY_ADDR_MASK 0x0000ffffff000
 
@@ -90,18 +90,32 @@ typedef union __attribute__((transparent_union)) {
     };
 } vaddr_t;
 
-void PF_handler(pf_err_code_t err);
+static inline void* get_vaddr_kernel(paddr_t paddr) {
+    return (void*)(paddr | VMM_KERNEL_BASE_ADDR);
+}
 
-void* get_vaddr_kernel(paddr_t paddr);
-paddr_t get_paddr_kernel(vaddr_t vaddr);
+static inline paddr_t get_paddr_kernel(vaddr_t vaddr) {
+    return vaddr.raw & ~VMM_KERNEL_BASE_ADDR;
+}
 
-void* get_vaddr(paddr_t paddr);
-paddr_t get_paddr_direct(vaddr_t vaddr);
-void* get_vaddr_user(paddr_t paddr);
-paddr_t get_paddr_user(vaddr_t vaddr);
+static inline void* get_vaddr(paddr_t paddr) {
+    return (void*)(paddr | VMM_PHYS_MEM_BASE);
+}
 
-pt_entry_t* get_pml4t();
-void set_pml4t(pt_entry_t* new_pml4t);
+static inline paddr_t get_paddr_direct(vaddr_t vaddr) {
+    return vaddr.raw & ~VMM_PHYS_MEM_BASE;
+}
+
+static inline void* get_vaddr_user(paddr_t paddr) {
+    return (void*)(paddr | USER_PHYS_MAP_BASE);
+}
+
+static inline paddr_t get_paddr_user(vaddr_t vaddr) {
+    return vaddr.raw & (USER_PHYS_MAP_BASE-1);
+}
+
+void __attribute__((used)) PF_handler(pf_err_code_t err);
+
 paddr_t get_paddr(vaddr_t vaddr);
 
 int VMM_initialise();
@@ -120,5 +134,3 @@ __attribute__((alloc_size(1, 2), alloc_align(2))) void* VMM_alloc_pages_kernelmo
 void VMM_free_pages_kernelmode(vaddr_t base, size_t n, page_size_t size);
 void* VMM_alloc_pages_usermode(size_t n);
 void VMM_free_pages_usermode(vaddr_t base, size_t n);
-
-void* VMM_map_framebuffer(paddr_t fb_paddr);

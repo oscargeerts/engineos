@@ -5,11 +5,9 @@
 
 #include "../../kernel/macros.h"
 
-// arch/x86/gdt_load_segments.asm
-extern void GDT_load_segments();
-
 static void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags);
 static void GDT_load_system_entry(gdt_system_entry_t* entry, void* base, uint32_t limit, uint8_t access, uint8_t flags);
+static inline void GDT_load_segment_selectors();
 
 static __attribute__((aligned(GDT_ALIGNMENT))) gdt_entry_t gdt[GDT_NUM_ENTRIES];
 static __attribute__((aligned(TSS_ALIGNMENT))) tss_t tss;
@@ -29,6 +27,26 @@ static void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, ui
 static void GDT_load_system_entry(gdt_system_entry_t* entry, void* base, uint32_t limit, uint8_t access, uint8_t flags) {
     GDT_load_entry((gdt_entry_t*)entry, (uint64_t)base & 0xffffffff, limit, access, flags);
     entry->base_upper = (uint64_t)base >> 32;
+}
+
+static void GDT_load_segment_selectors() {
+    __asm__ volatile(
+        "lea rax, [reload_cs];"
+        "push %0;"
+        "push rax;"
+
+        // Far return to new code segment
+        "retfq;"
+
+"reload_cs:;"
+        "mov ax, %1;"
+        "mov ss, ax;"
+        "mov ds, ax;"
+        "mov es, ax;"
+        "mov fs, ax;"
+        "mov gs, ax;"
+        :: "i"(GDT_KERNEL_CS_SEGMENT), "i"(GDT_KERNEL_DS_SEGMENT)
+    );
 }
 
 void GDT_initialise() {
@@ -55,11 +73,10 @@ void GDT_initialise() {
     __asm__ volatile(
         "lgdt %0;"
         "ltr %w1;"
-        ::"m"(gdtr), "a"(5*0x8)
+        :: "m"(gdtr), "a"(GDT_TSS_SEGMENT)
     );
 
-    // arch/x86/gdt_load_segments.asm
-    GDT_load_segments();
+    GDT_load_segment_selectors();
 
     kernel_log("GDT: Loaded.");
 }

@@ -16,8 +16,6 @@
 #define MSR_GS_BASE 0xc0000101
 #define MSR_KERNEL_GS_BASE 0xc0000102
 
-#define USER_PHYS_MAP_BASE 0x400000000000ul
-
 #define PROC_CODE_BASE 0x200000ul
 #define PROC_STACK_BASE 0x7fc00000ul
 #define PROC_KERNEL_STACK_BASE 0xffffffffeffff000ul
@@ -59,8 +57,9 @@ struct __attribute__((aligned(32))) pcb {
     size_t proc_num_allocated_frames;
 
     pt_entry_t* pml4t;
+    paddr_t cr3;
 
-    uint64_t rsp;
+    paddr_t rsp;
 
     void* xsaves_buf;
 };

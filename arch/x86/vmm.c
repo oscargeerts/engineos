@@ -21,7 +21,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_m
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
 
-void PF_handler(pf_err_code_t err) {
+void __attribute__((used)) PF_handler(pf_err_code_t err) {
     vaddr_t vaddr;
     __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
 
@@ -46,48 +46,13 @@ void PF_handler(pf_err_code_t err) {
     );
 }
 
-void* get_vaddr_kernel(paddr_t paddr) {
-    return (void*)(paddr | VMM_KERNEL_BASE_ADDR);
-}
-
-paddr_t get_paddr_kernel(vaddr_t vaddr) {
-    return vaddr.raw & ~VMM_KERNEL_BASE_ADDR;
-}
-
-void* get_vaddr(paddr_t paddr) {
-    return (void*)(paddr | VMM_PHYS_MEM_BASE);
-}
-
-paddr_t get_paddr_direct(vaddr_t vaddr) {
-    return vaddr.raw & ~VMM_PHYS_MEM_BASE;
-}
-
-void* get_vaddr_user(paddr_t paddr) {
-    return (void*)(paddr | USER_PHYS_MAP_BASE);
-}
-
-paddr_t get_paddr_user(vaddr_t vaddr) {
-    return vaddr.raw & (USER_PHYS_MAP_BASE-1);
-}
-
-pt_entry_t* get_pml4t() {
-    paddr_t cr3;
-    __asm__ volatile("mov %0, cr3" : "=r"(cr3));
-    return get_vaddr(cr3);
-}
-
-void set_pml4t(pt_entry_t* new_pml4t) {
-    paddr_t cr3 = get_paddr(new_pml4t);
-    __asm__ volatile("mov cr3, %0" :: "r"(cr3));
-}
-
 paddr_t get_paddr(vaddr_t vaddr) {
     // Avoid the general case page table walk if possible
     if (vaddr.raw > VMM_KERNEL_BASE_ADDR) return get_paddr_kernel(vaddr);
     if (vaddr.raw > VMM_PHYS_MEM_BASE && vaddr.raw < VMM_FRAMEBUFFER_BASE) return get_paddr_direct(vaddr);
     if (vaddr.raw > USER_PHYS_MAP_BASE && vaddr.raw < VMM_PHYS_MEM_BASE) return get_paddr_user(vaddr);
 
-    pt_entry_t* pml4t = get_pml4t();
+    pt_entry_t* pml4t = get_vaddr(get_cr3());
 
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
     if (pdpt[vaddr.pdp].ps) {
@@ -157,7 +122,7 @@ pt_entry_t* VMM_alloc_pml4t() {
     pt_entry_t* new_pml4t = get_vaddr(PMM_alloc_frames(1));
 
     // Ensure all kernel pages remain mapped
-    pt_entry_t* curr_pml4t = get_pml4t();
+    pt_entry_t* curr_pml4t = get_vaddr(get_cr3());
     memset(new_pml4t, 0, PT_SIZE / 2);
     memcpy(new_pml4t + PT_ENTRIES / 2, curr_pml4t + PT_ENTRIES / 2, PT_SIZE / 2);
 
@@ -186,7 +151,7 @@ static void VMM_free_page_table(pt_entry_t* table_ptr) {
 }
 
 int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
-    pt_entry_t* pml4t = get_pml4t();
+    pt_entry_t* pml4t = get_vaddr(get_cr3());
     pml4t[vaddr.pml4].raw |= flags.raw;
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
     if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + vaddr.pml4, flags);
@@ -217,7 +182,7 @@ int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t siz
 }
 
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size) {
-    pt_entry_t* pml4t = get_pml4t();
+    pt_entry_t* pml4t = get_vaddr(get_cr3());
 
     pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
     if (size == PAGE_SIZE_1GB) pdpt[vaddr.pdp] = (pt_entry_t){};
@@ -239,7 +204,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
     if (vlimit.offset) vlimit.pt++;
 
     vaddr_t curr = vbase;
-    pt_entry_t* pml4t = get_pml4t();
+    pt_entry_t* pml4t = get_vaddr(get_cr3());
     do {
         pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
         if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + curr.pml4, flags);
@@ -279,7 +244,7 @@ void VMM_unmap_region(vaddr_t vbase, size_t size) {
     if (vlimit.offset) vlimit.pt++;
 
     vaddr_t curr = vbase;
-    pt_entry_t* pml4t = get_pml4t();
+    pt_entry_t* pml4t = get_vaddr(get_cr3());
     do {
         if (!pml4t[curr.pml4].p) continue;
         pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -355,18 +320,4 @@ void VMM_free_pages_usermode(vaddr_t base, size_t n) {
 
     PMM_free_frames(base_paddr, n);
     VMM_unmap_region(base, n * FRAME_SIZE);
-}
-
-void* VMM_map_framebuffer(paddr_t fb_paddr) {
-    vaddr_t fb_base = (vaddr_t)VMM_FRAMEBUFFER_BASE;
-
-    pt_entry_t* pml4t = NULL;
-    __asm__ volatile("mov %0, cr3" : "+r"(pml4t));
-
-    // The framebuffer must be handled separately as it's write-combining.
-    // We use PAT[6] == PAT[0b110] for this, so need to set .pat1 and .pat2
-    pt_entry_t* pdpt = (void*)(pml4t[fb_base.pml4].raw & PT_ENTRY_ADDR_MASK);
-    pdpt[fb_base.pdp] = (pt_entry_t){.addr = fb_paddr >> 12, .p = 1, .rw = 1, .pat1 = 1, .g = 1, .ps = 1};
-    pdpt[fb_base.pdp].pat2 = 1;
-    return fb_base.ptr;
 }

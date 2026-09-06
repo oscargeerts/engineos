@@ -53,8 +53,8 @@ typedef union {
 } isr_offset_t;
 
 typedef struct __attribute__((packed)) {
-	uint16_t limit;
-	void* base;
+    uint16_t limit;
+    void* base;
 } idtr_t;
 
 void IDT_set_ISR(uint8_t vector, void (*handler_ptr)(void));
@@ -65,8 +65,8 @@ void PIC_mask(uint8_t IRQ_line);
 void PIC_unmask(uint8_t IRQ_line);
 void PIC_send_EOI(uint8_t IRQ_line);
 
-__attribute__((noreturn)) void placeholder_handler(size_t vector, size_t err);
-__attribute__((noreturn)) void placeholder_handler_no_error_code(size_t vector);
-void IRQ_placeholder_handler(uint8_t vector);
+void __attribute__((noreturn, used)) placeholder_handler(size_t vector, size_t err);
+void __attribute__((noreturn, used)) placeholder_handler_no_error_code(size_t vector);
+void __attribute__((used)) IRQ_placeholder_handler(uint8_t vector);
 
-__attribute__((noreturn)) void DF_handler(uint64_t err);
+void __attribute__((noreturn, used)) DF_handler(uint64_t err);

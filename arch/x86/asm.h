@@ -73,6 +73,16 @@ static inline int cpuid(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t
     return (*eax || *ebx || *ecx || *edx);
 }
 
+static inline paddr_t get_cr3() {
+    paddr_t ret;
+    __asm__ volatile("mov %0, cr3" : "=r"(ret));
+    return ret;
+}
+
+static inline void set_cr3(paddr_t cr3) {
+    __asm__ volatile("mov cr3, %0" :: "r"(cr3));
+}
+
 static inline void write_gs_base(vaddr_t val) {
     __asm__ volatile("wrgsbase %0" :: "r"(val));
 }

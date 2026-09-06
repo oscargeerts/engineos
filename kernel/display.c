@@ -30,8 +30,6 @@ display_t __attribute__((section("dev_display_data"))) display = (display_t) {
 };
 
 void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
-    framebuffer = VMM_map_framebuffer(gop_mode->FrameBufferBase);
-
     video_mode = (video_mode_t){
         .xres = gop_mode->Info->HorizontalResolution,
         .yres = gop_mode->Info->VerticalResolution,
@@ -39,6 +37,19 @@ void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
     };
 
     display.framebuffer_size = video_mode.stride * video_mode.yres * sizeof(uint32_t);
+
+    // Map framebuffer
+    paddr_t fb_paddr = gop_mode->FrameBufferBase;
+    vaddr_t fb_base = (vaddr_t)VMM_FRAMEBUFFER_BASE;
+    pt_entry_t* pml4t;
+    __asm__ volatile("mov %0, cr3" : "=r"(pml4t));
+
+    // The framebuffer must be handled separately to other mappings as it's write-combining.
+    // We use PAT[6] == PAT[0b110] for this, so need to set .pat1 and .pat2
+    pt_entry_t* pdpt = (void*)(pml4t[fb_base.pml4].raw & PT_ENTRY_ADDR_MASK);
+    pdpt[fb_base.pdp] = (pt_entry_t){.addr = fb_paddr >> 12, .p = 1, .rw = 1, .pat1 = 1, .g = 1, .ps = 1};
+    pdpt[fb_base.pdp].pat2 = 1;
+    framebuffer = fb_base.ptr;
 
     kernel_log("Display: Set video mode to %dx%d (Framebuffer: %x, Stride: %d)",
             video_mode.xres, video_mode.yres, framebuffer, video_mode.stride);

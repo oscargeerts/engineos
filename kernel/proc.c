@@ -72,12 +72,13 @@ static pcb_t* proc_new_pcb(int argc, char** argv) {
         .xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB),
     };
 
+    new->kernel_rsp = new->proc_kernel_stack + new->proc_kernel_stack_size;
+    new->argv = proc_populate_argv(new, argc, argv);
+    new->cr3 = get_paddr_direct(new->pml4t);
+
     memset(new->proc_stack, 0, new->proc_stack_size);
     memset(new->proc_allocations, 0, new->proc_allocations_size);
     memset(new->xsaves_buf, 0, PAGE_SIZE_4KB);
-    new->kernel_rsp = new->proc_kernel_stack + new->proc_kernel_stack_size;
-
-    new->argv = proc_populate_argv(new, argc, argv);
 
     next_free_pid++;
 
@@ -125,7 +126,7 @@ static void proc_free(pcb_t* pcb) {
 
     // Free all page tables
     VMM_unmap_region(NULL, VMM_PHYS_MEM_BASE);
-    set_pml4t(curr_proc->pml4t);
+    set_cr3(curr_proc->cr3);
 
     // Free kernel process structures
     proc_free_pcb(pcb);
@@ -137,8 +138,8 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
     cpu_save_state(curr_proc);
 
     write_kernel_gs_base(new);
-    curr_proc->pml4t = get_pml4t();
-    set_pml4t(new->pml4t);
+    curr_proc->cr3 = get_cr3();
+    set_cr3(new->cr3);
     curr_proc = new;
 
     paddr_t proc_paddr = get_paddr_direct(new->proc_code);
