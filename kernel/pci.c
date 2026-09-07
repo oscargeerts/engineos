@@ -56,29 +56,45 @@ uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & ~(0xff);
 }
 
-static void* PCI_map_device_base_addr(uint8_t bus, uint8_t dev) {
-    pci_bar_t bar0 = {.raw = PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET)};
-    pci_bar_t bar1 = {.raw = PCI_read_at_offset(bus, dev, 0, PCI_BAR1_OFFSET)};
+static void* PCI_map_device_bars(uint8_t bus, uint8_t dev) {
+    pci_bar_info_t bars[PCI_MAX_BARS];
 
-    // Write 0xffffffff to BARs to retrive size later
-    PCI_write_at_offset(bus, dev, 0, PCI_BAR0_OFFSET, -1);
-    PCI_write_at_offset(bus, dev, 0, PCI_BAR1_OFFSET, -1);
+    for (size_t i = 0; i < PCI_MAX_BARS; i++) {
+        size_t bar_offset = PCI_BAR0_OFFSET + i * sizeof(uint32_t);
+        bars[i].bar.raw = PCI_read_at_offset(bus, dev, 0, bar_offset);
 
-    errorif(bar0.type != PCI_BAR_MEM, return NULL, "PCI: Non-memory BAR found.");
+        // Write to BAR to retrieve size
+        PCI_write_at_offset(bus, dev, 0, bar_offset, -1);
 
-    paddr_t base = bar0.raw & PCI_BAR_ADDR_MASK;
-    if (bar0.mb_type == PCI_MB_TYPE_64BIT) base |= ((size_t)bar1.raw << 32);
-    spin_while (PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) == -1u);
-    size_t size = -(PCI_read_at_offset(bus, dev, 0, PCI_BAR0_OFFSET) & PCI_BAR_ADDR_MASK);
+        errorif(bars[i].bar.type != PCI_BAR_MEM, return NULL, "PCI: Non-memory BAR found.");
+        if (bars[i].bar.mb_type != PCI_MB_TYPE_64BIT) bars[i].base = bars[i].bar.raw;
+        else bars[i].base = bars[i].bar.raw & PCI_BAR_ADDR_MASK;
 
-    VMM_map_region(base, size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+        if (bars[i].bar.mb_type == PCI_MB_TYPE_64BIT) {spin_while (PCI_read_at_offset(bus, dev, 0, bar_offset) == -1u);}
+        bars[i].size = -(PCI_read_at_offset(bus, dev, 0, bar_offset) & PCI_BAR_ADDR_MASK);
 
-    // Restore BARs
-    PCI_write_at_offset(bus, dev, 0, PCI_BAR0_OFFSET, bar0.raw);
-    PCI_write_at_offset(bus, dev, 0, PCI_BAR1_OFFSET, bar1.raw);
+        // Restore BAR
+        PCI_write_at_offset(bus, dev, 0, bar_offset, bars[i].bar.raw);
+    }
 
-    kernel_log("PCI: Mapped device base address to %x.", get_vaddr(base));
-    return get_vaddr(base);
+    for (size_t i = 0; i < PCI_MAX_BARS; i++) {
+        paddr_t base = bars[i].base;
+        size_t size = bars[i].size;
+
+        // If BAR is lower half of 64 bit BAR, add higher bits of base and skip the higher BAR
+        if (bars[i].bar.mb_type == PCI_MB_TYPE_64BIT) {
+            base |= ((size_t)bars[i+1].bar.raw << 32);
+            bars[i].base = base;
+            i++;
+        }
+
+        if (base == PADDR_NULL) continue;
+        VMM_map_region(base, size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+    }
+
+    paddr_t device_base_addr = bars[0].base;
+    kernel_log("PCI: Mapped device base address to %x.", get_vaddr(device_base_addr));
+    return get_vaddr(device_base_addr);
 }
 
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass) {
@@ -121,7 +137,7 @@ void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
 
     uint32_t msi_x_cap_ptr = PCI_find_cap_with_id(bus, dev, 0, PCI_MSI_X_CAP_ID);
     uint32_t msi_x_table_offset = PCI_read_at_offset(bus, dev, 0, msi_x_cap_ptr + 0x4) & ~(0x7);
-    
+
     uint64_t bar0 = PCI_read_at_offset(bus, dev, func, PCI_BAR0_OFFSET);
     uint64_t bar1 = PCI_read_at_offset(bus, dev, func, PCI_BAR1_OFFSET);
 
@@ -150,11 +166,11 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
                 break;
             case PCI_DEVICE_NVME:
                 kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
-                nvme_initialise(PCI_map_device_base_addr(bus, dev));
+                nvme_initialise(PCI_map_device_bars(bus, dev));
                 break;
             case PCI_DEVICE_XHCI:
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
-                xhc_initialise(PCI_map_device_base_addr(bus, dev));
+                xhc_initialise(PCI_map_device_bars(bus, dev));
                 break;
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);

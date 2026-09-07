@@ -4,7 +4,7 @@
 
 #include "../arch/x86/registers.h"
 
-#define ENABLE_LOGGING 0
+#define ENABLE_LOGGING 1
 
 #define QEMU 1
 

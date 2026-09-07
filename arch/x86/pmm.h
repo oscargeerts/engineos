@@ -7,11 +7,12 @@
 
 #define FRAME_SIZE 0x1000
 
-#define PMM_KERNEL_PADDR_LIMIT (1ULL<<31)
+#define PMM_KERNEL_PADDR_LIMIT (1ull<<31)
 
 typedef uintptr_t paddr_t;
 
-#define PADDR_INVALID ((paddr_t){-1ULL})
+#define PADDR_NULL ((paddr_t)0ull)
+#define PADDR_INVALID ((paddr_t){-1ull})
 
 typedef struct {
     size_t total_frames;

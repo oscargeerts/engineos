@@ -8,6 +8,8 @@
 #define SERIAL_CONFIG_ADDRESS 0x0cf8
 #define SERIAL_CONFIG_DATA 0x0cfc
 
+#define PCI_MAX_BARS 6
+
 #define PCI_DEVICE_VENDOR_OFFSET 0x0
 #define PCI_STATUS_COMMAND_OFFSET 0x4
 #define PCI_CLASS_SUBCLASS_PROG_REV_OFFSET 0x8
@@ -65,6 +67,12 @@ typedef union {
         uint32_t iob_addr:30;
     };
 } pci_bar_t;
+
+typedef struct {
+    pci_bar_t bar;
+    paddr_t base;
+    size_t size;
+} pci_bar_info_t;
 
 typedef struct __attribute__((packed)) {
     void* msg_addr;
