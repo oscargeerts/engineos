@@ -14,7 +14,11 @@
 static int nvme_disable_controller();
 static int nvme_enable_controller();
 
-static int nvme_send_command(nvme_submq_t* submq, nvme_compq_t* compq, size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific);
+static nvme_cmd_recipt_t nvme_submit_async(nvme_submq_t* submq, nvme_compq_t* compq,
+                                           size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific);
+static int nvme_accept_completion(nvme_compq_t* compq, nvme_cmd_recipt_t cmd_recipt);
+static int nvme_send_command(nvme_submq_t* submq, nvme_compq_t* compq,
+                            size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific);
 static int nvme_create_io_queue_pair(nvme_submq_t** subm, nvme_compq_t** comp);
 
 static volatile nvme_regs_t* nvme_regs = NULL;
@@ -49,30 +53,40 @@ static int nvme_enable_controller() {
     return 0;
 }
 
-static int nvme_send_command(nvme_submq_t* submq, nvme_compq_t* compq, size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific) {
+static nvme_cmd_recipt_t nvme_submit_async(nvme_submq_t* submq, nvme_compq_t* compq,
+                                           size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific) {
     submq->addr[submq->tail] = (nvme_submq_entry_t){
         .opcode = opcode,
-        .cmd_id = submq->curr_cmd_id,
+        .cmd_id = submq->curr_cmd_id++,
         .nsid = nsid,
         .data = data,
         .cmd_specific = cmd_specific,
     };
 
-    bool curr_phase = compq->addr[compq->tail].phase;
-    nvme_doorbells[submq->queue_id].submq_doorbell = ++submq->tail;
-    if (submq->tail == submq->size) submq->tail = 0;
+    nvme_cmd_recipt_t ret = {.queue_idx = compq->tail, .initial_phase = compq->addr[compq->tail].phase};
+    nvme_doorbells[submq->queue_id].submq_doorbell = submq->tail + 1;
 
-    submq->curr_cmd_id++;
-    compq->curr_cmd_id++;
+    if (++submq->tail == submq->size) submq->tail = 0;
+    if (++compq->tail == compq->size) compq->tail = 0;
 
+    return ret;
+}
+
+static bool nvme_cmd_done(nvme_compq_t* compq, nvme_cmd_recipt_t cmd_recipt) {
+    return compq->addr[cmd_recipt.queue_idx].phase != cmd_recipt.initial_phase;
+}
+
+static int nvme_accept_completion(nvme_compq_t* compq, nvme_cmd_recipt_t cmd_recipt) {
+    nvme_doorbells[compq->queue_id].compq_doorbell = cmd_recipt.queue_idx + 1;
+    return compq->addr[cmd_recipt.queue_idx].status;
+}
+
+static int nvme_send_command(nvme_submq_t* submq, nvme_compq_t* compq,
+                             size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific) {
+    nvme_cmd_recipt_t cmd_recipt = nvme_submit_async(submq, compq, opcode, nsid, data, cmd_specific);
     kernel_log("NVMe: Sending command (Opcode %d)", opcode);
-    spin_while (compq->addr[compq->tail].phase == curr_phase);
-    uint16_t status = compq->addr[compq->tail].status;
-
-    nvme_doorbells[compq->queue_id].compq_doorbell = ++compq->tail;
-    if (compq->tail == compq->size) compq->tail = 0;
-
-    return status;
+    spin_while (!nvme_cmd_done(compq, cmd_recipt));
+    return nvme_accept_completion(compq, cmd_recipt);
 }
 
 static int nvme_identify_controller() {

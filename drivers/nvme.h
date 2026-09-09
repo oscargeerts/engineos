@@ -167,6 +167,14 @@ typedef struct __attribute__ ((packed)) {
     uint8_t tail;
 } nvme_compq_t;
 
+typedef union {
+    uint8_t raw;
+    struct {
+        uint8_t queue_idx:7;
+        uint8_t initial_phase:1;
+    };
+} nvme_cmd_recipt_t;
+
 typedef struct __attribute__((packed)) {
     // TODO
     pad_bytes(32);
