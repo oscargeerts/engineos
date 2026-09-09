@@ -38,6 +38,8 @@ static inline void __void_args(const char* format, ...) {return;}
 #define min(a, b) ({typeof(a) _a = (a); typeof(b) _b = (b); _a < _b ? _a : _b;})
 #define max(a, b) ({typeof(a) _a = (a); typeof(b) _b = (b); _a > _b ? _a : _b;})
 
+#define uint_div_ceil(n, d) ((n) == 0 ? 0 : 1 + (((n) - 1) / (d)))
+
 #define SPIN_WHILE_UNIQUE(cond, id) \
     while (cond) \
         if (1) { \
@@ -71,8 +73,7 @@ static inline void __void_args(const char* format, ...) {return;}
         if (1) { \
             CONCAT(start, id) = TSC_read(); \
             goto CONCAT(body, id); \
-        } \
-        else while (1) \
+        } else while (1) \
             if (1) { \
                 CONCAT(end, id) = TSC_read(); \
                 debug_log_printf("%d", conversion(CONCAT(end, id) - CONCAT(start, id))); \
@@ -93,8 +94,7 @@ static inline void __void_args(const char* format, ...) {return;}
             if (1) { \
                 CONCAT(timeout_TSC, id) = TSC_read() + conversion(timeout); \
                 goto CONCAT(conds, id); \
-            } \
-            else CONCAT(timed_out, id): \
+            } else CONCAT(timed_out, id): \
                 if (0) \
                     spin_while (1) \
                         if (1) CONCAT(conds, id): { \
