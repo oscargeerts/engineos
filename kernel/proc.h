@@ -18,7 +18,7 @@
 
 #define PROC_CODE_BASE 0x200000ul
 #define PROC_STACK_BASE 0x7fc00000ul
-#define PROC_KERNEL_STACK_BASE 0xffffffffeffff000ul
+#define PROC_KERNEL_STACK_BASE 0xffffffff7ffff000ul
 
 #define PROC_ENTRY_FLAGS ((rflags_t){.always_1 = 1, .ie = 1}).raw
 

@@ -161,7 +161,7 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
 }
 
 size_t proc_exit(size_t code) {
-    static size_t exit_code;
+    static volatile size_t exit_code;
 
     kernel_log("PROC: Process %d exiting with code %d.", curr_proc->pid, code);
 
@@ -174,12 +174,5 @@ size_t proc_exit(size_t code) {
 
     proc_free(old_pcb);
 
-    __asm__ volatile(
-        "mov rax, %0;"
-        "leave;"
-        "ret;"
-        :: "g"(exit_code)
-    );
-
-    unreachable();
+    return exit_code;
 }

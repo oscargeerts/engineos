@@ -56,7 +56,6 @@ static void debug_log_output(char chr) {
 
 void debug_log_registers(gp_regs_t* gp_regs) {
     debug_log_printf("DEBUG: Register contents:" for_all_gp_regs(gp_reg_fmt) for_all_gp_regs(gp_reg_arg));
-    (void)gp_regs;
 }
 
 void debug_backtrace(gp_regs_t* gp_regs) {

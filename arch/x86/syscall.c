@@ -72,7 +72,7 @@ void __attribute__((naked)) syscall_entry() {
     );
 }
 
-size_t syscall(size_t rdi, size_t rsi, size_t rdx, size_t r10, size_t r8, size_t r9) {
+size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t r10, size_t r8, size_t r9) {
     volatile size_t vector;
     __asm__ volatile("mov %0, rax" : "=m"(vector));
 

@@ -4,7 +4,7 @@
 
 [bits 16]
 [section .text_lowmem]
-[global ap_trampoline]
+[global ap_trampoline:function]
 ap_trampoline:
     xor eax, eax
     mov ds, ax
@@ -47,6 +47,7 @@ ap_trampoline:
 
 [bits 64]
 [extern ap_start]
+[global start_long_mode:function]
 start_long_mode:
     mov ax, DATA_SEG
     mov ss, ax

@@ -8,6 +8,7 @@
 #include "../arch/x86/acpi.h"
 #include "../arch/x86/asm.h"
 #include "../arch/x86/pmm.h"
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 #include "../drivers/nvme.h"

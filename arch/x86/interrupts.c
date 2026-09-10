@@ -2,9 +2,10 @@
 #include <stdint.h>
 
 #include "interrupts.h"
+#include "apic.h"
 #include "asm.h"
 #include "gdt.h"
-#include "apic.h"
+#include "idt.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/macros.h"
@@ -12,9 +13,6 @@
 
 static void PIC_disable();
 static void PIC_remap();
-
-// arch/x86/idt.asm
-extern void (*ISR_table[IDT_MAX_INTERUPTS])();
 
 __attribute__((aligned(IDT_ALIGNMENT))) static idt_entry_t idt[IDT_MAX_INTERUPTS];
 

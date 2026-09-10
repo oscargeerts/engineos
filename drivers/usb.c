@@ -14,7 +14,7 @@ static int xhc_reset_controller();
 static int xhc_start_controller();
 
 static void xhc_initialise_opp_regs();
-static void xhc_initialise_dcbaa();
+static int xhc_initialise_dcbaa();
 static void xhc_initialise_cmd_ring();
 static void xhc_initialise_interrupts();
 static void xhc_initialise_event_ring();
@@ -87,8 +87,9 @@ static void xhc_initialise_opp_regs() {
     kernel_log("USB: xHC operational registers configured.");
 }
 
-static void xhc_initialise_dcbaa() {
+static int xhc_initialise_dcbaa() {
     paddr_t xhc_dcbaa_paddr = PMM_alloc_frames(1);
+    errorif(xhc_dcbaa_paddr == PADDR_INVALID, return -1, "USB: Failed to initialise DCBAA.");
     xhc_dcbaa = get_vaddr(xhc_dcbaa_paddr);
 
     size_t xhc_scratchpad_bufs = (xhc_cap_regs->hcsparams2.max_scratchpad_bufs_hi << 5) + xhc_cap_regs->hcsparams2.max_scratchpad_bufs_lo;
@@ -99,6 +100,7 @@ static void xhc_initialise_dcbaa() {
         paddr_t* xhc_scratchpad_array = get_vaddr(xhc_scratchpad_array_frame);
         for (size_t i = 0; i < xhc_scratchpad_bufs; i++) {
             xhc_scratchpad_array[i] = PMM_alloc_frames(1);
+            errorif(xhc_scratchpad_array[i] == PADDR_INVALID, return -1, "USB: Failed to initialise DCBAA.");
         }
 
         xhc_dcbaa[0] = xhc_scratchpad_array_frame;
@@ -107,6 +109,7 @@ static void xhc_initialise_dcbaa() {
     xhc_opp_regs->dcbaap = xhc_dcbaa_paddr;
 
     kernel_log("USB: Initialised DCBAA at %x", xhc_dcbaa);
+    return 0;
 }
 
 static void xhc_initialise_cmd_ring() {
@@ -176,7 +179,7 @@ static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr) {
 }
 
 static int xhc_parse_ext_caps() {
-    if (!xhc_cap_regs->hccparams1.xecp) return 0;
+    errorif(!xhc_cap_regs->hccparams1.xecp, return -1, "USB: xHC extended capabilities not found.");
 
     kernel_log("USB: Parsing xHC extended capabilities...");
 
