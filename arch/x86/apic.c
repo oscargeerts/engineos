@@ -4,7 +4,7 @@
 #include "acpi.h"
 #include "asm.h"
 #include "gdt.h"
-#include "interrupts.h"
+#include "idt.h"
 #include "time.h"
 #include "vmm.h"
 

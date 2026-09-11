@@ -35,17 +35,20 @@ typedef enum {
     PAGE_SIZE_1GB = 0x40000000ul,
 } page_size_t;
 
-typedef struct __attribute__((packed)) {
-    uint32_t present:1;
-    uint32_t write:1;
-    uint32_t user:1;
-    uint32_t reserved_write:1;
-    uint32_t instruction_fetch:1;
-    uint32_t protection_key:1;
-    uint32_t shadow_stack:1;
-    uint32_t:8;
-    uint32_t sgx_violation:1;
-    uint32_t:16;
+typedef union __attribute__((transparent_union)) {
+    uint64_t raw;
+    struct {
+        uint64_t present:1;
+        uint64_t write:1;
+        uint64_t user:1;
+        uint64_t reserved_write:1;
+        uint64_t instruction_fetch:1;
+        uint64_t protection_key:1;
+        uint64_t shadow_stack:1;
+        uint64_t:8;
+        uint64_t sgx_violation:1;
+        uint64_t:0;
+    };
 } pf_err_code_t;
 
 typedef union {

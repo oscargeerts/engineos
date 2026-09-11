@@ -11,7 +11,7 @@
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
 #include "../arch/x86/ioapic.h"
-#include "../arch/x86/interrupts.h"
+#include "../arch/x86/idt.h"
 #include "../arch/x86/vmm.h"
 
 static uint8_t PS2_send_command(uint8_t command);

@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "macros.h"
 #include "proc.h"
 
 #define ELF_MAGIC 0x464c457f
@@ -37,7 +38,7 @@ typedef struct __attribute__((packed)) {
     uint8_t endian;
     uint8_t header_version;
     uint8_t abi;
-    uint8_t pad[8];
+    pad_bytes(8);
     uint16_t type;
     uint16_t instruction_set;
     uint32_t elf_version;

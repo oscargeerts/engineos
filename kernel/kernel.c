@@ -17,7 +17,7 @@
 #include "../arch/x86/acpi.h"
 #include "../arch/x86/asm.h"
 #include "../arch/x86/gdt.h"
-#include "../arch/x86/interrupts.h"
+#include "../arch/x86/idt.h"
 #include "../arch/x86/syscall.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"

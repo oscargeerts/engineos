@@ -1,7 +1,7 @@
 #include <stdint.h>
 
 #include "ioapic.h"
-#include "interrupts.h"
+#include "idt.h"
 #include "vmm.h"
 
 #include "../../kernel/macros.h"
