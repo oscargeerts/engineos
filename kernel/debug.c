@@ -62,8 +62,7 @@ void debug_backtrace(gp_regs_t* gp_regs) {
     stack_frame_t* curr = (void*)gp_regs->rbp;
 
     debug_log_printf("DEBUG: Performing backtrace...");
-    for (size_t d = 1; (uint64_t)curr->next > VMM_KERNEL_BASE_ADDR; d++) {
+    for (size_t d = 1; curr != NULL; d++, curr = curr->next) {
         debug_log_printf("Frame %d: %x", d, curr->return_addr);
-        curr = curr->next;
     }
 }

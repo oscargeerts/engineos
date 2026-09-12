@@ -107,13 +107,13 @@ static int ACPI_load_tables() {
         uint64_t signature = curr_table->signature;
         kernel_log("ACPI: Loading table: \"%s\".", &signature);
 
-        // Switch the endianness for the mutli-character literal; TODO investigate how to get GCC to use little-endian multichars
-        switch (__builtin_bswap32(curr_table->signature)) {
-            case 'FACP': fadt = (acpi_fadt_t*)curr_table; dsdt = get_vaddr(fadt->xdsdt); break;
-            case 'APIC': madt = (acpi_madt_t*)curr_table; ACPI_parse_MADT(); break;
-            case 'HPET': hpet = curr_table; break;
-            case 'MCFG': mcfg = curr_table; PCIe_load_mmio_regions(mcfg); break;
-            case 'SSDT': ssdt = curr_table; break;
+        // Switch the endianness for the mutli-character literals; TODO investigate how to get GCC to use little-endian multichars
+        switch (curr_table->signature) {
+            case __builtin_bswap32('FACP'): fadt = (acpi_fadt_t*)curr_table; dsdt = get_vaddr(fadt->xdsdt); break;
+            case __builtin_bswap32('APIC'): madt = (acpi_madt_t*)curr_table; ACPI_parse_MADT(); break;
+            case __builtin_bswap32('HPET'): hpet = curr_table; break;
+            case __builtin_bswap32('MCFG'): mcfg = curr_table; PCIe_load_mmio_regions(mcfg); break;
+            case __builtin_bswap32('SSDT'): ssdt = curr_table; break;
             default: kernel_log("ACPI: Unhandled table: \"%s\".", &signature);
         }
     }

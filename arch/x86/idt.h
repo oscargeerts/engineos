@@ -19,18 +19,9 @@ typedef struct {
     uint64_t ss;
 } isr_stack_frame_t;
 
-typedef struct {
-    uint64_t rip;
-    uint64_t cs;
-    uint64_t rflags;
-    uint64_t rsp;
-    uint64_t ss;
-    uint64_t err;
-} isr_err_stack_frame_t;
-
 typedef union {
     void* raw;
-    void (*isr)(isr_err_stack_frame_t* stack_frame);
+    void (*isr)(isr_stack_frame_t* stack_frame, uint64_t err);
     void (*isr_no_err)(isr_stack_frame_t* stack_frame);
 } isr_stub_t;
 
@@ -48,7 +39,7 @@ typedef union {
         uint64_t offset_mid:16;
 
         uint64_t offset_high:32;
-        uint64_t:32;
+        uint64_t:0;
     };
 } idt_entry_t;
 

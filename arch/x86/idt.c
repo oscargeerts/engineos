@@ -11,8 +11,8 @@
 #include "../../drivers/ps2.h"
 
 #define ISR_stub(vector, name) \
-static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_err_stack_frame_t* stack_frame) { \
-    panic(name"\nError code: %d.", stack_frame->err); \
+static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_stack_frame_t* stack_frame, uint64_t err) { \
+    panic(name"\nError code: %d.", err); \
 } _Static_assert(1)
 
 #define ISR_stub_no_error_code(vector, name) \
@@ -74,8 +74,8 @@ ISR_stub(11, "Segment not present.");
 ISR_stub(12, "Stack-segment fault.");
 ISR_stub(13, "General protection fault.");
 
-static void __attribute__((interrupt, target("general-regs-only"))) ISR_PF_stub(isr_err_stack_frame_t* stack_frame) {
-    PF_handler(stack_frame->err);
+static void __attribute__((interrupt, target("general-regs-only"))) ISR_PF_stub(isr_stack_frame_t* stack_frame, uint64_t err) {
+    PF_handler(err);
 }
 
 ISR_stub_no_error_code(15, "Reserved interrupt. (??)");
@@ -98,10 +98,8 @@ ISR_stub_no_error_code(31, "Reserved interrupt. (??)");
 
 IRQ_ISR_placeholder_stub(0, "PIT");
 
-static void __attribute__((interrupt, target("general-regs-only"))) IRQ_ISR_keyboard_stub(isr_stack_frame_t* stack_frame) {
-    for_all_gp_regs(push_gp_reg);
+static void __attribute__((interrupt, no_caller_saved_registers)) IRQ_ISR_keyboard_stub(isr_stack_frame_t* stack_frame) {
     keyboard_ISR();
-    for_all_gp_regs(pop_gp_reg);
 }
 
 IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
@@ -123,52 +121,52 @@ IRQ_ISR_placeholder_stub(15, "Secondary ATA hard disk.");
 #pragma GCC pop_options
 
 isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
-    {.isr_no_err = ISR_stub0}, // Division error
-    {.isr_no_err = ISR_stub1}, // Debug
-    {.isr_no_err = ISR_stub2}, // Non-maskable Interrupt
-    {.isr_no_err = ISR_stub3}, // Breakpoint
-    {.isr_no_err = ISR_stub4}, // Overflow
-    {.isr_no_err = ISR_stub5}, // Bound Range Exceeded
-    {.isr_no_err = ISR_stub6}, // Invalid Opcode
-    {.isr_no_err = ISR_stub7}, // Device Not Available
-    {.isr = ISR_stub8}, // Double Fault
-    {.isr_no_err = ISR_stub9}, // Coprocessor Segment Overrun
-    {.isr = ISR_stub10}, // Invalid TSS
-    {.isr = ISR_stub11}, // Segment Not Present
-    {.isr = ISR_stub12}, // Stack-Segment Fault
-    {.isr = ISR_stub13}, // General Protection Fault
-    {.isr = ISR_PF_stub}, // Page fault
-    {.isr_no_err = ISR_stub15}, // Reserved
-    {.isr_no_err = ISR_stub16}, // x87 Floating-Point Exception
-    {.isr = ISR_stub17}, // Alignment Check
-    {.isr_no_err = ISR_stub18}, // Machine Check
-    {.isr_no_err = ISR_stub19}, // SIMD Floating-Point Exception
-    {.isr_no_err = ISR_stub20}, // Virtualization Exception
-    {.isr_no_err = ISR_stub21}, // Control Protection Exception
-    {.isr_no_err = ISR_stub22}, // Reserved
-    {.isr_no_err = ISR_stub23}, // Reserved
-    {.isr_no_err = ISR_stub24}, // Reserved
-    {.isr_no_err = ISR_stub25}, // Reserved
-    {.isr_no_err = ISR_stub26}, // Reserved
-    {.isr_no_err = ISR_stub27}, // Reserved
-    {.isr_no_err = ISR_stub28}, // Hypervisor Injection Exception
-    {.isr_no_err = ISR_stub29}, // VMM Communication Exception
-    {.isr = ISR_stub30}, // Security Exception
-    {.isr_no_err = ISR_stub31}, // Reserved
-    {.isr_no_err = IRQ_ISR_stub0}, // PIT
-    {.isr_no_err = IRQ_ISR_keyboard_stub}, // Keyboard interupt
-    {.isr_no_err = IRQ_ISR_stub2}, // Cascade line (never used)
-    {.isr_no_err = IRQ_ISR_stub3}, // COM2
-    {.isr_no_err = IRQ_ISR_stub4}, // COM1
-    {.isr_no_err = IRQ_ISR_stub5}, // LPT2
-    {.isr_no_err = IRQ_ISR_stub6}, // Floppy disk
-    {.isr_no_err = IRQ_ISR_stub7}, // LPT1 / Spurious IRQ
-    {.isr_no_err = IRQ_ISR_stub8}, // CMOS real-time clock
-    {.isr_no_err = IRQ_ISR_stub9}, // Free (Peripherals/Legacy SCSI/NIC)
-    {.isr_no_err = IRQ_ISR_stub10}, // Free (Peripherals/Legacy SCSI/NIC)
-    {.isr_no_err = IRQ_ISR_stub11}, // Free (Peripherals/Legacy SCSI/NIC)
-    {.isr_no_err = IRQ_ISR_stub12}, // PS2 mouse
-    {.isr_no_err = IRQ_ISR_stub13}, // FPU / Coprocessor / Inter-processor
-    {.isr_no_err = IRQ_ISR_stub14}, // Primary ATA Hard Disk
-    {.isr_no_err = IRQ_ISR_stub15}, // Secondary ATA Hard Disk
+    {ISR_stub0}, // Division error
+    {ISR_stub1}, // Debug
+    {ISR_stub2}, // Non-maskable Interrupt
+    {ISR_stub3}, // Breakpoint
+    {ISR_stub4}, // Overflow
+    {ISR_stub5}, // Bound Range Exceeded
+    {ISR_stub6}, // Invalid Opcode
+    {ISR_stub7}, // Device Not Available
+    {ISR_stub8}, // Double Fault
+    {ISR_stub9}, // Coprocessor Segment Overrun
+    {ISR_stub10}, // Invalid TSS
+    {ISR_stub11}, // Segment Not Present
+    {ISR_stub12}, // Stack-Segment Fault
+    {ISR_stub13}, // General Protection Fault
+    {ISR_PF_stub}, // Page fault
+    {ISR_stub15}, // Reserved
+    {ISR_stub16}, // x87 Floating-Point Exception
+    {ISR_stub17}, // Alignment Check
+    {ISR_stub18}, // Machine Check
+    {ISR_stub19}, // SIMD Floating-Point Exception
+    {ISR_stub20}, // Virtualization Exception
+    {ISR_stub21}, // Control Protection Exception
+    {ISR_stub22}, // Reserved
+    {ISR_stub23}, // Reserved
+    {ISR_stub24}, // Reserved
+    {ISR_stub25}, // Reserved
+    {ISR_stub26}, // Reserved
+    {ISR_stub27}, // Reserved
+    {ISR_stub28}, // Hypervisor Injection Exception
+    {ISR_stub29}, // VMM Communication Exception
+    {ISR_stub30}, // Security Exception
+    {ISR_stub31}, // Reserved
+    {IRQ_ISR_stub0}, // PIT
+    {IRQ_ISR_keyboard_stub}, // Keyboard interupt
+    {IRQ_ISR_stub2}, // Cascade line (never used)
+    {IRQ_ISR_stub3}, // COM2
+    {IRQ_ISR_stub4}, // COM1
+    {IRQ_ISR_stub5}, // LPT2
+    {IRQ_ISR_stub6}, // Floppy disk
+    {IRQ_ISR_stub7}, // LPT1 / Spurious IRQ
+    {IRQ_ISR_stub8}, // CMOS real-time clock
+    {IRQ_ISR_stub9}, // Free (Peripherals/Legacy SCSI/NIC)
+    {IRQ_ISR_stub10}, // Free (Peripherals/Legacy SCSI/NIC)
+    {IRQ_ISR_stub11}, // Free (Peripherals/Legacy SCSI/NIC)
+    {IRQ_ISR_stub12}, // PS2 mouse
+    {IRQ_ISR_stub13}, // FPU / Coprocessor / Inter-processor
+    {IRQ_ISR_stub14}, // Primary ATA Hard Disk
+    {IRQ_ISR_stub15}, // Secondary ATA Hard Disk
 };
