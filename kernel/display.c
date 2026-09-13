@@ -51,8 +51,10 @@ void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
     pdpt[fb_base.pdp].pat2 = 1;
     framebuffer = fb_base.ptr;
 
+#if QEMU
     kernel_log("Display: Set video mode to %dx%d (Framebuffer: %x, Stride: %d)",
             video_mode.xres, video_mode.yres, framebuffer, video_mode.stride);
+#endif
 }
 
 display_t* map_dev_display() {

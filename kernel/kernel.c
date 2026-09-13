@@ -15,6 +15,7 @@
 #include "tty.h"
 
 #include "../arch/x86/acpi.h"
+#include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
 #include "../arch/x86/gdt.h"
 #include "../arch/x86/idt.h"

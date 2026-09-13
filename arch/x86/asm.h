@@ -8,11 +8,14 @@
 
 #include "../../kernel/proc.h"
 
-#define fence() __asm__ volatile("" ::: "memory")
-#define pause() __asm__ volatile ("pause" ::: "memory")
+#define MONITOR_ALIGNMENT 0x40
 
-#define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr))
-#define set_stack(ptr) __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(ptr))
+#define fence() __asm__ volatile("" ::: "memory")
+#define pause() __asm__ volatile("pause" ::: "memory")
+#define mwait() __asm__ volatile("mwait");
+
+#define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr) :: "memory")
+#define set_stack(ptr) __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(ptr) : "memory")
 
 static inline void outb(uint16_t port, uint8_t data) {
     __asm__ volatile("out dx, al" :: "d"(port), "a"(data));
@@ -101,7 +104,11 @@ static inline void xsaves(vaddr_t buf) {
 }
 
 static inline void xrstors(vaddr_t buf) {
-    __asm__ volatile("xrstors [%0]" :: "r"(buf), "a"(-1ul), "d"(-1ul));
+    __asm__ volatile("xrstors [%0]" :: "r"(buf), "a"(-1ul), "d"(-1ul) : "memory");
+}
+
+static inline void monitor(vaddr_t wakeup_addr) {
+    __asm__ volatile("monitor" :: "a"(wakeup_addr), "c"(0), "d"(0));
 }
 
 static inline void cpu_save_state(pcb_t* pcb) {

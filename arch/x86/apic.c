@@ -20,17 +20,53 @@ static paddr_t cr3;
 static gdtr_t gdtr;
 static idtr_t idtr;
 
-void ap_start() {
+static kernel_task_t kernel_task;
+
+void __attribute__((naked)) ap_start() {
     __asm__ volatile(
         "mov cr3, rax;"
         "lgdt %1;"
         "lidt %2;"
+
         "mov rsp, %3;"
         "mov rbp, %3;"
-        :: "a"(cr3), "g"(gdtr), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_4KB)
-    );
 
-    for(;;) __asm__ volatile("hlt");
+        "sti;"
+        "call ap_wait;"
+        :: "a"(cr3), "g"(gdtr), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_4KB)
+        : "memory"
+    );
+}
+
+void ap_wait() {
+    kernel_task_sig_t function;
+    void* args;
+
+    for (;;) {
+        thread_locked (__ATOMIC_RELAXED) {
+            spin_while (!kernel_task.task_ready);
+
+            function = kernel_task.function;
+            kernel_task.function = NULL;
+
+            args = kernel_task.args;
+            kernel_task.args = NULL;
+
+            kernel_task.task_ready = 0;
+        }
+
+        function(args);
+    }
+}
+
+int ap_queue_kernel_task(kernel_task_sig_t task, void* args) {
+    spin_while (kernel_task.task_ready);
+
+    kernel_task.function = task;
+    kernel_task.args = args;
+    kernel_task.task_ready = 1;
+
+    return 0;
 }
 
 static void ap_load_info(size_t num_lapics) {

@@ -12,7 +12,7 @@
 
 #define ISR_stub(vector, name) \
 static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_stack_frame_t* stack_frame, uint64_t err) { \
-    panic(name"\nError code: %d.", err); \
+    panic(name" (error code %x)", err); \
 } _Static_assert(1)
 
 #define ISR_stub_no_error_code(vector, name) \
