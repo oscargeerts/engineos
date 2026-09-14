@@ -8,6 +8,7 @@
 #include "memory.h"
 
 #include "../arch/x86/asm.h"
+#include "../arch/x86/apic.h"
 #include "../arch/x86/gdt.h"
 #include "../arch/x86/syscall.h"
 #include "../arch/x86/time.h"
@@ -46,11 +47,7 @@ size_t proc_exec(const char* path, int argc, char** argv) {
     pcb_t* new = proc_new_pcb(argc, argv);
 
     new->entry = elf_load_file(new, path);
-    if (new->entry == NULL) {
-        debug_log_printf("PROC: Could not execute %s.", path);
-        proc_free_pcb(new);
-        return SH_NOT_FOUND;
-    }
+    errorif(new->entry == NULL, proc_free_pcb(new); return SH_NOT_FOUND, "PROC: Could not execute %s.", path);
 
     return proc_spawn(new);
 }

@@ -23,7 +23,7 @@ static inline void __void_args(const char* format, ...) {return;}
 #define errorif(exp, action, fmt, ...) do { \
     if (unlikely(exp)) { \
         debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
-        action; \
+        do {action;} while (0); \
     } \
 } while (0)
 
@@ -69,7 +69,7 @@ static inline void __void_args(const char* format, ...) {return;}
 #define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
 
 #define TIME_UNIQUE(conversion, id) \
-    CONCAT(outer, id): for (static size_t CONCAT(start, id), CONCAT(end, id);;) \
+    CONCAT(outer, id): for (size_t CONCAT(start, id), CONCAT(end, id);;) \
         if (1) { \
             CONCAT(start, id) = TSC_read(); \
             goto CONCAT(body, id); \

@@ -5,6 +5,7 @@
 #include "asm.h"
 #include "gdt.h"
 #include "idt.h"
+#include "syscall.h"
 #include "time.h"
 #include "vmm.h"
 
@@ -22,7 +23,7 @@ static idtr_t idtr;
 
 static kernel_task_t kernel_task;
 
-void __attribute__((naked)) ap_start() {
+void ap_start() {
     __asm__ volatile(
         "mov cr3, rax;"
         "lgdt %1;"
@@ -32,13 +33,18 @@ void __attribute__((naked)) ap_start() {
         "mov rbp, %3;"
 
         "sti;"
-        "call ap_wait;"
         :: "a"(cr3), "g"(gdtr), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_4KB)
         : "memory"
     );
+
+    MSR_write(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
+    MSR_write(MSR_IA32_LSTAR, (size_t)syscall_entry);
+    MSR_write(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
+
+    ap_wait();
 }
 
-void ap_wait() {
+void __attribute__((noreturn)) ap_wait() {
     kernel_task_sig_t function;
     void* args;
 
@@ -86,26 +92,27 @@ int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics) {
     lapic_regs = base;
     ap_load_info(num_lapics);
 
-    lapic_regs->sivr = (lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1};
-    lapic_regs->tpr = 0;
+    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+
+    x2apic_write(sivr, ((lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1}.raw));
+    x2apic_write(tpr, 0);
 
     size_t bsp_lapic_id = lapic_id();
     for (size_t i = 0; i < num_lapics; i++) {
         if (unlikely(lapic_ids[i] == bsp_lapic_id)) continue;
 
-        lapic_regs->icr2.ap_id = lapic_ids[i];
-        lapic_regs->icr1 = (lapic_icr1_t){.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
-        spin_while (lapic_regs->rrd.delivery_status);
+        lapic_icr_t init_ipi = {.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT, .ap_id = lapic_ids[i]};
+        x2apic_write(icr, init_ipi.raw);
     }
 
     paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
-    lapic_regs->icr1 = (lapic_icr1_t){.vector = vector, .dest_type = DEST_NON_BSP, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
-    spin_while (lapic_regs->rrd.delivery_status);
+    lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_NON_BSP, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
+    x2apic_write(icr, sipi.raw);
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
     return 0;
 }
 
 void lapic_send_eoi() {
-    lapic_regs->eoi = 0;
+    x2apic_write(eoi, 0);
 }

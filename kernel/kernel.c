@@ -90,14 +90,16 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     PCI_probe_devices();
 
+    proc_initialise();
+
 #if QEMU
     PS2_initialise();
+
+    spin_while(!nvme_is_initialised);
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
 
-    proc_initialise();
+    ap_queue_kernel_task((kernel_task_sig_t)sh_main, NULL);
 
-    sh_main();
-
-    die();
+    ap_wait();
 }

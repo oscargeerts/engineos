@@ -273,6 +273,8 @@ typedef struct __attribute__((packed)) {
     pad_bytes(1024);
 } nvme_identify_controller_t;
 
+extern bool nvme_is_initialised;
+
 int nvme_read(void* buf, size_t lba, size_t sectors);
 int nvme_write(void* buf, size_t lba, size_t sectors);
 

@@ -21,6 +21,8 @@ static int nvme_send_command(nvme_submq_t* submq, nvme_compq_t* compq,
                             size_t opcode, size_t nsid, nvme_cmd_data_t data, nvme_cmd_specific_t cmd_specific);
 static int nvme_create_io_queue_pair(nvme_submq_t** subm, nvme_compq_t** comp);
 
+bool nvme_is_initialised = false;
+
 static volatile nvme_regs_t* nvme_regs = NULL;
 static volatile nvme_doorbell_t* nvme_doorbells = NULL;
 
@@ -220,5 +222,6 @@ int nvme_initialise(void* base) {
     errorif(ioqp_status, return -1, "NVMe: Initialisation failed: Unable to create IO queue pair.  Status: %d.", ioqp_status);
 
     kernel_log("NVMe: Initialisation complete.");
+    nvme_is_initialised = true;
     return 0;
 }

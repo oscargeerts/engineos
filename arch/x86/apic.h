@@ -8,6 +8,9 @@
 #include "../../kernel/macros.h"
 
 #define MSR_LAPIC_BASE 0x1b
+#define X2APIC_ENABLED 0x400
+
+#define MSR_X2APIC_BASE 0x800
 
 #define NO_DEASSERT 0b01
 #define DEASSERT 0b10
@@ -57,7 +60,7 @@ typedef union {
         uint32_t:1;
         uint32_t init_deassert:2;
         uint32_t dest_type:3;
-        uint32_t:12;
+        uint32_t:13;
     };
 } lapic_icr1_t;
 
@@ -68,6 +71,22 @@ typedef union {
         uint32_t ap_id:8;
     };
 } lapic_icr2_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t vector:8;
+        uint64_t delivery_mode:3;
+        uint64_t logical_dest:1;
+        uint64_t phase:1;
+        uint64_t:1;
+        uint64_t init_deassert:2;
+        uint64_t:2;
+        uint64_t dest_type:3;
+        uint64_t:11;
+        uint64_t ap_id:32;
+    };
+} lapic_icr_t;
 
 typedef struct {
     pad_bytes(0x20);
@@ -101,7 +120,7 @@ typedef struct {
 
     lapic_reg(uint32_t lvt_cmci);
 
-    lapic_reg(lapic_icr1_t icr1);
+    lapic_reg(lapic_icr1_t icr);
 
     lapic_reg(lapic_icr2_t icr2);
 
@@ -122,18 +141,19 @@ typedef struct {
     pad_bytes(0x50);
 } lapic_regs_t;
 
+#define X2APIC_REG_MSR(reg) (MSR_X2APIC_BASE + (offsetof(lapic_regs_t, reg) >> 4))
+#define x2apic_write(reg, val) MSR_write(X2APIC_REG_MSR(reg), val)
+
 static inline size_t lapic_id() {
-    uint32_t eax = 1, ebx = 0, ecx = 0, edx = 0;
-    cpuid(&eax, &ebx, &ecx, &edx);
-    return ebx >> 24;
+    return cpuid(1, 0, ebx) >> 24;
 }
 
 static inline bool is_bsp() {
     return !!(MSR_read(MSR_LAPIC_BASE) & (1 << 8));
 }
 
-void __attribute__((naked)) ap_start();
-void ap_wait();
+void ap_start();
+void __attribute__((noreturn)) ap_wait();
 
 int ap_queue_kernel_task(kernel_task_sig_t task, void* args);
 

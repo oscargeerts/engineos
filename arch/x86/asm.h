@@ -17,6 +17,12 @@
 #define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr) :: "memory")
 #define set_stack(ptr) __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(ptr) : "memory")
 
+#define cpuid(leaf, subleaf, reg) ({ \
+    uint32_t eax = leaf, ebx = subleaf, ecx = 0, edx = 0; \
+    cpuid_raw(&eax, &ebx, &ecx, &edx); \
+    reg; \
+})
+
 static inline void outb(uint16_t port, uint8_t data) {
     __asm__ volatile("out dx, al" :: "d"(port), "a"(data));
 }
@@ -65,7 +71,7 @@ static inline size_t TSC_read() {
     return hi << 32 | lo;
 }
 
-static inline int cpuid(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t* restrict ecx, uint32_t* restrict edx) {
+static inline int cpuid_raw(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t* restrict ecx, uint32_t* restrict edx) {
     __asm__ volatile(
         "cpuid"
         : "=a"(*eax), "=b"(*ebx), "=c"(*ecx), "=d"(*edx)
