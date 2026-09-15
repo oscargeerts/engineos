@@ -182,20 +182,18 @@ void __attribute__((used)) keyboard_ISR() {
 
     ps2_key_scancode_t scancode = {.raw = inb(PS2_DATA)};
 
-    if (scancode.raw == 0xfa) goto eoi;
-    if (scancode.raw == 0xe0) {is_multibyte_scancode = 1; goto eoi;}
+    if (scancode.raw == 0xfa) return;
+    if (scancode.raw == 0xe0) {is_multibyte_scancode = 1; return;}
 
     uint8_t key = is_multibyte_scancode ? ext_keys[scancode.key] : keys[scancode.key];
 
-    if (key == KEY_NONE) goto eoi;
+    if (key == KEY_NONE) return;
     if (scancode.is_released) key |= KEY_RELEASED;
 
     update_keyboard_state(key);
     keyboard_enqueue(key);
 
     is_multibyte_scancode = 0;
-eoi:
-    lapic_send_eoi();
 }
 
 keyboard_t* map_dev_keyboard() {

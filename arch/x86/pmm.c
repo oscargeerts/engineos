@@ -124,15 +124,18 @@ static size_t PMM_get_contiguous_frames(size_t n, size_t alignment) {
 }
 
 paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment) {
-    size_t base_frame = PMM_get_contiguous_frames(n, alignment);
+    size_t base_frame;
+    thread_locked (__ATOMIC_RELAXED) {
+        base_frame = PMM_get_contiguous_frames(n, alignment);
 
-    // This may be caused by fragmentation.  TODO attempt to resolve if possible.
-    errorif(base_frame == -1ULL, return PADDR_INVALID, "PMM: Fatal: Out of memory.  Cannot allocate frame.");
+        // This may be caused by fragmentation.  TODO attempt to resolve if possible.
+        errorif(base_frame == -1ULL, return PADDR_INVALID, "PMM: Fatal: Out of memory.  Cannot allocate frame.");
 
-    PMM_set_frames_used(base_frame, n);
+        PMM_set_frames_used(base_frame, n);
 
-    PMM_state.first_free_frame = PMM_get_contiguous_frames(1, FRAME_SIZE);
-    PMM_state.frames_allocated += n;
+        PMM_state.first_free_frame = PMM_get_contiguous_frames(1, FRAME_SIZE);
+        PMM_state.frames_allocated += n;
+    }
 
     PMM_trace_log("PMM: Allocated %d frames at %x.", n, base_frame << 12);
     return base_frame << 12;

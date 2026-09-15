@@ -4,6 +4,7 @@
 #include "debug.h"
 #include "kernel.h"
 #include "memory.h"
+#include "sched.h"
 
 #include "../arch/x86/acpi.h"
 #include "../arch/x86/apic.h"
@@ -168,11 +169,11 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
                 break;
             case PCI_DEVICE_NVME:
                 kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
-                ap_queue_kernel_task(nvme_initialise, PCI_map_device_bars(bus, dev));
+                sched_queue_kernel_task(nvme_initialise, PCI_map_device_bars(bus, dev));
                 break;
             case PCI_DEVICE_XHCI:
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
-                ap_queue_kernel_task(xhc_initialise, PCI_map_device_bars(bus, dev));
+                sched_queue_kernel_task(xhc_initialise, PCI_map_device_bars(bus, dev));
                 break;
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);

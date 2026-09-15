@@ -1,12 +1,14 @@
 #include <stddef.h>
 
 #include "idt.h"
+#include "apic.h"
 #include "gdt.h"
 #include "registers.h"
 #include "vmm.h"
 
 #include "../../kernel/macros.h"
 #include "../../kernel/panic.h"
+#include "../../kernel/sched.h"
 
 #include "../../drivers/ps2.h"
 
@@ -44,7 +46,7 @@ void IDT_set_ISR(uint8_t vector, isr_stub_t handler) {
 void IDT_initialise() {
     kernel_log("IDT: Initialising.");
 
-    for (int v = 0; v < 48; v++) {
+    for (int v = 0; v < IDT_MAX_INTERRUPTS; v++) {
         IDT_set_ISR(v, ISR_stub_table[v]);
     }
 
@@ -100,6 +102,7 @@ IRQ_ISR_placeholder_stub(0, "PIT");
 
 static void __attribute__((interrupt, no_caller_saved_registers)) IRQ_ISR_keyboard_stub(isr_stack_frame_t* stack_frame) {
     keyboard_ISR();
+    lapic_send_eoi();
 }
 
 IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
@@ -116,6 +119,10 @@ IRQ_ISR_placeholder_stub(12, "PS2 mouse.");
 IRQ_ISR_placeholder_stub(13, "FPU / Coprocessor / Inter-processor.");
 IRQ_ISR_placeholder_stub(14, "Primary ATA hard disk.");
 IRQ_ISR_placeholder_stub(15, "Secondary ATA hard disk.");
+
+void __attribute__((interrupt)) sched_wakeup(isr_stack_frame_t* frame) {
+    lapic_send_eoi();
+}
 
 #pragma GCC diagnostic pop
 #pragma GCC pop_options
@@ -169,4 +176,5 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {IRQ_ISR_stub13}, // FPU / Coprocessor / Inter-processor
     {IRQ_ISR_stub14}, // Primary ATA Hard Disk
     {IRQ_ISR_stub15}, // Secondary ATA Hard Disk
+    [SCHED_WAKEUP_VECTOR] = {sched_wakeup},
 };

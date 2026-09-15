@@ -1,17 +1,15 @@
 #include <stdint.h>
 
 #include "gdt.h"
+#include "apic.h"
 #include "vmm.h"
 
 #include "../../kernel/macros.h"
+#include "../../kernel/memory.h"
 
 static void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags);
 static void GDT_load_system_entry(gdt_system_entry_t* entry, void* base, uint32_t limit, uint8_t access, uint8_t flags);
 static inline void GDT_load_segment_selectors();
-
-static __attribute__((aligned(GDT_ALIGNMENT))) gdt_entry_t gdt[GDT_NUM_ENTRIES];
-static __attribute__((aligned(TSS_ALIGNMENT))) tss_t tss;
-static __attribute__((aligned(PAGE_SIZE_4KB), noinit)) uint8_t interrupt_stack[PAGE_SIZE_4KB];
 
 static void GDT_load_entry(gdt_entry_t* entry, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags) {
     *entry = (gdt_entry_t){
@@ -50,7 +48,12 @@ static void GDT_load_segment_selectors() {
 }
 
 void GDT_initialise() {
-    kernel_log("GDT: Initialising.");
+    bsp_log("GDT: Initialising.");
+
+    void* interrupt_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
+    memset(interrupt_stack, 0, PAGE_SIZE_4KB);
+    gdt_entry_t* gdt = interrupt_stack + PAGE_SIZE_4KB - GDT_NUM_ENTRIES * sizeof(gdt_entry_t);
+    tss_t* tss = (void*)gdt - sizeof(tss_t);
 
     // TODO: Find a cleaner way to express this (bitfield struct for entries?)
     // Though, it is an inherently ugly operation.
@@ -65,10 +68,10 @@ void GDT_initialise() {
     // User code segment
     GDT_load_entry(gdt + 4, 0, 0xfffff, GDT_ACCESS_USER_CS, GDT_FLAGS_USER_CS);
     // Task state segment
-    GDT_load_system_entry((gdt_system_entry_t*)(gdt + 5), &tss, sizeof(tss) - 1, GDT_ACCESS_TSS, GDT_FLAGS_TSS);
+    GDT_load_system_entry((gdt_system_entry_t*)(gdt + 5), tss, sizeof(tss_t) - 1, GDT_ACCESS_TSS, GDT_FLAGS_TSS);
 
-    gdtr_t gdtr = {sizeof(gdt) - 1, &gdt};
-    tss.rsp0 = interrupt_stack + PAGE_SIZE_4KB;
+    gdtr_t gdtr = {GDT_NUM_ENTRIES * sizeof(gdt_entry_t) - 1, gdt};
+    tss->rsp0 = tss; // Remaining part of allocated buffer forms the interrupt stack
 
     __asm__ volatile(
         "lgdt %0;"
@@ -78,5 +81,5 @@ void GDT_initialise() {
 
     GDT_load_segment_selectors();
 
-    kernel_log("GDT: Loaded.");
+    bsp_log("GDT: Loaded.");
 }

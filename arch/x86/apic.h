@@ -22,14 +22,6 @@
 
 #define lapic_reg(type_and_name) type_and_name; pad_bytes(12)
 
-typedef int (*kernel_task_sig_t)(void*);
-
-typedef struct __attribute__((aligned(MONITOR_ALIGNMENT))) {
-    volatile bool task_ready;
-    kernel_task_sig_t function;
-    void* args;
-} kernel_task_t;
-
 typedef union {
     uint32_t raw;
     struct {
@@ -152,11 +144,9 @@ static inline bool is_bsp() {
     return !!(MSR_read(MSR_LAPIC_BASE) & (1 << 8));
 }
 
-void ap_start();
-void __attribute__((noreturn)) ap_wait();
-
-int ap_queue_kernel_task(kernel_task_sig_t task, void* args);
+void __attribute__((noreturn)) ap_start();
 
 int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics);
 
+void lapic_send_ipi(size_t lapic_id, uint8_t vector);
 void lapic_send_eoi();

@@ -20,6 +20,10 @@ static inline void __void_args(const char* format, ...) {return;}
 #define kernel_log(fmt, ...) __void_args(fmt __VA_OPT__(,) __VA_ARGS__)
 #endif
 
+#define bsp_log(fmt, ...) do { \
+    if (is_bsp()) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
+} while (0);
+
 #define errorif(exp, action, fmt, ...) do { \
     if (unlikely(exp)) { \
         debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \

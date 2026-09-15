@@ -12,6 +12,7 @@
 
 #define fence() __asm__ volatile("" ::: "memory")
 #define pause() __asm__ volatile("pause" ::: "memory")
+#define sleep() __asm__ volatile("sti; hlt; nop"); // nop present so idle threads appear sleeping to GDB
 #define mwait() __asm__ volatile("mwait");
 
 #define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr) :: "memory")

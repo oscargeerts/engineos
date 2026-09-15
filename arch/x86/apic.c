@@ -9,7 +9,7 @@
 #include "time.h"
 #include "vmm.h"
 
-#include "../../kernel/debug.h"
+#include "../../kernel/sched.h"
 
 extern void ap_trampoline();
 static void ap_load_info(size_t num_lapics);
@@ -21,58 +21,30 @@ static paddr_t cr3;
 static gdtr_t gdtr;
 static idtr_t idtr;
 
-static kernel_task_t kernel_task;
-
-void ap_start() {
+void __attribute__((noreturn)) ap_start() {
     __asm__ volatile(
         "mov cr3, rax;"
-        "lgdt %1;"
-        "lidt %2;"
+        "lidt %1;"
 
-        "mov rsp, %3;"
-        "mov rbp, %3;"
+        "mov rsp, %2;"
+        "mov rbp, %2;"
 
         "sti;"
-        :: "a"(cr3), "g"(gdtr), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_4KB)
+        :: "a"(cr3), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_4KB)
         : "memory"
     );
+
+    GDT_initialise();
 
     MSR_write(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
     MSR_write(MSR_IA32_LSTAR, (size_t)syscall_entry);
     MSR_write(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
 
-    ap_wait();
-}
+    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+    x2apic_write(sivr, ((lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1}.raw));
+    x2apic_write(tpr, 0);
 
-void __attribute__((noreturn)) ap_wait() {
-    kernel_task_sig_t function;
-    void* args;
-
-    for (;;) {
-        thread_locked (__ATOMIC_RELAXED) {
-            spin_while (!kernel_task.task_ready);
-
-            function = kernel_task.function;
-            kernel_task.function = NULL;
-
-            args = kernel_task.args;
-            kernel_task.args = NULL;
-
-            kernel_task.task_ready = 0;
-        }
-
-        function(args);
-    }
-}
-
-int ap_queue_kernel_task(kernel_task_sig_t task, void* args) {
-    spin_while (kernel_task.task_ready);
-
-    kernel_task.function = task;
-    kernel_task.args = args;
-    kernel_task.task_ready = 1;
-
-    return 0;
+    sched_wait();
 }
 
 static void ap_load_info(size_t num_lapics) {
@@ -111,6 +83,11 @@ int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics) {
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
     return 0;
+}
+
+void lapic_send_ipi(size_t lapic_id, uint8_t vector) {
+    lapic_icr_t ipi = {.vector = vector, .init_deassert = NO_DEASSERT, .ap_id = lapic_id};
+    x2apic_write(icr, ipi.raw);
 }
 
 void lapic_send_eoi() {
