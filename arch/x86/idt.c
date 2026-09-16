@@ -121,6 +121,7 @@ IRQ_ISR_placeholder_stub(14, "Primary ATA hard disk.");
 IRQ_ISR_placeholder_stub(15, "Secondary ATA hard disk.");
 
 void __attribute__((interrupt)) sched_wakeup(isr_stack_frame_t* frame) {
+    sched_run_kernel_task();
     lapic_send_eoi();
 }
 

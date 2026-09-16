@@ -101,7 +101,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     ext4_set_partition(ROOTFS_PARTITION_LBA);
 #endif
 
-    sh_main();
-
-    die();
+    sched_queue_kernel_task((kernel_task_sig_t)sh_main, NULL, 0);
+    sched_wait();
 }

@@ -41,6 +41,14 @@
 #define PCI_DEVICE_XHCI 0x0c033000
 #define PCI_DEVICE_VGA 0x03000000
 
+typedef int (*pci_device_init_func)(void*);
+
+typedef struct {
+    pci_device_init_func init_func;
+    uint8_t bus;
+    uint8_t dev;
+} pci_device_init_args_t;
+
 typedef struct __attribute__((packed)) {
     paddr_t base;
     uint16_t segment_group_number;

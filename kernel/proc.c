@@ -158,9 +158,11 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
 }
 
 size_t proc_exit(size_t code) {
+    static pcb_t* old_pcb;
+
     kernel_log("PROC: Process %d exiting with code %d.", curr_proc->pid, code);
 
-    pcb_t* old_pcb = curr_proc;
+    old_pcb = curr_proc;
     curr_proc = curr_proc->parent;
     write_kernel_gs_base(curr_proc);
 

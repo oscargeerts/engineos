@@ -55,8 +55,6 @@ void GDT_initialise() {
     gdt_entry_t* gdt = interrupt_stack + PAGE_SIZE_4KB - GDT_NUM_ENTRIES * sizeof(gdt_entry_t);
     tss_t* tss = (void*)gdt - sizeof(tss_t);
 
-    // TODO: Find a cleaner way to express this (bitfield struct for entries?)
-    // Though, it is an inherently ugly operation.
     // Null segment
     GDT_load_entry(gdt, 0, 0, 0, 0);
     // Kernel code segment
