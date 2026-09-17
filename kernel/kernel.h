@@ -1,7 +1,5 @@
 #pragma once
 
-#include <stdint.h>
-
 #include "../uefi/efi_main.h"
 
 #define QEMU_POWER_PORT 0x604
@@ -9,7 +7,8 @@
 
 extern EFI_SYSTEM_TABLE* efi_system_table;
 
-__attribute__ ((noreturn)) void die();
-__attribute__ ((noreturn)) void shutdown();
-__attribute__ ((noreturn)) void reboot();
+__attribute__((noreturn)) void die();
+__attribute__((noreturn)) void all_die();
+__attribute__((noreturn)) void shutdown();
+__attribute__((noreturn)) void reboot();
 int kernel_main(boot_info_t* boot_info);

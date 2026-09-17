@@ -18,6 +18,7 @@
 #define DELIVERY_INIT 5
 #define DELIVERY_SIPI 6
 
+#define DEST_ALL 0b10
 #define DEST_NON_BSP 0b11
 
 #define lapic_reg(type_and_name) type_and_name; pad_bytes(12)
@@ -34,7 +35,7 @@ typedef union {
 typedef union {
     uint32_t raw;
     struct {
-        uint32_t spurious_int_vector:8;
+        uint32_t spurious_vector:8;
         uint32_t apic_enable:1;
         uint32_t:3;
         uint32_t eoi_no_broadcast:1;
@@ -149,4 +150,5 @@ void __attribute__((noreturn)) ap_start();
 int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics);
 
 void lapic_send_ipi(size_t lapic_id, uint8_t vector);
+void lapic_broadcast_ipi(uint8_t vector);
 void lapic_send_eoi();

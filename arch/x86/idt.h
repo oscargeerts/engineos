@@ -8,6 +8,9 @@
 #define IDT_GATE_TYPE_INTERRUPT 0xe
 #define IDT_GATE_TYPE_TRAP 0xf
 
+#define AP_DIE_VECTOR 0xfe
+#define SPURIOUS_VECTOR 0xff
+
 #define PIC1_OFFSET 0x20
 #define PIC2_OFFSET 0x28
 

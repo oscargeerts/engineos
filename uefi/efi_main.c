@@ -12,6 +12,7 @@
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 #undef unreachable
@@ -31,6 +32,19 @@
     } \
 } while (0)
 
+#undef TIME_UNIQUE
+#define TIME_UNIQUE(conversion, id) \
+    CONCAT(outer, id): for (size_t CONCAT(start, id), CONCAT(end, id);;) \
+        if (1) { \
+            CONCAT(start, id) = TSC_read(); \
+            goto CONCAT(body, id); \
+        } else while (1) \
+            if (1) { \
+                CONCAT(end, id) = TSC_read(); \
+                ulprintf(L"%d", conversion(CONCAT(end, id) - CONCAT(start, id))); \
+                break CONCAT(outer, id); \
+            } else CONCAT(body, id):
+
 static __attribute__((naked)) void efi_set_control_registers();
 static void efi_map_high_2gb();
 
@@ -38,8 +52,7 @@ void* memset(void* s, int c, size_t n);
 void* memmove(void* dst, const void* src, size_t n);
 void* memcpy(void* restrict dst, const void* restrict src, size_t n);
 
-static size_t TSC_frequency();
-static size_t system_clock_ms();
+static size_t TSC_get_frequency();
 
 static int str16len(const CHAR16* str);
 
@@ -71,10 +84,12 @@ static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size);
 static EFI_HANDLE image_handle;
 static EFI_SYSTEM_TABLE* system_table;
 
-static size_t TSC_base;
+size_t TSC_base;
+size_t TSC_frequency;
 
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     TSC_base = TSC_read();
+    TSC_frequency = TSC_get_frequency();
 
     efi_set_control_registers();
 
@@ -87,7 +102,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     boot_info_t boot_info;
     boot_info.TSC_base = TSC_base;
-    boot_info.TSC_freqneucy = TSC_frequency();
+    boot_info.TSC_freqneucy = TSC_get_frequency();
     boot_info.system_table = system_table;
     boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
     boot_info.font = efi_read_esp_file(esp_root, L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
@@ -198,17 +213,13 @@ void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
     return dst;
 }
 
-static size_t TSC_frequency() {
+static size_t TSC_get_frequency() {
 #if QEMU
     size_t freq = MSR_read(HV_X64_MSR_TSC_FREQUENCY);
 #else
     size_t freq = cpuid(CPUID_CLOCK_FREQUENCY, 0, eax) * 1000000;
 #endif
     return freq ? freq : 1;
-}
-
-static size_t system_clock_ms() {
-    return ((TSC_read() - TSC_base) * 1000) / TSC_frequency();
 }
 
 static int str16len(const CHAR16* str) {

@@ -42,6 +42,11 @@ __attribute__ ((noreturn)) void die() {
     unreachable();
 }
 
+__attribute__((noreturn)) void all_die() {
+    lapic_broadcast_ipi(AP_DIE_VECTOR);
+    die();
+}
+
 __attribute__ ((noreturn)) void reboot() {
     kernel_log("SYSTEM: Rebooting.");
 

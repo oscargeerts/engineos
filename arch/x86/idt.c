@@ -6,6 +6,7 @@
 #include "registers.h"
 #include "vmm.h"
 
+#include "../../kernel/kernel.h"
 #include "../../kernel/macros.h"
 #include "../../kernel/panic.h"
 #include "../../kernel/sched.h"
@@ -120,9 +121,17 @@ IRQ_ISR_placeholder_stub(13, "FPU / Coprocessor / Inter-processor.");
 IRQ_ISR_placeholder_stub(14, "Primary ATA hard disk.");
 IRQ_ISR_placeholder_stub(15, "Secondary ATA hard disk.");
 
-void __attribute__((interrupt)) sched_wakeup(isr_stack_frame_t* frame) {
+static void __attribute__((interrupt)) sched_wakeup(isr_stack_frame_t* frame) {
     sched_run_kernel_task();
     lapic_send_eoi();
+}
+
+static void __attribute__((interrupt, noreturn)) AP_die(isr_stack_frame_t* frame) {
+    die();
+}
+
+static void __attribute__((interrupt)) ignore_spurious(isr_stack_frame_t* frame) {
+    return;
 }
 
 #pragma GCC diagnostic pop
@@ -178,4 +187,6 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {IRQ_ISR_stub14}, // Primary ATA Hard Disk
     {IRQ_ISR_stub15}, // Secondary ATA Hard Disk
     [SCHED_WAKEUP_VECTOR] = {sched_wakeup},
+    [AP_DIE_VECTOR] = {AP_die},
+    [SPURIOUS_VECTOR] = {ignore_spurious}
 };

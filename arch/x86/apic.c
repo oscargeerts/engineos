@@ -41,7 +41,7 @@ void __attribute__((noreturn)) ap_start() {
     MSR_write(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
 
     MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
-    x2apic_write(sivr, ((lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1}.raw));
+    x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 
     sched_wait();
@@ -66,7 +66,7 @@ int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics) {
 
     MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
 
-    x2apic_write(sivr, ((lapic_sivr_t){.spurious_int_vector = 0xff, .apic_enable = 1}.raw));
+    x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 
     size_t bsp_lapic_id = lapic_id();
@@ -87,6 +87,11 @@ int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics) {
 
 void lapic_send_ipi(size_t lapic_id, uint8_t vector) {
     lapic_icr_t ipi = {.vector = vector, .init_deassert = NO_DEASSERT, .ap_id = lapic_id};
+    x2apic_write(icr, ipi.raw);
+}
+
+void lapic_broadcast_ipi(uint8_t vector) {
+    lapic_icr_t ipi = {.vector = vector, .dest_type = DEST_ALL, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, ipi.raw);
 }
 

@@ -17,17 +17,19 @@ static void debug_log_header();
 static void debug_log_output(char chr);
 
 void debug_log_printf(const char* fmt, ...) {
+    static char buf[MAX_KERNEL_PRINTF_LEN * 16] = {};
+
     va_list args;
     va_start(args, fmt);
 
-    thread_locked (__ATOMIC_RELAXED) {
-        static char buf[MAX_KERNEL_PRINTF_LEN] = {};
-        int len = vsprintf(buf, fmt, args);
+    char* thread_buf = buf + MAX_KERNEL_PRINTF_LEN * lapic_id();
+    int len = vsprintf(thread_buf, fmt, args);
 
+    thread_locked (__ATOMIC_RELAXED) {
         debug_log_header();
         for (int i = 0; i < len; i++) {
-            debug_log_output(buf[i]);
-            if (buf[i] == '\n') debug_log_header();
+            debug_log_output(thread_buf[i]);
+            if (thread_buf[i] == '\n') debug_log_header();
         }
         debug_log_output('\n');
     }
@@ -62,7 +64,8 @@ void debug_backtrace(gp_regs_t* gp_regs) {
     stack_frame_t* curr = (void*)gp_regs->rbp;
 
     debug_log_printf("DEBUG: Performing backtrace...");
-    for (size_t d = 1; curr != NULL; d++, curr = curr->next) {
+    for (size_t d = 1; curr != NULL && curr->return_addr != NULL; d++) {
         debug_log_printf("Frame %d: %x", d, curr->return_addr);
+        curr = curr->next;
     }
 }

@@ -16,7 +16,7 @@
 typedef struct stack_frame stack_frame_t;
 struct stack_frame {
     stack_frame_t* next;
-    size_t return_addr;
+    void* return_addr;
 };
 
 void debug_log_printf(const char* fmt, ...);
