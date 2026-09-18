@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "../arch/x86/idt.h"
+
 #include <engineos/keyboard.h>
 
 #define KEYBOARD_IRQ_LINE 1
@@ -53,7 +55,7 @@ char key_get_char(keyboard_t* kb, uint8_t key);
 
 uint8_t keyboard_dequeue(keyboard_t* kb);
 
-void keyboard_ISR();
+void __attribute__((interrupt)) keyboard_ISR(isr_stack_frame_t* stack_frame);
 
 keyboard_t* map_dev_keyboard();
 void unmap_dev_keyboard(keyboard_t* kb);

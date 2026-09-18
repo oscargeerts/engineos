@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <efi.h>
 
+#include "idt.h"
 #include "pmm.h"
 
 #define PT_SIZE 0x1000
@@ -117,7 +118,7 @@ static inline paddr_t get_paddr_user(vaddr_t vaddr) {
     return vaddr.raw & (USER_PHYS_MAP_BASE-1);
 }
 
-void __attribute__((used)) PF_handler(pf_err_code_t err);
+void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stack_frame_t* stack_frame, uint64_t err);
 
 paddr_t get_paddr(vaddr_t vaddr);
 

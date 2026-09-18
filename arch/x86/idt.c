@@ -76,11 +76,7 @@ ISR_stub(10, "Invalid TSS.");
 ISR_stub(11, "Segment not present.");
 ISR_stub(12, "Stack-segment fault.");
 ISR_stub(13, "General protection fault.");
-
-static void __attribute__((interrupt, target("general-regs-only"))) ISR_PF_stub(isr_stack_frame_t* stack_frame, uint64_t err) {
-    PF_handler(err);
-}
-
+// PF_handler
 ISR_stub_no_error_code(15, "Reserved interrupt. (??)");
 ISR_stub_no_error_code(16, "x86 floating-point exception.");
 ISR_stub(17, "Alignment check.");
@@ -100,12 +96,7 @@ ISR_stub(30, "Security exception");
 ISR_stub_no_error_code(31, "Reserved interrupt. (??)");
 
 IRQ_ISR_placeholder_stub(0, "PIT");
-
-static void __attribute__((interrupt, no_caller_saved_registers)) IRQ_ISR_keyboard_stub(isr_stack_frame_t* stack_frame) {
-    keyboard_ISR();
-    lapic_send_eoi();
-}
-
+// keyboard_ISR
 IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
 IRQ_ISR_placeholder_stub(3, "COM2.");
 IRQ_ISR_placeholder_stub(4, "COM1.");
@@ -152,7 +143,7 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {ISR_stub11}, // Segment Not Present
     {ISR_stub12}, // Stack-Segment Fault
     {ISR_stub13}, // General Protection Fault
-    {ISR_PF_stub}, // Page fault
+    {PF_handler}, // Page fault
     {ISR_stub15}, // Reserved
     {ISR_stub16}, // x87 Floating-Point Exception
     {ISR_stub17}, // Alignment Check
@@ -171,7 +162,7 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {ISR_stub30}, // Security Exception
     {ISR_stub31}, // Reserved
     {IRQ_ISR_stub0}, // PIT
-    {IRQ_ISR_keyboard_stub}, // Keyboard interupt
+    {keyboard_ISR}, // Keyboard interupt
     {IRQ_ISR_stub2}, // Cascade line (never used)
     {IRQ_ISR_stub3}, // COM2
     {IRQ_ISR_stub4}, // COM1

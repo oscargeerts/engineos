@@ -80,12 +80,11 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_4KB);
 
+    GDT_initialise();
     IDT_initialise();
 
     PMM_initialise(&boot_info);
     VMM_initialise();
-
-    GDT_initialise();
 
     VMM_map_page(get_paddr_kernel(init_stack), PROC_KERNEL_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1}, PAGE_SIZE_4KB);
     set_stack(PROC_KERNEL_STACK_BASE + PAGE_SIZE_4KB);

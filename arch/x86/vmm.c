@@ -3,6 +3,7 @@
 #include <efi.h>
 
 #include "vmm.h"
+#include "idt.h"
 #include "time.h"
 
 #include "../../kernel/macros.h"
@@ -21,7 +22,10 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_m
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
 
-void __attribute__((used)) PF_handler(pf_err_code_t err) {
+void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stack_frame_t* stack_frame, uint64_t err_raw) {
+    (void)stack_frame;
+    pf_err_code_t err = {err_raw};
+
     vaddr_t vaddr;
     __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
 
