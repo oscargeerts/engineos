@@ -26,4 +26,4 @@ char* sh_get_wd();
 void sh_printf(const char* fmt, ...);
 void sh_printf_no_draw(const char* fmt, ...);
 
-void sh_main();
+int sh_main(void*);

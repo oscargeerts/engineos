@@ -94,17 +94,17 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     ACPI_initialise();
 
-    PCI_probe_devices();
+    sched_queue_kernel_task(PCI_probe_devices, NULL, 0);
 
     proc_initialise();
 
 #if QEMU
-    PS2_initialise();
+    sched_queue_kernel_task(PS2_initialise, NULL, 0);
 
-    spin_while(!nvme_is_initialised);
-    ext4_set_partition(ROOTFS_PARTITION_LBA);
+    sched_queue_kernel_task(ext4_initialise, NULL, 0);
 #endif
 
-    sched_queue_kernel_task((kernel_task_sig_t)sh_main, NULL, 0);
+    sched_queue_kernel_task(sh_main, NULL, 0);
+
     sched_wait();
 }

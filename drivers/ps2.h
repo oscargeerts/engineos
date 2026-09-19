@@ -48,8 +48,9 @@ typedef union {
 } ps2_key_scancode_t;
 
 extern keyboard_t keyboard;
+extern bool PS2_is_initialised;
 
-int PS2_initialise();
+int PS2_initialise(void*);
 
 char key_get_char(keyboard_t* kb, uint8_t key);
 

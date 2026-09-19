@@ -24,6 +24,8 @@ static void update_keyboard_state(uint8_t key);
 
 static void keyboard_enqueue(uint8_t key);
 
+bool PS2_is_initialised = false;
+
 static const uint8_t keys[NUM_CODES] = {
     KEY_NONE, KEY_ESC, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, 
     KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUALS, KEY_BACKSPACE, KEY_TAB,
@@ -104,7 +106,7 @@ eoi:
     lapic_send_eoi();
 }
 
-int PS2_initialise() {
+int PS2_initialise(void*) {
     kernel_log("PS2: Initialising.");
 
     PS2_send_command_no_resp(PS2_DISABLE_FIRST_PORT);
@@ -134,6 +136,7 @@ int PS2_initialise() {
     //ioapic_redtbl_unmask_irq(MOUSE_IRQ_LINE);
 
     kernel_log("PS2: Keyboard initialised.");
+    PS2_is_initialised = true;
     return 0;
 }
 

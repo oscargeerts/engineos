@@ -18,6 +18,8 @@
 
 #include "../drivers/ps2.h"
 
+#include "../fs/ext4.h"
+
 static void sh_key_update(uint8_t key);
 static void sh_handle_control_keys(uint8_t key);
 static void sh_backspace();
@@ -328,8 +330,10 @@ static void sh_process_command(char* cmd) {
     kernel_log("Shell: %s: Command not found.", cmd_buf);
 }
 
-void sh_main() {
+int sh_main(void*) {
     kernel_log("Shell: Starting.");
+
+    spin_while(!PS2_is_initialised || !ext4_is_initialised);
 
     *keyboard.accept_keyboard_input = 1;
 

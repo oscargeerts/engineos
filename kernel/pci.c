@@ -208,10 +208,11 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
 #endif
 }
 
-void PCI_probe_devices() {
+int PCI_probe_devices(void*) {
     kernel_log("PCI: Probing devices.");
 
     PCI_probe_devices_on_bus(0);
 
     kernel_log("PCI: Found all available devices.");
+    return 0;
 }

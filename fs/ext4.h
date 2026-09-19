@@ -247,7 +247,9 @@ typedef struct __attribute__((packed)) {
     uint8_t type;
 } ext4_file_t;
 
-int ext4_set_partition(size_t partition_lba);
+extern bool ext4_is_initialised;
+
+int ext4_initialise(void*);
 
 int ext4_is_directory(const char* path);
 
