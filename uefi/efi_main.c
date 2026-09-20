@@ -28,6 +28,7 @@
 #define panicif(exp, fmt, ...) do { \
     if (unlikely(exp)) { \
         uefi_log(fmt __VA_OPT__(,) __VA_ARGS__); \
+        bootloader_log_flush(); \
         for(;;); \
     } \
 } while (0)
@@ -57,6 +58,7 @@ static size_t TSC_get_frequency();
 static int str16len(const CHAR16* str);
 
 static int uputs(const CHAR16* str);
+static void bootloader_log_flush();
 
 static int sputc(CHAR16* buf, const CHAR16 chr);
 static int sputs(CHAR16* buf, const CHAR16* str);
@@ -87,6 +89,9 @@ static EFI_SYSTEM_TABLE* system_table;
 size_t TSC_base;
 size_t TSC_frequency;
 
+char* bootloader_log = (char*)0x7fffffff;
+size_t bootloader_log_idx;
+
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     TSC_base = TSC_read();
     TSC_frequency = TSC_get_frequency();
@@ -95,7 +100,9 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     image_handle = i_handle;
     system_table = s_table;
-    uefi_log("UEFI: Initialised control registers and Boot TSC.");
+
+    system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, 1, (paddr_t*)&bootloader_log);
+    uefi_log("UEFI: Initialised control registers, log buffer, and Boot TSC.");
 
     EFI_FILE_HANDLE esp_root;
     efi_open_esp(&esp_root);
@@ -105,6 +112,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     boot_info.TSC_freqneucy = TSC_get_frequency();
     boot_info.system_table = system_table;
     boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
+    boot_info.bootloader_log = bootloader_log;
     boot_info.font = efi_read_esp_file(esp_root, L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
     boot_info.display_edid = efi_get_display_edid(&boot_info.display_edid_size);
     boot_info.gop_mode = efi_get_gop_mode(boot_info.display_edid);
@@ -118,6 +126,8 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     efi_map_high_2gb();
 
     void* kernel_entry = elf_load_kernel(boot_info.kernel, &boot_info.kernel_loaded_size);
+
+    bootloader_log[bootloader_log_idx] = '\0';
 
     __asm__ volatile(
         "cli;"
@@ -217,6 +227,7 @@ static size_t TSC_get_frequency() {
 #if QEMU
     size_t freq = MSR_read(HV_X64_MSR_TSC_FREQUENCY);
 #else
+    //size_t freq = (cpuid(CPUID_CLOCK_FREQUENCY, 0, ebx) * cpuid(CPUID_CLOCK_FREQUENCY, 0, ecx)) / cpuid(CPUID_CLOCK_FREQUENCY, 0, eax);
     size_t freq = cpuid(CPUID_CLOCK_FREQUENCY, 0, eax) * 1000000;
 #endif
     return freq ? freq : 1;
@@ -252,12 +263,20 @@ static void ulprintf(const CHAR16* fmt, ...) {
 
 #if QEMU
     for (size_t i = 0; buf[i]; i++) {
-        outb(QEMU_STDOUT_PORT, buf[i]);
+        bootloader_log[bootloader_log_idx++] = buf[i];
     }
 #else
     buf[len] = L'\r';
     buf[len+1] = L'\n';
     uputs(buf);
+#endif
+}
+
+static void bootloader_log_flush() {
+#if QEMU
+    for (size_t i = 0; i < bootloader_log_idx; i++) {
+        outb(QEMU_STDOUT_PORT, bootloader_log[i]);
+    }
 #endif
 }
 

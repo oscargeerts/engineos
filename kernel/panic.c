@@ -23,5 +23,7 @@ __attribute__((noreturn)) void panic(const char* fmt, ...) {
     debug_log_registers(&gp_regs);
     debug_backtrace(&gp_regs);
 
+    debug_log_flush();
+
     all_die();
 }

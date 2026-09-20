@@ -3,6 +3,7 @@
 #include <stdarg.h>
 
 #include "debug.h"
+#include "kernel.h"
 #include "macros.h"
 #include "memory.h"
 #include "print.h"
@@ -15,6 +16,11 @@
 
 static void debug_log_header();
 static void debug_log_output(char chr);
+
+#if QEMU
+static __attribute__((noinit)) char debug_log_buf[PAGE_SIZE_2MB];
+static size_t debug_log_buf_idx = 0;
+#endif
 
 void debug_log_printf(const char* fmt, ...) {
     static char buf[MAX_KERNEL_PRINTF_LEN * 16] = {};
@@ -50,9 +56,22 @@ static void debug_log_header() {
 
 static void debug_log_output(char chr) {
 #if QEMU
-    outb(QEMU_STDOUT_PORT, chr);
+    debug_log_buf[debug_log_buf_idx++] = chr;
 #else
     kp_putc(chr);
+#endif
+}
+
+void debug_log_flush() {
+#if QEMU
+    char* boot_log = get_vaddr_kernel((paddr_t)boot_info.bootloader_log);
+    for (size_t i = 0; boot_log[i]; i++) {
+        outb(QEMU_STDOUT_PORT, boot_log[i]);
+    }
+
+    for (size_t i = 0; i < debug_log_buf_idx; i++) {
+        outb(QEMU_STDOUT_PORT, debug_log_buf[i]);
+    }
 #endif
 }
 

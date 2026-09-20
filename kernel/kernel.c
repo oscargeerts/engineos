@@ -33,7 +33,7 @@
 #include "../shell/shell.h"
 #include "../shell/shutils.h"
 
-static boot_info_t boot_info;
+boot_info_t boot_info;
 EFI_SYSTEM_TABLE* efi_system_table;
 
 __attribute__ ((noreturn)) void die() {
@@ -57,6 +57,7 @@ __attribute__ ((noreturn)) void reboot() {
 
 __attribute__ ((noreturn)) void shutdown() {
     kernel_log("SYSTEM: Shutting down.");
+    debug_log_flush();
 #if QEMU
     outw(QEMU_POWER_PORT, QEMU_SHUTDOWN);
 #else

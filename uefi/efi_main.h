@@ -143,6 +143,8 @@ typedef struct {
     size_t kernel_size;
     size_t kernel_loaded_size;
 
+    char* bootloader_log;
+
     void* font;
     size_t font_size;
 

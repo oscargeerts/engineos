@@ -20,5 +20,6 @@ struct stack_frame {
 };
 
 void debug_log_printf(const char* fmt, ...);
+void debug_log_flush();
 void debug_log_registers(gp_regs_t* gp_regs);
 void debug_backtrace(gp_regs_t* gp_regs);

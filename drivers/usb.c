@@ -245,7 +245,7 @@ static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* t
 
     kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
     spin_while_timeout_ms (event_ring_buf[event_ring.tail].control.trb_type != XHC_TRB_ID_COMMAND_COMPLETION_EVENT, 20) {
-        if (event_ring_buf[event_ring.tail].control.trb_type != 0) event_ring.tail++; 
+        if (event_ring_buf[event_ring.tail].control.trb_type != 0) event_ring.tail++;
     } error_if_timeout(return (xhc_command_completion_event_trb){}, "USB: Command failed due to timeout.");
 
     xhc_command_completion_event_trb* completion = (xhc_command_completion_event_trb*)event_ring_buf + event_ring.tail;

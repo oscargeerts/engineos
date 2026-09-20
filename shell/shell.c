@@ -333,7 +333,9 @@ static void sh_process_command(char* cmd) {
 int sh_main(void*) {
     kernel_log("Shell: Starting.");
 
+#if QEMU
     spin_while(!PS2_is_initialised || !ext4_is_initialised);
+#endif
 
     *keyboard.accept_keyboard_input = 1;
 
