@@ -17,7 +17,7 @@
     if (VMM_TRACE) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
 } while (0)
 
-static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, uint64_t phys_mem_size);
+static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t base, efi_mmap_t* memory_map, size_t num_frames);
 
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
@@ -81,27 +81,41 @@ paddr_t get_paddr(vaddr_t vaddr) {
     return frame + offset;
 }
 
-static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t vaddr, size_t num_frames) {
-    static __attribute__((aligned(PT_SIZE))) pt_entry_t pdpt[PT_ENTRIES];
+static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t base, efi_mmap_t* memory_map, size_t num_frames) {
+    static __attribute__((aligned(PT_SIZE))) pt_entry_t temp_pdpt[PT_ENTRIES];
 
-    kernel_log("VMM: Mapping physical memory starting at %x", vaddr);
+    kernel_log("VMM: Mapping physical memory starting at %x", base);
 
-    pml4t[vaddr.pml4] = (pt_entry_t){.addr = get_paddr_kernel(pdpt) >> 12, .p = 1, .rw = 1};
-
-    // Physical memory region
-    for (uint64_t i = 0; i < num_frames >> 18; i++) {
-        pdpt[i] = (pt_entry_t){.addr = i << 18, .p = 1, .rw = 1, .ps = 1};
+    // Temporarilly direct map all paddrs such that get_vaddr() works for the real mapping;
+    // will delete as soon as real mapping is done
+    pml4t[base.pml4] = (pt_entry_t){.addr = get_paddr_kernel((void*)temp_pdpt) >> 12, .p = 1, .rw = 1};
+    for (size_t i = 0; i < num_frames >> 18; i++) {
+        temp_pdpt[i] = (pt_entry_t){.addr = i << 18, .p = 1, .rw = 1, .ps = 1};
     }
+
+    // Map UEFI-specified regions to temporary offset
+    size_t min_mapped_addr = SIZE_MAX;
+    for (size_t i = 0; i < memory_map->num_entries; i++) {
+        EFI_MEMORY_DESCRIPTOR* curr_entry = get_vaddr((paddr_t)memory_map->entries) + memory_map->descriptor_size * i;
+        size_t region_size = curr_entry->NumberOfPages*PAGE_SIZE_4KB;
+        VMM_map_region(curr_entry->PhysicalStart, region_size, VMM_TEMP_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1});
+        min_mapped_addr = min(min_mapped_addr, curr_entry->PhysicalStart);
+    }
+    VMM_map_region(0, min_mapped_addr, VMM_TEMP_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1});
+
+    // Overwrite temporary mapping with permanent
+    pml4t[PT_ENTRIES/2] = pml4t[3*PT_ENTRIES/4];
+    pml4t[3*PT_ENTRIES/4] = (pt_entry_t){};
+    PMM_free_frames(get_paddr_kernel(temp_pdpt), 1);
 }
 
-int VMM_initialise() {
+int VMM_initialise(efi_mmap_t* memory_map) {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t kernel_pml4t[PT_ENTRIES];
     static __attribute__((aligned(PT_SIZE))) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
 
     kernel_log("VMM: Initialising...");
 
-    pt_entry_t* pml4t;
-    __asm__ volatile("mov %0, cr3" : "=r"(pml4t));
+    pt_entry_t* pml4t = (void*)get_cr3();
 
     // Move page tables from low virtual memory to higher half
     vaddr_t kernel_base = {.raw = VMM_KERNEL_BASE_ADDR};
@@ -111,12 +125,11 @@ int VMM_initialise() {
     init_kernel_pdpt[PT_ENTRIES - 1] = pdpt[PT_ENTRIES - 1];
     kernel_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_kernel(init_kernel_pdpt) >> 12, .p = 1, .rw = 1};
 
+    set_cr3(get_paddr_kernel(kernel_pml4t));
+
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    VMM_remap_phys_mem(kernel_pml4t, VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
-
-    // Load new page tables
-    __asm__ volatile("mov cr3, %0" :: "r"(get_paddr_kernel(kernel_pml4t)));
+    VMM_remap_phys_mem(kernel_pml4t, VMM_PHYS_MEM_BASE, memory_map, PMM_get_state().total_frames);
 
     kernel_log("VMM: Initialised.");
     return 0;

@@ -13,6 +13,7 @@
 
 #define USER_PHYS_MAP_BASE 0x400000000000ul
 #define VMM_PHYS_MEM_BASE 0xffff800000000000ul
+#define VMM_TEMP_PHYS_MEM_BASE 0xffffc00000000000ul
 #define VMM_FRAMEBUFFER_BASE 0xffffffff00000000ul
 #define VMM_KERNEL_BASE_ADDR 0xffffffff80000000ul
 
@@ -122,7 +123,7 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
 
 paddr_t get_paddr(vaddr_t vaddr);
 
-int VMM_initialise();
+int VMM_initialise(efi_mmap_t* memory_map);
 
 pt_entry_t* VMM_alloc_pml4t();
 

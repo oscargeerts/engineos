@@ -109,7 +109,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     boot_info_t boot_info;
     boot_info.TSC_base = TSC_base;
-    boot_info.TSC_freqneucy = TSC_get_frequency();
+    boot_info.TSC_freqneucy = TSC_frequency;
     boot_info.system_table = system_table;
     boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
     boot_info.bootloader_log = bootloader_log;

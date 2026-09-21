@@ -12,6 +12,7 @@
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/pci.h"
+#include "../../kernel/sched.h"
 
 static int ACPI_get_RSDP();
 static int ACPI_get_XSDT();
