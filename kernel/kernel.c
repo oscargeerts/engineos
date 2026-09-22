@@ -42,11 +42,6 @@ __attribute__ ((noreturn)) void die() {
     unreachable();
 }
 
-__attribute__((noreturn)) void all_die() {
-    lapic_broadcast_ipi(AP_DIE_VECTOR);
-    die();
-}
-
 __attribute__ ((noreturn)) void reboot() {
     kernel_log("SYSTEM: Rebooting.");
 
@@ -85,7 +80,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     IDT_initialise();
 
     PMM_initialise(&boot_info);
-    VMM_initialise(get_vaddr((paddr_t)&boot_info.memory_map));
+    VMM_initialise(&boot_info);
 
     VMM_map_page(get_paddr_kernel(init_stack), PROC_KERNEL_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1}, PAGE_SIZE_4KB);
     set_stack(PROC_KERNEL_STACK_BASE + PAGE_SIZE_4KB);

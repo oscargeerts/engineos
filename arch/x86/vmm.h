@@ -123,7 +123,7 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
 
 paddr_t get_paddr(vaddr_t vaddr);
 
-int VMM_initialise(efi_mmap_t* memory_map);
+int VMM_initialise(boot_info_t* boot_info);
 
 pt_entry_t* VMM_alloc_pml4t();
 

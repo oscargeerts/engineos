@@ -2,16 +2,17 @@
 #include <stdarg.h>
 
 #include "panic.h"
-
 #include "debug.h"
 #include "kernel.h"
 #include "macros.h"
 #include "print.h"
 
+#include "../arch/x86/apic.h"
+
 __attribute__((noreturn)) void panic(const char* fmt, ...) {
     static char print_buf[MAX_KERNEL_PRINTF_LEN];
-
     static gp_regs_t gp_regs;
+
     for_all_gp_regs(mov_gp_reg_to_struct_member);
 
     va_list args;
@@ -25,5 +26,6 @@ __attribute__((noreturn)) void panic(const char* fmt, ...) {
 
     debug_log_flush();
 
-    all_die();
+    lapic_broadcast_ipi(AP_DIE_VECTOR, DEST_ALL_NON_SELF);
+    die();
 }

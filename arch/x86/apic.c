@@ -78,7 +78,7 @@ int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics) {
     }
 
     paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
-    lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_NON_BSP, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
+    lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, sipi.raw);
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
@@ -90,8 +90,8 @@ void lapic_send_ipi(size_t lapic_id, uint8_t vector) {
     x2apic_write(icr, ipi.raw);
 }
 
-void lapic_broadcast_ipi(uint8_t vector) {
-    lapic_icr_t ipi = {.vector = vector, .dest_type = DEST_ALL, .init_deassert = NO_DEASSERT};
+void lapic_broadcast_ipi(uint8_t vector, lapic_dest_t dest) {
+    lapic_icr_t ipi = {.vector = vector, .dest_type = dest, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, ipi.raw);
 }
 

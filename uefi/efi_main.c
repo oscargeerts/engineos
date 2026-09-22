@@ -46,7 +46,7 @@
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
 
-static __attribute__((naked)) void efi_set_control_registers();
+static inline __attribute__((always_inline)) void efi_set_control_registers();
 static void efi_map_high_2gb();
 
 void* memset(void* s, int c, size_t n);
@@ -102,6 +102,8 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     system_table = s_table;
 
     system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, 1, (paddr_t*)&bootloader_log);
+    memset(bootloader_log, 0, PAGE_SIZE_4KB);
+
     uefi_log("UEFI: Initialised control registers, log buffer, and Boot TSC.");
 
     EFI_FILE_HANDLE esp_root;
@@ -117,8 +119,6 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     boot_info.display_edid = efi_get_display_edid(&boot_info.display_edid_size);
     boot_info.gop_mode = efi_get_gop_mode(boot_info.display_edid);
 
-    esp_root->Close(esp_root);
-
     boot_info.memory_map = efi_handoff();
 
     efi_update_virtual_address_map(&boot_info.memory_map);
@@ -127,20 +127,16 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     void* kernel_entry = elf_load_kernel(boot_info.kernel, &boot_info.kernel_loaded_size);
 
-    bootloader_log[bootloader_log_idx] = '\0';
-
     __asm__ volatile(
         "cli;"
-        "mov rdi, %0;"
-        "mov rax, %1;"
         "jmp rax;"
-        :: "r"(&boot_info), "m"(kernel_entry)
+        :: "D"(&boot_info), "a"(kernel_entry)
     );
 
     unreachable();
 }
 
-static __attribute__((naked)) void efi_set_control_registers() {
+static inline __attribute__((always_inline)) void efi_set_control_registers() {
     __asm__ volatile(
         // Enable PGE, FSGSBASE, PCID, and SSE/AVX exceptions
         "mov rax, cr4;"
@@ -165,8 +161,6 @@ static __attribute__((naked)) void efi_set_control_registers() {
         "xgetbv;"
         "or al, 6;"
         "xsetbv;"
-
-        "ret"
     );
 }
 
@@ -177,14 +171,13 @@ static void efi_map_high_2gb() {
     high_mem_pdpt[PT_ENTRIES - 2] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = (0) >> 12};
     high_mem_pdpt[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = (PAGE_SIZE_1GB) >> 12};
 
-    pt_entry_t* uefi_pml4t;
-    __asm__ volatile("mov %0, cr3" : "=r"(uefi_pml4t));
+    pt_entry_t* uefi_pml4t = (void*)get_cr3();
 
     // We can't place the PDPT at uefi_pml4t[511] as UEFI places its PML4T in read-only pages.
     memmove(pml4t, uefi_pml4t, sizeof(pml4t));
     pml4t[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .addr = (size_t)high_mem_pdpt >> 12};
 
-    __asm__ volatile("mov cr3, %0" :: "r"(pml4t));
+    set_cr3((paddr_t)pml4t);
 }
 
 void* memset(void* s, int c, size_t n){
@@ -227,7 +220,6 @@ static size_t TSC_get_frequency() {
 #if QEMU
     size_t freq = MSR_read(HV_X64_MSR_TSC_FREQUENCY);
 #else
-    //size_t freq = (cpuid(CPUID_CLOCK_FREQUENCY, 0, ebx) * cpuid(CPUID_CLOCK_FREQUENCY, 0, ecx)) / cpuid(CPUID_CLOCK_FREQUENCY, 0, eax);
     size_t freq = cpuid(CPUID_CLOCK_FREQUENCY, 0, eax) * 1000000;
 #endif
     return freq ? freq : 1;
@@ -375,6 +367,9 @@ static void efi_open_esp(EFI_FILE_HANDLE* esp_root) {
 }
 
 static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* file_size) {
+    // Static buffer is fine due to hardcoded file paths
+    static char file_info_buf[PAGE_SIZE_4KB];
+
     EFI_STATUS status;
 
     EFI_FILE_HANDLE file;
@@ -382,16 +377,12 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
     panicif(EFI_ERROR(status), "UEFI: Fatal: Open failed with status = %x", status);
 
     EFI_GUID fi_guid = EFI_FILE_INFO_ID;
-    size_t file_info_size = 0;
-    status = file->GetInfo(file, &fi_guid, &file_info_size, NULL);
-    panicif(status != EFI_BUFFER_TOO_SMALL, "UEFI: Fatal: GetInfo failed with status = %x", status);
-
-    EFI_FILE_INFO* file_info;
-    status = system_table->BootServices->AllocatePool(EfiBootServicesData, file_info_size, (void**)&file_info);
-    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
+    EFI_FILE_INFO* file_info = (void*)file_info_buf;
+    size_t file_info_size = PAGE_SIZE_4KB;
 
     status = file->GetInfo(file, &fi_guid, &file_info_size, file_info);
     panicif(EFI_ERROR(status), "UEFI: Fatal: GetInfo failed with status = %x", status);
+
     *file_size = file_info->FileSize;
 
     paddr_t file_buf = 0x7fffffff;
@@ -402,35 +393,12 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
     status = file->Read(file, &file_info->FileSize, (void*)file_buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: Read failed with status = %x", status);
 
-    status = system_table->BootServices->FreePool(file_info);
-    panicif(EFI_ERROR(status), "UEFI: Fatal: FreePool failed with status = %x", status);
-    status = file->Close(file);
-    panicif(EFI_ERROR(status), "UEFI: Fatal: Close failed with status = %x", status);
-
     uefi_log("UEFI: Read EFI:%s to %x", path, file_buf);
-
     return (void*)file_buf;
 }
 
-static void efi_print_gop_modes(EFI_GRAPHICS_OUTPUT_PROTOCOL* gop) {
-    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* mode_info;
-    size_t mode_info_size = sizeof(*mode_info);
-    uint32_t num_modes = gop->Mode->MaxMode;
-
-    for (uint32_t i = 0; i < num_modes; i++) {
-        gop->QueryMode(gop, i, &mode_info_size, &mode_info);
-        uefi_log("[%d %dx%d (%d %d)] ",
-            i,
-            mode_info->HorizontalResolution,
-            mode_info->VerticalResolution,
-            mode_info->PixelFormat,
-            mode_info->PixelsPerScanLine
-        );
-    }
-    for(;;);
-}
-
 static edid_t* efi_get_display_edid(size_t* edid_size) {
+#if !QEMU
     EFI_STATUS status;
 
     EFI_HANDLE* gop_handles;
@@ -450,7 +418,10 @@ static edid_t* efi_get_display_edid(size_t* edid_size) {
         return (edid_t*)edid->Edid;
     }
 
-    uefi_log("UEFI: Display EDID not available. (QEMU?)");
+    uefi_log("UEFI: Display EDID not found.");
+#else
+    (void)edid_size;
+#endif
     return NULL;
 }
 
@@ -512,22 +483,19 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(edid_t* display_edid)
 
 static efi_mmap_t efi_handoff() {
     EFI_STATUS status;
-    EFI_MEMORY_DESCRIPTOR* memory_map_entries;
+
     size_t memory_map_size = 0, map_key = 0;
     uint64_t descriptor_size = 0;
     uint32_t descriptor_version = 0;
-
     status = system_table->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
     panicif(status != EFI_BUFFER_TOO_SMALL, "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
 
-    do {
-        memory_map_size *= 2;
+    EFI_MEMORY_DESCRIPTOR* memory_map_entries;
+    status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map_entries);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
-        status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map_entries);
-        panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
-
-        status = system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
-    } while (EFI_ERROR(status));
+    status = system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
 
     status = system_table->BootServices->ExitBootServices(system_table, map_key);
     panicif(EFI_ERROR(status), "UEFI: Fatal: ExitBootServices failed with status = %x", status);
