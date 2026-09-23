@@ -58,7 +58,7 @@ static void ap_load_info(size_t num_lapics) {
     ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
 }
 
-int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics) {
+int lapics_initialise(void* base, size_t num_lapics) {
     kernel_log("APIC: Initialising %d Local APICs...", num_lapics);
 
     lapic_regs = base;
@@ -69,13 +69,8 @@ int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics) {
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 
-    size_t bsp_lapic_id = lapic_id();
-    for (size_t i = 0; i < num_lapics; i++) {
-        if (unlikely(lapic_ids[i] == bsp_lapic_id)) continue;
-
-        lapic_icr_t init_ipi = {.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT, .ap_id = lapic_ids[i]};
-        x2apic_write(icr, init_ipi.raw);
-    }
+    lapic_icr_t init_ipi = {.dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
+    x2apic_write(icr, init_ipi.raw);
 
     paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
     lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};

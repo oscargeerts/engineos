@@ -151,7 +151,7 @@ static inline bool is_bsp() {
 
 void __attribute__((noreturn)) ap_start();
 
-int lapics_initialise(void* base, uint8_t* lapic_ids, size_t num_lapics);
+int lapics_initialise(void* base, size_t num_lapics);
 
 void lapic_send_ipi(size_t lapic_id, uint8_t vector);
 void lapic_broadcast_ipi(uint8_t vector, lapic_dest_t dest);

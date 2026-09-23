@@ -62,7 +62,6 @@ static int ACPI_get_XSDT() {
 static int ACPI_parse_MADT() {
     kernel_log("ACPI: Parsing MADT...");
 
-    uint8_t lapic_ids[ACPI_MAX_CPUS] = {};
     size_t num_lapics = 0;
 
     acpi_madt_field_hdr_t* start = (void*)(madt + 1);
@@ -70,8 +69,7 @@ static int ACPI_parse_MADT() {
     for (acpi_madt_field_hdr_t* curr = start; curr < end; curr = (void*)curr + curr->len) {
         switch (curr->type) {
             case MADT_ENTRY_LAPIC:
-                acpi_madt_lapic_t* curr_lapic = (void*)curr;
-                lapic_ids[num_lapics++] = curr_lapic->apic_id;
+                num_lapics++;
                 break;
             case MADT_ENTRY_IOAPIC:
                 acpi_madt_ioapic_t* curr_ioapic = (void*)curr;
@@ -91,7 +89,7 @@ static int ACPI_parse_MADT() {
         }
     }
 
-    lapics_initialise(get_vaddr(madt->lapic_paddr), lapic_ids, num_lapics);
+    lapics_initialise(get_vaddr(madt->lapic_paddr), num_lapics);
 
     return 0;
 }

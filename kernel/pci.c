@@ -17,10 +17,11 @@
 #include "../drivers/nvidia_experimental.h"
 #include "../drivers/usb.h"
 
-static void* PCIe_mmio_base = NULL;
+static volatile void* PCIe_mmio_base = NULL;
 
 static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint32_t val);
 
+static void PCI_get_device_bar(pci_bar_info_t* bar_info, uint8_t bus, uint8_t dev, size_t offset);
 static void* PCI_map_device_bars(uint8_t bus, uint8_t dev);
 static int PCI_initialise_device(pci_device_init_args_t* args);
 
@@ -45,12 +46,12 @@ int PCIe_load_mmio_regions(sdt_hdr_t* mcfg) {
 }
 
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
-    uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    volatile uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     return *addr;
 }
 
 static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint32_t val) {
-    uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    volatile uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     *addr = val;
 }
 
@@ -62,40 +63,48 @@ uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & ~(0xff);
 }
 
+static void PCI_get_device_bar(pci_bar_info_t* bar_info, uint8_t bus, uint8_t dev, size_t offset) {
+    pci_bar_t bar;
+
+    bar.raw = PCI_read_at_offset(bus, dev, 0, offset);
+    if (bar.raw == 0) return;
+    if (bar.type != PCI_BAR_MEM) return;
+    bool is_64bit = bar.mb_type == PCI_MB_TYPE_64BIT;
+
+    // Write to BAR to retrieve size
+    PCI_write_at_offset(bus, dev, 0, offset, -1);
+
+    paddr_t base = bar.mb_addr << 4;
+    size_t size = -(PCI_read_at_offset(bus, dev, 0, offset) & PCI_BAR_ADDR_MASK);
+
+    // If 64-bit BAR, combine with high 32 bits
+    if (is_64bit) {
+        size_t next_offset = offset + sizeof(uint32_t);
+        base += (size_t)PCI_read_at_offset(bus, dev, 0, next_offset) << 32;
+
+        PCI_write_at_offset(bus, dev, 0, next_offset, -1);
+        size += (size_t)(~PCI_read_at_offset(bus, dev, 0, next_offset)) << 32;
+        PCI_write_at_offset(bus, dev, 0, next_offset, base >> 32);
+    }
+
+    // Restore BAR
+    PCI_write_at_offset(bus, dev, 0, offset, bar.raw);
+
+    *bar_info = (pci_bar_info_t){.bar = bar, .base = base, .size = size};
+}
+
 static void* PCI_map_device_bars(uint8_t bus, uint8_t dev) {
-    pci_bar_info_t bars[PCI_MAX_BARS];
+    pci_bar_info_t bars[PCI_MAX_BARS] = {};
 
     for (size_t i = 0; i < PCI_MAX_BARS; i++) {
         size_t bar_offset = PCI_BAR0_OFFSET + i * sizeof(uint32_t);
-        bars[i].bar.raw = PCI_read_at_offset(bus, dev, 0, bar_offset);
 
-        // Write to BAR to retrieve size
-        PCI_write_at_offset(bus, dev, 0, bar_offset, -1);
+        PCI_get_device_bar(bars + i, bus, dev, bar_offset);
+        if (bars[i].base == PADDR_NULL) continue;
 
-        errorif(bars[i].bar.type != PCI_BAR_MEM, return NULL, "PCI: Non-memory BAR found.");
-        if (bars[i].bar.mb_type != PCI_MB_TYPE_64BIT) bars[i].base = bars[i].bar.raw;
-        else bars[i].base = bars[i].bar.raw & PCI_BAR_ADDR_MASK;
+        VMM_map_region(bars[i].base, bars[i].size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
 
-        if (bars[i].bar.mb_type == PCI_MB_TYPE_64BIT) {spin_while (PCI_read_at_offset(bus, dev, 0, bar_offset) == -1u);}
-        bars[i].size = -(PCI_read_at_offset(bus, dev, 0, bar_offset) & PCI_BAR_ADDR_MASK);
-
-        // Restore BAR
-        PCI_write_at_offset(bus, dev, 0, bar_offset, bars[i].bar.raw);
-    }
-
-    for (size_t i = 0; i < PCI_MAX_BARS; i++) {
-        paddr_t base = bars[i].base;
-        size_t size = bars[i].size;
-
-        // If BAR is lower half of 64 bit BAR, add higher bits of base and skip the higher BAR
-        if (bars[i].bar.mb_type == PCI_MB_TYPE_64BIT) {
-            base |= ((size_t)bars[i+1].bar.raw << 32);
-            bars[i].base = base;
-            i++;
-        }
-
-        if (base == PADDR_NULL) continue;
-        VMM_map_region(base, size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+        if (bars[i].bar.mb_type == PCI_MB_TYPE_64BIT) i++; // 64 bit BAR; don't re-read the high 32 bits
     }
 
     paddr_t device_base_addr = bars[0].base;

@@ -3,7 +3,6 @@
 #include "idt.h"
 #include "apic.h"
 #include "gdt.h"
-#include "registers.h"
 #include "vmm.h"
 
 #include "../../kernel/kernel.h"
