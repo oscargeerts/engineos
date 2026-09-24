@@ -22,39 +22,38 @@ void __attribute__((noreturn)) sched_wait() {
 }
 
 int sched_run_kernel_task() {
-    kernel_task_sig_t function;
-    uint8_t args_copy[MAX_KERNEL_TASK_ARGS_SIZE];
-    void* call_args = args_copy;
+    kernel_task_t task;
+    int ret = -1;
 
     thread_locked (__ATOMIC_RELAXED) {
-        ap_waiting_bitfield &= ~(1 << lapic_id());
-
-        function = kernel_task.function;
-
-        panicif(kernel_task.args_size >= MAX_KERNEL_TASK_ARGS_SIZE, "Kernel task argument size too large.");
-        memcpy(args_copy, kernel_task.args, kernel_task.args_size);
-
-        // If args_size is zero, we're passing a pointer to be taken by value
-        if (kernel_task.args_size == 0) call_args = kernel_task.args;
-
-        kernel_task = (kernel_task_t){};
+        spin_while(unlikely(!kernel_task.task_ready));
+        task = kernel_task;
+        kernel_task.task_ready = 0;
     }
 
-    if (function == NULL) return -1;
-    kernel_log("SCHED: Starting kernel task %x", function);
-    return function(call_args);
+    errorif(task.function == NULL, goto done, "SCHED: Invalid kernel task.");
+
+    kernel_log("SCHED: Starting kernel task %x", task.function);
+    ret = task.function(task.args);
+done:
+    if (task.args_size) VMM_free_pages_kernelmode(task.args, num_pages(task.args_size));
+    return ret;
 }
 
 int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size) {
+    // If args_size is zero, we're passing a pointer to be taken by value
+    void* args_copy = !args_size ? args : VMM_alloc_pages_kernelmode(num_pages(args_size), PAGE_SIZE_4KB);
+    memcpy(args_copy, args, args_size);
+
     thread_locked (__ATOMIC_RELAXED) {
         spin_while (kernel_task.task_ready);
-        kernel_task = (kernel_task_t){.task_ready = 1, .function = task, .args = args, .args_size = args_size};
+        kernel_task = (kernel_task_t){.task_ready = 1, .function = task, .args = args_copy, .args_size = args_size};
 
         spin_while (!ap_waiting_bitfield);
         size_t next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;
 
-        spin_while (ap_waiting_bitfield >> next_ap & 1) lapic_send_ipi(next_ap, SCHED_WAKEUP_VECTOR);
-        spin_while (kernel_task.task_ready);
+        lapic_send_ipi(next_ap, SCHED_WAKEUP_VECTOR);
+        ap_waiting_bitfield &= ~(1 << next_ap);
     }
 
     return 0;

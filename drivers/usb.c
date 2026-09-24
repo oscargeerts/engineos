@@ -32,6 +32,8 @@ static void xhc_eoi(uint16_t vector);
 static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* trb);
 static int xhc_enable_slot(size_t port);
 
+bool xhc_is_initialised = false;
+
 static volatile void* xhc_base_addr = NULL;
 static volatile xhc_caps_regs_t* xhc_cap_regs = NULL;
 static volatile xhc_opp_regs_t* xhc_opp_regs = NULL;
@@ -332,5 +334,6 @@ int xhc_initialise(void* base) {
     xhc_initialise_devices();
 
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
+    xhc_is_initialised = true;
     return 0;
 }

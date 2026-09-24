@@ -121,8 +121,8 @@ static int nvme_identify_controller() {
 static int nvme_create_io_queue_pair(nvme_submq_t** subm, nvme_compq_t** comp) {
     static uint32_t queue_id = 1;
 
-    void* subm_addr = VMM_alloc_pages_kernelmode(NVME_PAGE_SIZE / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
-    void* comp_addr = VMM_alloc_pages_kernelmode(NVME_PAGE_SIZE / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    void* subm_addr = VMM_alloc_pages_kernelmode(num_pages(NVME_PAGE_SIZE), PAGE_SIZE_4KB);
+    void* comp_addr = VMM_alloc_pages_kernelmode(num_pages(NVME_PAGE_SIZE), PAGE_SIZE_4KB);
     memset(subm_addr, 0, PAGE_SIZE_4KB);
     memset(comp_addr, 0, PAGE_SIZE_4KB);
     *subm = subm_addr + PAGE_SIZE_4KB - sizeof(nvme_submq_t);
@@ -151,10 +151,10 @@ static int nvme_create_io_queue_pair(nvme_submq_t** subm, nvme_compq_t** comp) {
 
 int nvme_read(void* buf, size_t lba, size_t sectors) {
     size_t num_cmds = uint_div_ceil(sectors, max_transfer_sectors);
-    size_t cmd_recipt_pages = uint_div_ceil(num_cmds*sizeof(nvme_cmd_recipt_t), PAGE_SIZE_4KB);
+    size_t cmd_recipt_pages = num_pages(num_cmds*sizeof(nvme_cmd_recipt_t));
     nvme_cmd_recipt_t* cmd_recipts = VMM_alloc_pages_kernelmode(cmd_recipt_pages, PAGE_SIZE_4KB);
 
-    void* prp_lists = VMM_alloc_pages_kernelmode(num_cmds * NVME_PAGE_SIZE / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    void* prp_lists = VMM_alloc_pages_kernelmode(num_pages(num_cmds * NVME_PAGE_SIZE), PAGE_SIZE_4KB);
 
     for (size_t i = 0; i < num_cmds; i++) {
         void* curr_buf = buf + i * max_transfer_sectors * NVME_SECTOR_SIZE;
@@ -173,8 +173,8 @@ int nvme_read(void* buf, size_t lba, size_t sectors) {
     }
 
     spin_while(!nvme_all_cmds_done(io_compq, cmd_recipts, num_cmds));
-    VMM_free_pages_kernelmode(prp_lists, num_cmds * NVME_PAGE_SIZE / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
-    VMM_free_pages_kernelmode(cmd_recipts, cmd_recipt_pages, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(prp_lists, num_pages(num_cmds * NVME_PAGE_SIZE));
+    VMM_free_pages_kernelmode(cmd_recipts, cmd_recipt_pages);
 
     int status = nvme_accept_all_completions(io_compq, cmd_recipts, num_cmds);
     errorif(status == -1, return -1, "NVMe: Failed to read %d sectors at LBA %d to %x.", sectors, lba, buf);

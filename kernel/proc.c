@@ -100,14 +100,14 @@ static char** proc_populate_argv(pcb_t* pcb, int argc, char** argv) {
 }
 
 static void proc_free_pcb(pcb_t* pcb) {
-    VMM_free_pages_kernelmode(pcb->proc_code, pcb->proc_code_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
-    VMM_free_pages_kernelmode(pcb->proc_stack, pcb->proc_stack_size/PAGE_SIZE_2MB, PAGE_SIZE_2MB);
-    VMM_free_pages_kernelmode(pcb->proc_kernel_stack, pcb->proc_kernel_stack_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
-    VMM_free_pages_kernelmode(pcb->proc_allocations, pcb->proc_allocations_size/PAGE_SIZE_4KB, PAGE_SIZE_4KB);
-    VMM_free_pages_kernelmode(pcb->pml4t, 1, PAGE_SIZE_4KB);
-    VMM_free_pages_kernelmode(pcb->xsaves_buf, 1, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(pcb->proc_code, num_pages(pcb->proc_code_size));
+    VMM_free_pages_kernelmode(pcb->proc_stack, num_pages(pcb->proc_stack_size));
+    VMM_free_pages_kernelmode(pcb->proc_kernel_stack, num_pages(pcb->proc_kernel_stack_size));
+    VMM_free_pages_kernelmode(pcb->proc_allocations, num_pages(pcb->proc_allocations_size));
+    VMM_free_pages_kernelmode(pcb->pml4t, 1);
+    VMM_free_pages_kernelmode(pcb->xsaves_buf, 1);
 
-    VMM_free_pages_kernelmode(pcb, 1, PAGE_SIZE_4KB);
+    VMM_free_pages_kernelmode(pcb, 1);
 }
 
 static void proc_free(pcb_t* pcb) {

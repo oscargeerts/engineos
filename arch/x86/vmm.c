@@ -289,9 +289,9 @@ void* VMM_alloc_pages(size_t n, page_size_t size) {
     return VMM_alloc_pages_kernelmode(n, size);
 }
 
-void VMM_free_pages(vaddr_t base, size_t n, page_size_t size) {
-    if (curr_proc->pid) return VMM_free_pages_usermode(base, n * size / FRAME_SIZE);
-    return VMM_free_pages_kernelmode(base, n, size);
+void VMM_free_pages(vaddr_t base, size_t n) {
+    if (curr_proc->pid) return VMM_free_pages_usermode(base, n * PAGE_SIZE_4KB / FRAME_SIZE);
+    return VMM_free_pages_kernelmode(base, n);
 }
 
 __attribute__((alloc_size(1, 2), alloc_align(2)))
@@ -318,8 +318,8 @@ void* VMM_alloc_pages_usermode(size_t n) {
     return get_vaddr_user(base);
 }
 
-void VMM_free_pages_kernelmode(vaddr_t base, size_t n, page_size_t size) {
-    PMM_free_frames(get_paddr_direct(base), n * size / FRAME_SIZE);
+void VMM_free_pages_kernelmode(vaddr_t base, size_t n) {
+    PMM_free_frames(get_paddr_direct(base), n*PAGE_SIZE_4KB / FRAME_SIZE);
 }
 
 void VMM_free_pages_usermode(vaddr_t base, size_t n) {

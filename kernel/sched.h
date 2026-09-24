@@ -6,8 +6,6 @@
 
 #define SCHED_WAKEUP_VECTOR 0xfd
 
-#define MAX_KERNEL_TASK_ARGS_SIZE 256
-
 typedef int (*kernel_task_sig_t)(void*);
 
 typedef struct {

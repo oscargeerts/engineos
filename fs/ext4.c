@@ -60,7 +60,7 @@ int ext4_initialise(void*) {
     kernel_log("EXT4: Set active partition to LBA %d", ROOTFS_PARTITION_LBA);
     partition_lba = ROOTFS_PARTITION_LBA;
 
-    inode_table = VMM_alloc_pages((superblock.num_inodes * sizeof(ext4_inode_t)) / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    inode_table = VMM_alloc_pages(num_pages(superblock.num_inodes * sizeof(ext4_inode_t)), PAGE_SIZE_4KB);
     ext4_load_inode_table();
 
     ext4_is_initialised = true;
@@ -156,7 +156,7 @@ static size_t ext4_inode_from_path(const char* path) {
     }
 
     kernel_log("EXT4: \"%s\" identified as inode %d", path, curr_inode);
-    VMM_free_pages(directory_buf, 1, PAGE_SIZE_4KB);
+    VMM_free_pages(directory_buf, 1);
     return curr_inode;
 }
 
@@ -245,6 +245,6 @@ int ext4_list_directory_contents(const char* path) {
 }
 
 void ext4_close_file(FILE* file) {
-    VMM_free_pages(file->buf, file->frames, PAGE_SIZE_4KB);
-    VMM_free_pages(file, 1, PAGE_SIZE_4KB);
+    VMM_free_pages(file->buf, file->frames);
+    VMM_free_pages(file, num_pages(sizeof(FILE)));
 }

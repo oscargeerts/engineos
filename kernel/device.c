@@ -14,14 +14,14 @@ void** map_device(dev_section_t* sections, size_t num_sections, void** members, 
 
     // Map each required section with appropriate permission flags.
     for (size_t i = 0; i < num_sections; i++) {
-        VMM_map_region(sections[i].base, sections[i].num_pages * PAGE_SIZE_4KB, USER_PHYS_MAP_BASE, sections[i].flags);
+        VMM_map_region(sections[i].base, sections[i].size, USER_PHYS_MAP_BASE, sections[i].flags);
     }
 
     // Assemble return struct and convert all pointers to reside within usermode-accessible regions.
-    void** ret = VMM_alloc_pages_usermode(ret_size / FRAME_SIZE + !!(ret_size % FRAME_SIZE));
+    void** ret = VMM_alloc_pages_usermode(num_pages(ret_size));
     size_t num_members = ret_size / sizeof(void*);
     for (size_t i = 0; i < num_members; i++) {
-        ret[i] = CONVERT_PTR_TO_USER(members[i]);
+        ret[i] = convert_ptr_to_user(members[i]);
     }
 
     return ret;
@@ -30,9 +30,9 @@ void** map_device(dev_section_t* sections, size_t num_sections, void** members, 
 void unmap_device(void** device, size_t device_size, dev_section_t* sections, size_t num_sections) {
     kernel_log("DEVICE: Unmapping device and %d sections.", num_sections);
 
-    VMM_free_pages_usermode(device, device_size / FRAME_SIZE + !!(device_size % FRAME_SIZE));
+    VMM_free_pages_usermode(device, num_pages(device_size));
 
     for (size_t i = 0; i < num_sections; i++) {
-        VMM_unmap_region(sections[i].base + USER_PHYS_MAP_BASE, sections[i].num_pages * FRAME_SIZE);
+        VMM_unmap_region(sections[i].base + USER_PHYS_MAP_BASE, sections[i].size);
     }
 }

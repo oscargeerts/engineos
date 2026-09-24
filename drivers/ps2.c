@@ -205,17 +205,17 @@ static void keyboard_enqueue(uint8_t key) {
 keyboard_t* map_dev_keyboard() {
     sections[0] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_text),
-        .num_pages = ((size_t)&__stop_dev_keyboard_text - (size_t)&__start_dev_keyboard_text) / PAGE_SIZE_4KB,
+        .size = (size_t)&__stop_dev_keyboard_text - (size_t)&__start_dev_keyboard_text,
         .flags = (pt_entry_t){.p = 1, .us = 1},
     };
     sections[1] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_data),
-        .num_pages = ((size_t)&__stop_dev_keyboard_data - (size_t)&__start_dev_keyboard_data) / PAGE_SIZE_4KB,
+        .size = (size_t)&__stop_dev_keyboard_data - (size_t)&__start_dev_keyboard_data,
         .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
     };
     sections[2] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_rodata),
-        .num_pages = ((size_t)&__stop_dev_keyboard_rodata - (size_t)&__start_dev_keyboard_rodata) / PAGE_SIZE_4KB,
+        .size = (size_t)&__stop_dev_keyboard_rodata - (size_t)&__start_dev_keyboard_rodata,
         .flags = (pt_entry_t){.p = 1, .us = 1},
     };
 

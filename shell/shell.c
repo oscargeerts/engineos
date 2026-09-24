@@ -17,6 +17,7 @@
 #include "../arch/x86/vmm.h"
 
 #include "../drivers/ps2.h"
+#include "../drivers/usb.h"
 
 #include "../fs/ext4.h"
 
@@ -334,14 +335,14 @@ int sh_main(void*) {
     kernel_log("Shell: Starting.");
 
 #if QEMU
-    spin_while(!PS2_is_initialised || !ext4_is_initialised);
+    spin_while(!PS2_is_initialised || !ext4_is_initialised || !xhc_is_initialised);
 #endif
 
     *keyboard.accept_keyboard_input = 1;
 
-    vterm_buf = VMM_alloc_pages((VTERM_BUF_SIZE + VTERM_PADDING) / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    vterm_buf = VMM_alloc_pages(num_pages(VTERM_BUF_SIZE + VTERM_PADDING), PAGE_SIZE_4KB);
     memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);
-    cmd_history = VMM_alloc_pages((MAX_CMD_LEN * MAX_CMD_HISTORY) / PAGE_SIZE_4KB, PAGE_SIZE_4KB);
+    cmd_history = VMM_alloc_pages(num_pages(MAX_CMD_LEN * MAX_CMD_HISTORY), PAGE_SIZE_4KB);
     memset(cmd_history, 0, MAX_CMD_LEN * MAX_CMD_HISTORY);
 
     sh_set_wd("/");

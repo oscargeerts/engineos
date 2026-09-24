@@ -561,4 +561,6 @@ typedef struct {
     };
 } xhc_trb_ring_t;
 
+extern bool xhc_is_initialised;
+
 int xhc_initialise(void* base);

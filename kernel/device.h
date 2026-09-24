@@ -4,11 +4,9 @@
 
 #include "../arch/x86/vmm.h"
 
-#define CONVERT_PTR_TO_USER(ptr) (ptr - VMM_KERNEL_BASE_ADDR + USER_PHYS_MAP_BASE)
-
 typedef struct {
     paddr_t base;
-    size_t num_pages;
+    size_t size;
 
     pt_entry_t flags;
 } dev_section_t;

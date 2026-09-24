@@ -55,22 +55,22 @@ void tty_initialise(boot_info_t* boot_info) {
 tty_t* map_dev_tty(display_t* dp) {
     sections[0] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_tty_text),
-        .num_pages = ((size_t)&__stop_dev_tty_text - (size_t)&__start_dev_tty_text) / PAGE_SIZE_4KB,
+        .size = (size_t)&__stop_dev_tty_text - (size_t)&__start_dev_tty_text,
         .flags = (pt_entry_t){.p = 1, .us = 1},
     };
     sections[1] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_tty_data),
-        .num_pages = ((size_t)&__stop_dev_tty_data - (size_t)&__start_dev_tty_data) / PAGE_SIZE_4KB,
+        .size = (size_t)&__stop_dev_tty_data - (size_t)&__start_dev_tty_data,
         .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
     };
     sections[2] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_tty_rodata),
-        .num_pages = ((size_t)&__stop_dev_tty_rodata - (size_t)&__start_dev_tty_rodata) / PAGE_SIZE_4KB,
+        .size = (size_t)&__stop_dev_tty_rodata - (size_t)&__start_dev_tty_rodata,
         .flags = (pt_entry_t){.p = 1, .us = 1},
     };
     sections[3] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_tty_rodata),
-        .num_pages = ((size_t)&__stop_dev_tty_rodata - (size_t)&__start_dev_tty_rodata) / PAGE_SIZE_4KB,
+        .size = (size_t)&__stop_dev_tty_rodata - (size_t)&__start_dev_tty_rodata,
         .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
     };
 
