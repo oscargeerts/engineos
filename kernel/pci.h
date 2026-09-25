@@ -45,6 +45,7 @@ typedef int (*pci_device_init_func)(void*);
 
 typedef struct {
     pci_device_init_func init_func;
+    size_t num_bars;
     uint8_t bus;
     uint8_t dev;
 } pci_device_init_args_t;
@@ -59,27 +60,27 @@ typedef struct __attribute__((packed)) {
 } pcie_mmio_descriptor_t;
 
 typedef union {
-    uint32_t raw;
+    uint64_t raw;
     struct {
-        uint32_t type:1;
-        uint32_t:31;
+        uint64_t type:1;
+        uint64_t:0;
     };
     struct {
-        uint32_t:1;
-        uint32_t mb_type:2;
-        uint32_t mb_prefetchable:1;
-        uint32_t mb_addr:28;
+        uint64_t:1;
+        uint64_t mb_type:2;
+        uint64_t mb_prefetchable:1;
+        uint64_t mb_addr:60;
     };
     struct {
-        uint32_t:2;
-        uint32_t iob_addr:30;
+        uint64_t:2;
+        uint64_t iob_addr:62;
     };
 } pci_bar_t;
 
 typedef struct {
-    pci_bar_t bar;
     paddr_t base;
     size_t size;
+    bool is_64bit;
 } pci_bar_info_t;
 
 typedef struct __attribute__((packed)) {
