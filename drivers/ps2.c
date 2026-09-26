@@ -10,8 +10,9 @@
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
-#include "../arch/x86/ioapic.h"
 #include "../arch/x86/idt.h"
+#include "../arch/x86/ioapic.h"
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 static uint8_t PS2_send_command(uint8_t command);
@@ -114,21 +115,10 @@ int PS2_initialise(void*) {
 
     PS2_set_controller_configuration(0b01000111);
 
-    uint8_t status = PS2_send_command(PS2_TEST_CONTROLLER);
-    errorif(status != PS2_CONTROLLER_TEST_SUCCESS, return -1, "PS2: ERROR: PS2 controller test failed with status %x", status);
-    status = PS2_send_command(PS2_TEST_FIRST_PORT);
-    errorif(status != 0, return -1, "PS2: ERROR: PS2 port 1 test failed with status %x", status);
-    status = PS2_send_command(PS2_TEST_SECOND_PORT);
-    errorif(status != 0, return -1, "PS2: ERROR: PS2 port 2 test failed with status %x", status);
-
     PS2_send_command_no_resp(PS2_ENABLE_FIRST_PORT);
-    PS2_send_command_no_resp(PS2_ENABLE_SECOND_PORT);
-
-    PS2_send_device_command(1, PS2_RESET_DEVICE, 2);
-    PS2_send_device_command(2, PS2_RESET_DEVICE, 2);
+    //PS2_send_command_no_resp(PS2_ENABLE_SECOND_PORT);
 
     PS2_send_device_command(1, KEYBOARD_ENABLE_SCANNING, 1);
-
     PS2_send_device_command(1, KEYBOARD_SET_RATE_DELAY, 1);
     PS2_send_device_command(1, KEYBOARD_RATE_30HZ | KEYBOARD_DELAY_250MS, 1);
 

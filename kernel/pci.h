@@ -33,7 +33,8 @@
 #define PCI_MSI_X_CAP_ID 0x11
 
 #define PCI_MAX_BUSES 0x100
-#define PCI_MAX_DEVICES_PER_BUS 0x20
+#define PCI_DEV_PER_BUS 0x20
+#define PCI_FUNC_PER_DEV 0x8
 
 #define PCI_DEVICE_NONE 0xffffff00
 #define PCI_DEVICE_BRIDGE 0x06040000
@@ -49,15 +50,6 @@ typedef struct {
     uint8_t bus;
     uint8_t dev;
 } pci_device_init_args_t;
-
-typedef struct __attribute__((packed)) {
-    paddr_t base;
-    uint16_t segment_group_number;
-    uint8_t bus_start;
-    uint8_t bus_end;
-
-    uint32_t:32;
-} pcie_mmio_descriptor_t;
 
 typedef union {
     uint64_t raw;
@@ -89,7 +81,7 @@ typedef struct __attribute__((packed)) {
     uint32_t vector_ctrl;
 } msi_x_table_entry_t;
 
-int PCIe_load_mmio_regions(sdt_hdr_t* mcfg);
+int PCIe_load_mmio_regions(acpi_mcfg_t* mcfg);
 
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
 uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev);

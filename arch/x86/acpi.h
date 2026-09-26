@@ -3,6 +3,10 @@
 #include <stdint.h>
 #include <efi.h>
 
+#include "pmm.h"
+
+#include "../../kernel/macros.h"
+
 #define ACPI_MAX_CPUS 256
 
 #define ACPI_XSDT_ENTRY_SIZE 8
@@ -194,5 +198,21 @@ typedef struct __attribute__((packed)) {
     uint32_t flags;
     uint32_t acpi_id;
 } acpi_madt_lx2apic_t;
+
+typedef struct __attribute__((packed)) {
+    paddr_t base;
+    uint16_t segment_group_number;
+    uint8_t bus_start;
+    uint8_t bus_end;
+
+    pad_bytes(4);
+} pcie_mmio_descriptor_t;
+
+typedef struct __attribute__((packed)) {
+    sdt_hdr_t hdr;
+
+    pad_bytes(8);
+    pcie_mmio_descriptor_t pcie_mmio_regions[];
+} acpi_mcfg_t;
 
 int ACPI_initialise();

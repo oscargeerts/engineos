@@ -32,18 +32,21 @@ static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
 static void PCI_probe_bridge(uint8_t bus, uint8_t dev);
 static void PCI_probe_devices_on_bus(uint8_t bus);
 
-int PCIe_load_mmio_regions(sdt_hdr_t* mcfg) {
+int PCIe_load_mmio_regions(acpi_mcfg_t* mcfg) {
     kernel_log("PCI: Loading PCIe MMIO regions.");
 
-    // MCFG has an 8-byte reserved field in addition to the normal header
-    pcie_mmio_descriptor_t* mmio_region = (void*)(mcfg + 1) + sizeof(uint64_t);
+    pcie_mmio_descriptor_t* mmio_regions = mcfg->pcie_mmio_regions;
 
-    size_t n = (mcfg->length - sizeof(sdt_hdr_t) - sizeof(uint64_t)) / sizeof(pcie_mmio_descriptor_t);
-    errorif(n > 1, return -1, "PCI: More than one PCIe segment found.");
+    size_t len = mcfg->hdr.length;
+    for (int i = 0; (size_t)(mmio_regions + i) - (size_t)mcfg < len; i++) {
+        paddr_t base = mcfg->pcie_mmio_regions[i].base;
+        size_t num_buses = mmio_regions[i].bus_end - mmio_regions[i].bus_start + 1;
+        size_t size = num_buses * PCI_DEV_PER_BUS * PCI_FUNC_PER_DEV * PAGE_SIZE_4KB;
+        VMM_map_region(base, size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+    }
 
-    VMM_map_page(mmio_region->base, get_vaddr(mmio_region->base), (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1}, PAGE_SIZE_2MB);
-    PCIe_mmio_base = get_vaddr(mmio_region->base);
-
+    PCIe_mmio_base = get_vaddr(mmio_regions[0].base);
+    kernel_log("PCI: Loaded PCIe MMIO regions.");
     return 0;
 }
 
@@ -194,7 +197,7 @@ static void PCI_probe_bridge(uint8_t bus, uint8_t dev) {
 static void PCI_probe_devices_on_bus(uint8_t bus) {
     kernel_log("PCI: Probing devices on bus %d.", bus);
 
-    for (uint16_t dev = 0; dev < PCI_MAX_DEVICES_PER_BUS; dev++) {
+    for (uint16_t dev = 0; dev < PCI_DEV_PER_BUS; dev++) {
         uint32_t device_type = PCI_get_device_type(bus, dev);
         switch (device_type) {
             case PCI_DEVICE_NONE:

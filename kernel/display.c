@@ -41,8 +41,7 @@ void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
     // Map framebuffer
     paddr_t fb_paddr = gop_mode->FrameBufferBase;
     vaddr_t fb_base = (vaddr_t)VMM_FRAMEBUFFER_BASE;
-    pt_entry_t* pml4t;
-    __asm__ volatile("mov %0, cr3" : "=r"(pml4t));
+    pt_entry_t* pml4t = (void*)get_cr3();
 
     // The framebuffer must be handled separately to other mappings as it's write-combining.
     // We use PAT[6] == PAT[0b110] for this, so need to set .pat1 and .pat2
