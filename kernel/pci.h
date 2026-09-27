@@ -37,10 +37,13 @@
 #define PCI_FUNC_PER_DEV 0x8
 
 #define PCI_DEVICE_NONE 0xffffff00
-#define PCI_DEVICE_BRIDGE 0x06040000
 #define PCI_DEVICE_NVME 0x01080200
-#define PCI_DEVICE_XHCI 0x0c033000
+#define PCI_DEVICE_ETHERNET 0x02000000
 #define PCI_DEVICE_VGA 0x03000000
+#define PCI_DEVICE_AUDIO 0x04030000
+#define PCI_DEVICE_HOST_BRIDGE 0x06000000
+#define PCI_DEVICE_BRIDGE 0x06040000
+#define PCI_DEVICE_XHCI 0x0c033000
 
 typedef int (*pci_device_init_func)(void*);
 
@@ -74,6 +77,16 @@ typedef struct {
     size_t size;
     bool is_64bit;
 } pci_bar_info_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint8_t revision_id;
+        uint8_t prog_IF;
+        uint8_t subclass;
+        uint8_t class;
+    };
+} pci_device_type_t;
 
 typedef struct __attribute__((packed)) {
     void* msg_addr;

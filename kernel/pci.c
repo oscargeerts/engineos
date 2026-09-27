@@ -25,7 +25,9 @@ static void PCI_write_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_
 
 static pci_bar_info_t PCI_get_device_bar(uint8_t bus, uint8_t dev, size_t offset);
 static void* PCI_map_device_bars(size_t num_bars, uint8_t bus, uint8_t dev);
+
 static int PCI_initialise_device(pci_device_init_args_t* args);
+static void PCI_initialise_device_dispatch(kernel_task_sig_t init_func, size_t num_bars, uint8_t bus, uint8_t dev);
 
 static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
 
@@ -139,6 +141,11 @@ static int PCI_initialise_device(pci_device_init_args_t* args) {
     return args->init_func(base);
 }
 
+static void PCI_initialise_device_dispatch(kernel_task_sig_t init_func, size_t num_bars, uint8_t bus, uint8_t dev) {
+    pci_device_init_args_t args = {.init_func = init_func, .num_bars = num_bars, .bus = bus, .dev = dev};
+    sched_queue_kernel_task((kernel_task_sig_t)PCI_initialise_device, &args, sizeof(pci_device_init_args_t));
+}
+
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass) {
     kernel_log("PCI: Searching for device function with class %d, subclass %d...", class, subclass);
 
@@ -198,8 +205,37 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
     kernel_log("PCI: Probing devices on bus %d.", bus);
 
     for (uint16_t dev = 0; dev < PCI_DEV_PER_BUS; dev++) {
-        uint32_t device_type = PCI_get_device_type(bus, dev);
-        switch (device_type) {
+        pci_device_type_t device_type = {PCI_get_device_type(bus, dev)};
+        switch (device_type.raw) {
+            case PCI_DEVICE_NVME:
+                kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
+                PCI_initialise_device_dispatch(nvme_initialise, 2, bus, dev);
+                break;
+            case PCI_DEVICE_ETHERNET:
+                kernel_log("PCI: Found Ethernet Controller at bus = %d, device = %d", bus, dev);
+                // TODO
+                break;
+            case PCI_DEVICE_VGA:
+                kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
+#if !QEMU
+                PCI_initialise_device_dispatch(nv_initialise, 2, bus, dev);
+#endif
+                break;
+            case PCI_DEVICE_AUDIO:
+                kernel_log("PCI: Found Audio Device at bus = %d, device = %d", bus, dev);
+                // TODO
+                break;
+            case PCI_DEVICE_HOST_BRIDGE:
+                kernel_log("PCI: Found PCI Host Bridge at bus = %d, device = %d", bus, dev);
+                break;
+            case PCI_DEVICE_BRIDGE:
+                kernel_log("PCI: Found PCI-to-PCI Bridge at bus = %d, device = %d", bus, dev);
+                PCI_probe_bridge(bus, dev);
+                break;
+            case PCI_DEVICE_XHCI:
+                kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
+                PCI_initialise_device_dispatch(xhc_initialise, 2, bus, dev);
+                break;
             case PCI_DEVICE_NONE:
 #if QEMU // QEMU assigns PCI devices sequentially; not so on real hardware
                 kernel_log("PCI: Found all available devices on bus %d.", bus);
@@ -207,29 +243,9 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
 #else
                 break;
 #endif
-            case PCI_DEVICE_BRIDGE:
-                kernel_log("PCI: Found PCI-to-PCI bridge at bus = %d, device = %d", bus, dev);
-                PCI_probe_bridge(bus, dev);
-                break;
-            case PCI_DEVICE_NVME:
-                kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
-                pci_device_init_args_t nvme_args = {.init_func = nvme_initialise, .num_bars = 2, .bus = bus, .dev = dev};
-                sched_queue_kernel_task((kernel_task_sig_t)PCI_initialise_device, &nvme_args, sizeof(pci_device_init_args_t));
-                break;
-            case PCI_DEVICE_XHCI:
-                kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
-                pci_device_init_args_t xhc_args = {.init_func = xhc_initialise, .num_bars = 2, .bus = bus, .dev = dev};
-                sched_queue_kernel_task((kernel_task_sig_t)PCI_initialise_device, &xhc_args, sizeof(pci_device_init_args_t));
-                break;
-            case PCI_DEVICE_VGA:
-                kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
-#if !QEMU
-                nv_initialise(bus, dev);
-#endif
-                break;
             default:
-                kernel_log("PCI: Found Unknown PCI device (Class %d, Subclass %d, Prog IF %d) at bus = %d, device = %d", 
-                        device_type>>24, device_type>>16&0xff, device_type>>8&0xff, bus, dev);
+                kernel_log("PCI: Found Unknown PCI device (Class %d, Subclass %d, Prog IF %d) at bus = %d, device = %d",
+                        device_type.class, device_type.subclass, device_type.prog_IF, bus, dev);
                 break;
         }
     }

@@ -72,7 +72,7 @@ KERNEL_LDFLAGS := -T $(KERNEL_LDSCRIPT) -nostdlib
 
 KERNEL_ASMFLAGS := -f elf64 -g -F dwarf
 
-UEFI_CFLAGS := -O2 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
+UEFI_CFLAGS := -O3 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 			   -fno-common -fshort-wchar -mno-red-zone -masm=intel \
 			   -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
 			   $(WARNINGS) -Wno-redundant-decls
@@ -80,17 +80,26 @@ UEFI_LDFLAGS := -nostdlib -dll -shared --subsystem 10 -e efi_main
 
 LIBC_CFLAGS := -O2 -march=native -ggdb3 -masm=intel -mno-red-zone $(WARNINGS)
 
+# Attempts to emulate as close as possible to host; can replace with constants if needed
+NUM_CORES := $(shell expr $(shell nproc) / 2)
+TOTAL_MEM := $(shell free -g | awk 'NR==2 {print $$2}')
+XRES := $(shell wayland-info | grep "width: \(.*\) px, height: \(.*\)" | awk '{print $$2}')
+YRES := $(shell wayland-info | grep "width: \(.*\) px, height: \(.*\)" | awk '{print $$5}')
+
 QEMU := qemu-system-x86_64
 QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=on \
 			 -bios /usr/share/ovmf/x64/OVMF.4m.fd -boot strict=on \
 			 -cpu host,hv_time,hv_frequencies,vmware-cpuid-freq=on,migratable=no \
 			 -debugcon file:qemu.out \
-			 -smp sockets=1,cores=8,threads=2 \
-			 -m 16g \
+			 -smp sockets=1,cores=$(NUM_CORES),threads=2 \
+			 -m $(TOTAL_MEM)g \
 			 -drive format=raw,file=engineos.bin,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
 			 -drive format=raw,file=build/root.img,id=usbdrive,if=none \
-			 -display sdl -device VGA,vgamem_mb=1024,edid=on,xres=3440,yres=1440 \
-			 -device qemu-xhci -device usb-storage,drive=usbdrive -device usb-mouse \
+			 -display sdl -device VGA,vgamem_mb=1024,edid=on,xres=$(XRES),yres=$(YRES) \
+			 -device qemu-xhci \
+			 -device usb-storage,drive=usbdrive \
+			 -device usb-mouse \
+			 -audiodev pa,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0 \
 			 -full-screen \
 			 -s
 
