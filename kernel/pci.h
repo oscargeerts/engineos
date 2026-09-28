@@ -36,14 +36,17 @@
 #define PCI_DEV_PER_BUS 0x20
 #define PCI_FUNC_PER_DEV 0x8
 
-#define PCI_DEVICE_NONE 0xffffff00
-#define PCI_DEVICE_NVME 0x01080200
-#define PCI_DEVICE_ETHERNET 0x02000000
-#define PCI_DEVICE_VGA 0x03000000
-#define PCI_DEVICE_AUDIO 0x04030000
-#define PCI_DEVICE_HOST_BRIDGE 0x06000000
-#define PCI_DEVICE_BRIDGE 0x06040000
-#define PCI_DEVICE_XHCI 0x0c033000
+#define PCI_DEVICE_TYPE(class, subclass, prog_IF) \
+    ((class) << 24 | (subclass) << 16 | (prog_IF) << 8)
+
+#define PCI_DEVICE_NONE PCI_DEVICE_TYPE(0xff, 0xff, 0xff)
+#define PCI_DEVICE_NVME PCI_DEVICE_TYPE(0x1, 0x8, 0x2)
+#define PCI_DEVICE_ETHERNET PCI_DEVICE_TYPE(0x2, 0, 0)
+#define PCI_DEVICE_VGA PCI_DEVICE_TYPE(0x3, 0, 0)
+#define PCI_DEVICE_AUDIO PCI_DEVICE_TYPE(0x4, 0x3, 0)
+#define PCI_DEVICE_HOST_BRIDGE PCI_DEVICE_TYPE(0x6, 0, 0)
+#define PCI_DEVICE_BRIDGE PCI_DEVICE_TYPE(0x6, 0x4, 0)
+#define PCI_DEVICE_XHCI PCI_DEVICE_TYPE(0xc, 0x3, 0x30)
 
 typedef int (*pci_device_init_func)(void*);
 
@@ -78,6 +81,12 @@ typedef struct {
     bool is_64bit;
 } pci_bar_info_t;
 
+typedef struct __attribute__((packed)) {
+    void* msg_addr;
+    uint32_t msg_data;
+    uint32_t vector_ctrl;
+} msi_x_table_entry_t;
+
 typedef union {
     uint32_t raw;
     struct {
@@ -87,12 +96,6 @@ typedef union {
         uint8_t class;
     };
 } pci_device_type_t;
-
-typedef struct __attribute__((packed)) {
-    void* msg_addr;
-    uint32_t msg_data;
-    uint32_t vector_ctrl;
-} msi_x_table_entry_t;
 
 int PCIe_load_mmio_regions(acpi_mcfg_t* mcfg);
 

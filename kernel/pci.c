@@ -80,20 +80,14 @@ uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & ~(0xff);
 }
 
-static pci_bar_info_t PCI_get_device_bar32(pci_bar_t bar, uint8_t bus, uint8_t dev, size_t offset) {
-    // Write to BAR to retrieve size
-    PCI_write_at_offset(bus, dev, 0, offset, -1);
+static pci_bar_info_t PCI_get_device_bar(uint8_t bus, uint8_t dev, size_t offset) {
+    pci_bar_t bar;
 
-    paddr_t base = bar.mb_addr << 4;
-    size_t size = -(PCI_read_at_offset(bus, dev, 0, offset) & PCI_BAR_ADDR_MASK);
+    bar.raw = PCI_read_at_offset64(bus, dev, 0, offset);
+    if (bar.raw == 0) return (pci_bar_info_t){};
+    if (bar.type != PCI_BAR_MEM) return (pci_bar_info_t){};
+    bool is_64bit = (bar.mb_type == PCI_MB_TYPE_64BIT);
 
-    // Restore BAR
-    PCI_write_at_offset(bus, dev, 0, offset, bar.raw);
-
-    return (pci_bar_info_t){.base = base, .size = size, .is_64bit = 0};
-}
-
-static pci_bar_info_t PCI_get_device_bar64(pci_bar_t bar, uint8_t bus, uint8_t dev, size_t offset) {
     // Write to BAR to retrieve size
     PCI_write_at_offset64(bus, dev, 0, offset, -1);
 
@@ -103,18 +97,13 @@ static pci_bar_info_t PCI_get_device_bar64(pci_bar_t bar, uint8_t bus, uint8_t d
     // Restore BAR
     PCI_write_at_offset64(bus, dev, 0, offset, bar.raw);
 
-    return (pci_bar_info_t){.base = base, .size = size, .is_64bit = 1};
-}
+    // If 32 bit BAR truncate base and size accordingly
+    if (!is_64bit) {
+        base = (uint32_t)base;
+        size = (uint32_t)size;
+    }
 
-static pci_bar_info_t PCI_get_device_bar(uint8_t bus, uint8_t dev, size_t offset) {
-    pci_bar_t bar;
-
-    bar.raw = PCI_read_at_offset64(bus, dev, 0, offset);
-    if (bar.raw == 0) return (pci_bar_info_t){};
-    if (bar.type != PCI_BAR_MEM) return (pci_bar_info_t){};
-
-    if (bar.mb_type == PCI_MB_TYPE_64BIT) return PCI_get_device_bar64(bar, bus, dev, offset);
-    return PCI_get_device_bar32(bar, bus, dev, offset);
+    return (pci_bar_info_t){.base = base, .size = size, .is_64bit = is_64bit};
 }
 
 static void* PCI_map_device_bars(size_t num_bars, uint8_t bus, uint8_t dev) {
@@ -150,15 +139,14 @@ uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t clas
     kernel_log("PCI: Searching for device function with class %d, subclass %d...", class, subclass);
 
     for (uint8_t f = 0; f < 8; f++) {
-        uint32_t reg = PCI_read_at_offset(bus, dev, f, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET);
-        if ((reg >> 16 & 0xff) != subclass || (reg >> 24) != class) continue;
+        pci_device_type_t reg = {PCI_read_at_offset(bus, dev, f, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET)};
+        if (reg.class != class || reg.subclass != subclass) continue;
 
         kernel_log("PCI: Found with Function ID = %d.", f);
         return f;
     }
 
     kernel_log("PCI: ERROR: Not found.");
-
     return -1;
 }
 
@@ -177,7 +165,6 @@ uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id
     }
 
     kernel_log("PCI: ERROR Not found.");
-
     return -1;
 }
 
@@ -218,7 +205,7 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
 #if !QEMU
-                PCI_initialise_device_dispatch(nv_initialise, 2, bus, dev);
+                PCI_initialise_device_dispatch(nv_initialise, 6, bus, dev);
 #endif
                 break;
             case PCI_DEVICE_AUDIO:
