@@ -5,6 +5,8 @@
 
 #include <stdio.h>
 
+#include "../kernel/macros.h"
+
 #define ROOTFS_PARTITION_LBA 0x20800
 
 #define EXT4_MAGIC 0xef53
@@ -29,7 +31,7 @@
 #define EXT4_FILETYPE_SOCKET 6
 #define EXT4_FILETYPE_SYMLINK 7
 
-static inline int file_is_invalid(FILE* file) {return file == NULL || file->frames == 0 || file->buf == NULL;}
+static inline int file_is_invalid(FILE* file) {return file == NULL || file->pages == 0 || file->buf == NULL;}
 
 typedef struct __attribute__((packed)) {
     uint32_t num_inodes;
@@ -57,7 +59,7 @@ typedef struct __attribute__((packed)) {
     uint32_t version_high;
     uint16_t reserved_block_user;
     uint16_t reserved_block_group;
-    
+
     // Dynamic superblock fields
     uint32_t first_non_reserved_inode;
     uint16_t inode_size;
@@ -100,7 +102,7 @@ typedef struct __attribute__((packed)) {
     uint8_t metadata_checksum_algorithm;
     uint8_t encryption_version;
 
-    uint8_t _pad1;
+    pad_bytes(1);
 
     uint64_t total_kb_written;
     uint32_t active_snapshot_inode;
@@ -144,8 +146,8 @@ typedef struct __attribute__((packed)) {
     uint16_t filename_charset_encoding;
     uint16_t filename_charset_encoding_flags;
 
-    uint8_t _pad2[380];
-    
+    pad_bytes(380);
+
     uint32_t checksum;
 } ext4_superblock_t;
 
@@ -195,7 +197,7 @@ typedef struct __attribute__((packed)) {
     uint32_t block;
     uint32_t next_node_low;
     uint16_t next_node_high;
-    uint16_t pad;
+    pad_bytes(2);
 } ext4_extent_idx_t;
 
 typedef struct __attribute__((packed)) {
@@ -237,7 +239,7 @@ typedef struct __attribute__((packed)) {
     uint32_t creation_time_extra;
     uint32_t version_high;
     uint32_t project_id;
-    uint8_t pad[92];
+    pad_bytes(92);
 } ext4_inode_t;
 
 typedef struct __attribute__((packed)) {

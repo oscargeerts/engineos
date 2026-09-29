@@ -13,7 +13,7 @@
 
 typedef struct {
     void* buf;
-    size_t frames;
+    size_t pages;
 
     long size;
     long curr_pos;
