@@ -11,6 +11,8 @@
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
+#include "../fs/gpt.h"
+
 static int nvme_disable_controller();
 static int nvme_enable_controller();
 
@@ -222,6 +224,7 @@ int nvme_initialise(void* base) {
     errorif(ioqp_status, return -1, "NVMe: Initialisation failed: Unable to create IO queue pair.  Status: %d.", ioqp_status);
 
     kernel_log("NVMe: Initialisation complete.");
+    gpt_parse_partitions();
     nvme_is_initialised = true;
     return 0;
 }

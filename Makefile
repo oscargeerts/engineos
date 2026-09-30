@@ -110,13 +110,15 @@ run: engineos.bin
 	@$(QEMU) $(QEMUFLAGS)
 
 # Final disk image
+EXT4_PT_UUID := 0fc63daf-8483-4772-8e79-3d69d8477de4
 engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(LIBC_INSTALL_DIR)/libc.a $(PROGRAMS_BUILT) $(BUILD_DIR)/root.img | mkdirs
 	@truncate -s 130M $@
 	@parted -s $@ \
 		mklabel gpt \
 		mkpart ESP 1MiB 65MiB \
 		set 1 esp on \
-		mkpart root 65MiB 129MiB
+		mkpart root ext4 65MiB 129MiB \
+		type 2 $(EXT4_PT_UUID)
 	@mcopy -o -i $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf ::/engineos
 	@dd status=none if=$(BUILD_DIR)/efi.img of=$@ bs=1M seek=1 conv=notrunc
 	@dd status=none if=$(BUILD_DIR)/root.img of=$@ bs=65M seek=1 conv=notrunc
