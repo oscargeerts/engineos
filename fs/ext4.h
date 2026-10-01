@@ -251,7 +251,7 @@ typedef struct __attribute__((packed)) {
 
 extern bool ext4_is_initialised;
 
-int ext4_initialise(void*);
+int ext4_initialise(size_t partition_start_lba);
 
 int ext4_is_directory(const char* path);
 

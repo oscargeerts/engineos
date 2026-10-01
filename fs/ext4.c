@@ -38,14 +38,12 @@ static ext4_superblock_t* superblock = (void*)ext4_info_buf;
 static ext4_block_group_descriptor_t* bg_desc = ((void*)ext4_info_buf) + sizeof(ext4_superblock_t);
 static ext4_inode_t* inode_table = NULL;
 
-int ext4_initialise(void*) {
-    spin_while (!nvme_is_initialised);
+int ext4_initialise(size_t partition_start_lba) {
+    kernel_log("EXT4: Setting active partition to LBA %d", partition_start_lba);
 
-    kernel_log("EXT4: Setting active partition to LBA %d", ROOTFS_PARTITION_LBA);
-
-    kernel_log("EXT4: Reading Ext4 superblock and Block Group Descriptor 0 to %x", ROOTFS_PARTITION_LBA, &superblock);
-    errorif(nvme_read(ext4_info_buf, ROOTFS_PARTITION_LBA + 2, 3) == -1, return -1,
-            "EXT4: Error: cannot read Ext4 info at LBA %d.", ROOTFS_PARTITION_LBA);
+    kernel_log("EXT4: Reading Ext4 superblock and Block Group Descriptor 0 to %x", partition_start_lba, &superblock);
+    errorif(nvme_read(ext4_info_buf, partition_start_lba + 2, 3) == -1, return -1,
+            "EXT4: Error: cannot read Ext4 info at LBA %d.", partition_start_lba);
 
     errorif(superblock->magic != EXT4_MAGIC, return -1, "EXT4: Error: not an Ext4 partition.");
 
@@ -53,8 +51,8 @@ int ext4_initialise(void*) {
     size_t num_block_groups2 = superblock->num_inodes / superblock->num_inodes_per_group;
     errorif(num_block_groups1 != num_block_groups2, return -1, "EXT4: Error: Inconsistant block group count.");
 
-    kernel_log("EXT4: Set active partition to LBA %d", ROOTFS_PARTITION_LBA);
-    partition_lba = ROOTFS_PARTITION_LBA;
+    kernel_log("EXT4: Set active partition to LBA %d", partition_start_lba);
+    partition_lba = partition_start_lba;
 
     inode_table = VMM_alloc_pages(num_pages(superblock->num_inodes * sizeof(ext4_inode_t)), PAGE_SIZE_4KB);
     ext4_load_inode_table();

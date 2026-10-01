@@ -6,8 +6,12 @@
 
 #define GPT_HEADER_LBA 1
 
-#define GPT_PARTITION_TYPE_ESP {0x11d2f81fc12a7328, 0x3bc93ec9a0004bba}
-#define GPT_PARTITION_TYPE_EXT4 {0x477284830fc63daf, 0xe47d47d8693d798e}
+//#define GPT_PARTITION_TYPE_ESP {0x11d2f81fc12a7328, 0x3bc93ec9a0004bba}
+//#define GPT_PARTITION_TYPE_EXT4 {0x477284830fc63daf, 0xe47d47d8693d798e}
+#define GPT_PARTITION_TYPE_ESP 0x3bc93ec9a0004bba11d2f81fc12a7328uwb
+#define GPT_PARTITION_TYPE_EXT4 0xe47d47d8693d798e477284830fc63dafuwb
+
+typedef __uint128_t uint128_t;
 
 typedef struct __attribute__((packed)) {
     uint64_t signature;
@@ -33,8 +37,8 @@ typedef struct __attribute__((packed)) {
 } gpt_partition_header_t;
 
 typedef struct {
-    uint64_t type[2];
-    uint64_t guid[2];
+    uint128_t type;
+    uint128_t guid;
     uint64_t start;
     uint64_t end;
     uint64_t attributes;

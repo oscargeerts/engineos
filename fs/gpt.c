@@ -6,20 +6,37 @@
 #include "../kernel/debug.h"
 #include "../kernel/macros.h"
 
+#include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
 #include "../drivers/nvme.h"
 
 static __attribute__((aligned(PAGE_SIZE_4KB))) gpt_partition_header_t gpt_header;
+static gpt_partition_t* partition_table = NULL;
 
 int gpt_parse_partitions() {
     kernel_log("GPT: Parsing partitions of NVMe drive.");
 
-    uint8_t buf[512];
-    nvme_read(buf, 2, 1);
-    kernel_log("%x %x", *(uint64_t*)buf, *(uint64_t*)(buf + 8));
-    kernel_log("%x %x", *(uint64_t*)(buf + 128), *(uint64_t*)(buf + 136));
+    errorif(nvme_read(&gpt_header, GPT_HEADER_LBA, 1) == -1, return -1, "GPT: Could not read GPT header.");
 
-    (void)gpt_header;
+    size_t partition_table_size = gpt_header.partition_entry_size * gpt_header.num_partitions;
+
+    partition_table = VMM_alloc_pages_kernelmode(num_pages(partition_table_size), PAGE_SIZE_4KB);
+    errorif(nvme_read(partition_table, gpt_header.partition_array_lba, num_sectors(partition_table_size)) == -1,
+            return -1, "GPT: Could not read GPT header.");
+
+    for (size_t i = 0; i < gpt_header.num_partitions; i++) {
+        switch (partition_table[i].type) {
+            case GPT_PARTITION_TYPE_ESP:
+                kernel_log("GPT: Found EFI System Partition at LBA %d.", partition_table[i].start);
+                break;
+            case GPT_PARTITION_TYPE_EXT4:
+                kernel_log("GPT: Found Ext4 Partition at LBA %d.", partition_table[i].start);
+                ext4_initialise(partition_table[i].start);
+                break;
+        }
+    }
+
+    kernel_log("GPT: Parsed all partitions of NVMe drive.");
     return 0;
 }
