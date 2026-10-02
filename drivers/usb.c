@@ -91,18 +91,16 @@ static void xhc_initialise_opp_regs() {
 
 static int xhc_initialise_dcbaa() {
     paddr_t xhc_dcbaa_paddr = PMM_alloc_frames(1);
-    errorif(xhc_dcbaa_paddr == PADDR_INVALID, return -1, "USB: Failed to initialise DCBAA.");
     xhc_dcbaa = get_vaddr(xhc_dcbaa_paddr);
 
     size_t xhc_scratchpad_bufs = (xhc_cap_regs->hcsparams2.max_scratchpad_bufs_hi << 5) + xhc_cap_regs->hcsparams2.max_scratchpad_bufs_lo;
 
     if (xhc_scratchpad_bufs) {
         paddr_t xhc_scratchpad_array_frame = PMM_alloc_frames(1);
-
         paddr_t* xhc_scratchpad_array = get_vaddr(xhc_scratchpad_array_frame);
+
         for (size_t i = 0; i < xhc_scratchpad_bufs; i++) {
             xhc_scratchpad_array[i] = PMM_alloc_frames(1);
-            errorif(xhc_scratchpad_array[i] == PADDR_INVALID, return -1, "USB: Failed to initialise DCBAA.");
         }
 
         xhc_dcbaa[0] = xhc_scratchpad_array_frame;

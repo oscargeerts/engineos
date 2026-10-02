@@ -45,6 +45,7 @@ static inline void __void_args(const char* format, ...) {return;}
 #define uint_div_ceil(n, d) ((n) == 0 ? 0 : 1 + (((n) - 1) / (d)))
 
 #define num_pages(bytes) uint_div_ceil(bytes, PAGE_SIZE_4KB)
+#define num_frames(bytes) uint_div_ceil(bytes, FRAME_SIZE)
 #define num_sectors(bytes) uint_div_ceil(bytes, NVME_SECTOR_SIZE)
 
 #define convert_ptr_to_user(ptr) (ptr - VMM_KERNEL_BASE_ADDR + USER_PHYS_MAP_BASE)

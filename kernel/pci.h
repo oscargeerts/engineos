@@ -81,11 +81,70 @@ typedef struct {
     bool is_64bit;
 } pci_bar_info_t;
 
+typedef union {
+    uint16_t raw;
+    struct {
+        uint16_t table_size:11;
+        uint16_t:3;
+        uint16_t function_mask:1;
+        uint16_t enable:1;
+    };
+} msi_x_msg_ctrl_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t xx:2;
+        uint32_t dm:1;
+        uint32_t rh:1;
+        uint32_t:8;
+        uint32_t destination_id:8;
+        uint32_t:0;
+    };
+} msi_x_msg_addr_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t vector:8;
+        uint32_t delivery_mode:3;
+        uint32_t:3;
+        uint32_t level:1;
+        uint32_t trigger_mode:1;
+        uint32_t:0;
+    };
+} msi_x_msg_data_t;
+
+typedef struct __attribute__((packed)) {
+    uint8_t cap_id;
+    uint8_t next;
+
+    msi_x_msg_ctrl_t msg_ctrl;
+
+    uint32_t bir:3;
+    uint32_t table_offset:29;
+
+    uint32_t pending_bit_bir:3;
+    uint32_t pending_bit_offset:29;
+} msi_x_cap_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t masked:1;
+        uint32_t:0;
+    };
+} msi_x_vector_ctrl_t;
+
 typedef struct __attribute__((packed)) {
     void* msg_addr;
     uint32_t msg_data;
-    uint32_t vector_ctrl;
+    msi_x_vector_ctrl_t vector_ctrl;
 } msi_x_table_entry_t;
+
+typedef struct {
+    pci_bar_info_t bars[PCI_MAX_BARS];
+} pci_dev_info_t;
 
 typedef union {
     uint32_t raw;

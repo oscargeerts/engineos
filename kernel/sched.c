@@ -41,13 +41,9 @@ done:
 }
 
 int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size) {
-    // If args_size is zero, we're passing a pointer to be taken by value
-    void* args_copy = !args_size ? args : VMM_alloc_pages_kernelmode(num_pages(args_size), PAGE_SIZE_4KB);
-    memcpy(args_copy, args, args_size);
-
     thread_locked (__ATOMIC_RELAXED) {
         spin_while (kernel_task.task_ready);
-        kernel_task = (kernel_task_t){.task_ready = 1, .function = task, .args = args_copy, .args_size = args_size};
+        kernel_task = (kernel_task_t){.task_ready = 1, .function = task, .args = args, .args_size = args_size};
 
         spin_while (!ap_waiting_bitfield);
         size_t next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;

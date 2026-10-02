@@ -24,7 +24,7 @@ static uint64_t PCI_read_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uin
 static void PCI_write_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint64_t val);
 
 static pci_bar_info_t PCI_get_device_bar(uint8_t bus, uint8_t dev, size_t offset);
-static void* PCI_map_device_bars(size_t num_bars, uint8_t bus, uint8_t dev);
+static void PCI_map_device_bars(pci_bar_info_t* bars, size_t num_bars, uint8_t bus, uint8_t dev);
 
 static int PCI_initialise_device(pci_device_init_args_t* args);
 static void PCI_initialise_device_dispatch(kernel_task_sig_t init_func, size_t num_bars, uint8_t bus, uint8_t dev);
@@ -106,9 +106,7 @@ static pci_bar_info_t PCI_get_device_bar(uint8_t bus, uint8_t dev, size_t offset
     return (pci_bar_info_t){.base = base, .size = size, .is_64bit = is_64bit};
 }
 
-static void* PCI_map_device_bars(size_t num_bars, uint8_t bus, uint8_t dev) {
-    pci_bar_info_t bars[PCI_MAX_BARS] = {};
-
+static void PCI_map_device_bars(pci_bar_info_t* bars, size_t num_bars, uint8_t bus, uint8_t dev) {
     for (size_t i = 0; i < num_bars; i++) {
         size_t bar_offset = PCI_BAR0_OFFSET + i * sizeof(uint32_t);
 
@@ -120,19 +118,22 @@ static void* PCI_map_device_bars(size_t num_bars, uint8_t bus, uint8_t dev) {
         if (bars[i].is_64bit) i++; // 64 bit BAR; don't re-read the high 32 bits
     }
 
-    paddr_t device_base_addr = bars[0].base;
-    kernel_log("PCI: Mapped device base address to %x.", get_vaddr(device_base_addr));
-    return get_vaddr(device_base_addr);
+    kernel_log("PCI: Mapped device BARs to %x.", bars);
 }
 
 static int PCI_initialise_device(pci_device_init_args_t* args) {
-    void* base = PCI_map_device_bars(args->num_bars, args->bus, args->dev);
+    pci_bar_info_t bars[PCI_MAX_BARS] = {};
+    PCI_map_device_bars(bars, args->num_bars, args->bus, args->dev);
+
+    void* base = get_vaddr(bars[0].base);
     return args->init_func(base);
 }
 
 static void PCI_initialise_device_dispatch(kernel_task_sig_t init_func, size_t num_bars, uint8_t bus, uint8_t dev) {
-    pci_device_init_args_t args = {.init_func = init_func, .num_bars = num_bars, .bus = bus, .dev = dev};
-    sched_queue_kernel_task((kernel_task_sig_t)PCI_initialise_device, &args, sizeof(pci_device_init_args_t));
+    pci_device_init_args_t* args = VMM_alloc_pages_kernelmode(num_pages(sizeof(pci_device_init_args_t)), PAGE_SIZE_4KB);
+    *args = (pci_device_init_args_t){.init_func = init_func, .num_bars = num_bars, .bus = bus, .dev = dev};
+
+    sched_queue_kernel_task((kernel_task_sig_t)PCI_initialise_device, args, sizeof(pci_device_init_args_t));
 }
 
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass) {

@@ -296,10 +296,7 @@ void VMM_free_pages(vaddr_t base, size_t n) {
 
 __attribute__((alloc_size(1, 2), alloc_align(2)))
 void* VMM_alloc_pages_kernelmode(size_t n, page_size_t size) {
-    paddr_t paddr = PMM_alloc_frames_aligned(n * size / FRAME_SIZE, size);
-    vaddr_t vaddr = {.ptr = get_vaddr(paddr)};
-
-    return vaddr.ptr;
+    return get_vaddr(PMM_alloc_frames_aligned(num_frames(n*size), size));
 }
 
 void* VMM_alloc_pages_usermode(size_t n) {
@@ -319,7 +316,7 @@ void* VMM_alloc_pages_usermode(size_t n) {
 }
 
 void VMM_free_pages_kernelmode(vaddr_t base, size_t n) {
-    PMM_free_frames(get_paddr_direct(base), n*PAGE_SIZE_4KB / FRAME_SIZE);
+    PMM_free_frames(get_paddr_direct(base), num_frames(n*PAGE_SIZE_4KB));
 }
 
 void VMM_free_pages_usermode(vaddr_t base, size_t n) {
