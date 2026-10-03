@@ -32,7 +32,7 @@ typedef union {
     struct {
         uint32_t:12;
         uint32_t delivery_status:1;
-        uint32_t:19;
+        uint32_t:0;
     };
 } lapic_rrd_t;
 
@@ -43,7 +43,7 @@ typedef union {
         uint32_t apic_enable:1;
         uint32_t:3;
         uint32_t eoi_no_broadcast:1;
-        uint32_t:19;
+        uint32_t:0;
     };
 } lapic_sivr_t;
 
@@ -57,7 +57,7 @@ typedef union {
         uint32_t:1;
         uint32_t init_deassert:2;
         uint32_t dest_type:3;
-        uint32_t:13;
+        uint32_t:0;
     };
 } lapic_icr1_t;
 
@@ -84,6 +84,34 @@ typedef union {
         uint64_t ap_id:32;
     };
 } lapic_icr_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t vector:1;
+        uint32_t:4;
+        uint32_t delivery_status:1;
+        uint32_t:3;
+        uint32_t mask:1;
+        uint32_t timer_mode:2;
+        uint32_t:0;
+    };
+} lapic_lvt_timer_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t vector:8;
+        uint32_t delivery_mode:3;
+        uint32_t:1;
+        uint32_t delivery_status:1;
+        uint32_t polarity:1;
+        uint32_t remote_irr:1;
+        uint32_t trigger_mode:1;
+        uint32_t mask:1;
+        uint32_t:0;
+    };
+} lapic_lvt_lint_t;
 
 typedef struct {
     pad_bytes(0x20);
@@ -121,11 +149,11 @@ typedef struct {
 
     lapic_reg(lapic_icr2_t icr2);
 
-    lapic_reg(uint32_t lvt_timer);
+    lapic_reg(lapic_lvt_timer_t lvt_timer);
     lapic_reg(uint32_t lvt_thermal_sensors);
     lapic_reg(uint32_t lvt_perf_monitor);
-    lapic_reg(uint32_t lvt_lint0);
-    lapic_reg(uint32_t lvt_lint1);
+    lapic_reg(lapic_lvt_lint_t lvt_lint0);
+    lapic_reg(lapic_lvt_lint_t lvt_lint1);
     lapic_reg(uint32_t lvt_error);
 
     lapic_reg(uint32_t timer_init_count);
@@ -139,6 +167,7 @@ typedef struct {
 } lapic_regs_t;
 
 #define X2APIC_REG_MSR(reg) (MSR_X2APIC_BASE + (offsetof(lapic_regs_t, reg) >> 4))
+#define x2apic_read(reg) MSR_read(X2APIC_REG_MSR(reg))
 #define x2apic_write(reg, val) MSR_write(X2APIC_REG_MSR(reg), val)
 
 static inline size_t lapic_id() {

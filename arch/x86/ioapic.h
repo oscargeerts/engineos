@@ -14,7 +14,7 @@ typedef union {
         uint32_t version:8;
         uint32_t:8;
         uint32_t max_redirection_entry:8;
-        uint32_t:8;
+        uint32_t:0;
     };
 } ioapicver_t;
 

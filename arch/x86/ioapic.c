@@ -1,6 +1,7 @@
 #include <stdint.h>
 
 #include "ioapic.h"
+#include "asm.h"
 #include "idt.h"
 #include "vmm.h"
 

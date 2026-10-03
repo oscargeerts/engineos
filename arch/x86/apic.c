@@ -68,6 +68,9 @@ int lapics_initialise(void* base, size_t num_lapics) {
 
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
+    x2apic_write(lvt_lint0, ((lapic_lvt_lint_t){.mask = 1}.raw));
+    x2apic_write(lvt_lint1, ((lapic_lvt_lint_t){.mask = 1}.raw));
+    x2apic_write(lvt_timer, ((lapic_lvt_timer_t){.mask = 1}.raw));
 
     lapic_icr_t init_ipi = {.dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, init_ipi.raw);
