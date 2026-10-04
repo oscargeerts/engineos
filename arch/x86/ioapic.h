@@ -39,4 +39,7 @@ typedef union {
 void ioapic_redtbl_mask_irq(size_t vector);
 void ioapic_redtbl_unmask_irq(size_t vector);
 
+void ioapic_write_redtbl_entry(size_t vector, ioredtbl_entry_t val);
+ioredtbl_entry_t ioapic_read_redtbl_entry(size_t vector);
+
 int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info);

@@ -2,9 +2,9 @@
 
 #include <stdint.h>
 
-//#include "acpi.h"
 #include "asm.h"
 
+#include "../../kernel/debug.h"
 #include "../../kernel/macros.h"
 
 #define MSR_LAPIC_BASE 0x1b
@@ -18,6 +18,19 @@
 #define DELIVERY_INIT 5
 #define DELIVERY_SIPI 6
 
+#define X2APIC_REG_MSR(reg) (MSR_X2APIC_BASE + (offsetof(lapic_regs_t, reg) >> 4))
+
+#define x2apic_read(reg) MSR_read(X2APIC_REG_MSR(reg))
+
+#if X2APIC_TRACE
+#define x2apic_write(reg, val) do { \
+    kernel_log("X2APIC: Writing %x to "#reg " (MSR %x)", val, X2APIC_REG_MSR(reg)); \
+    MSR_write(X2APIC_REG_MSR(reg), val); \
+} while (0)
+#else
+#define x2apic_write(reg, val) MSR_write(X2APIC_REG_MSR(reg), val)
+#endif
+
 typedef enum {
     DEST_NONE = 0b00,
     DEST_SELF = 0b01,
@@ -25,7 +38,14 @@ typedef enum {
     DEST_ALL_NON_SELF = 0b11,
 } lapic_dest_t;
 
-#define lapic_reg(type_and_name) type_and_name; pad_bytes(12)
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t priority_subclass:4;
+        uint32_t priority:4;
+        uint32_t:0;
+    };
+} lapic_tpr_t;
 
 typedef union {
     uint32_t raw;
@@ -88,7 +108,7 @@ typedef union {
 typedef union {
     uint32_t raw;
     struct {
-        uint32_t vector:1;
+        uint32_t vector:8;
         uint32_t:4;
         uint32_t delivery_status:1;
         uint32_t:3;
@@ -112,6 +132,8 @@ typedef union {
         uint32_t:0;
     };
 } lapic_lvt_lint_t;
+
+#define lapic_reg(type_and_name) type_and_name; pad_bytes(12)
 
 typedef struct {
     pad_bytes(0x20);
@@ -165,10 +187,6 @@ typedef struct {
 
     pad_bytes(0x50);
 } lapic_regs_t;
-
-#define X2APIC_REG_MSR(reg) (MSR_X2APIC_BASE + (offsetof(lapic_regs_t, reg) >> 4))
-#define x2apic_read(reg) MSR_read(X2APIC_REG_MSR(reg))
-#define x2apic_write(reg, val) MSR_write(X2APIC_REG_MSR(reg), val)
 
 static inline size_t lapic_id() {
     return cpuid(1, 0, ebx) >> 24;

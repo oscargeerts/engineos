@@ -53,6 +53,10 @@ void IDT_initialise() {
     idtr_t idtr = {sizeof(idt) - 1, idt};
     __asm__ volatile("lidt %0" :: "m"(idtr));
 
+    // Mask all legacy PIC interrupts
+    outb(PIC1_COMMAND, 0xff);
+    outb(PIC2_COMMAND, 0xff);
+
     kernel_log("IDT: Initialised.");
 }
 
@@ -94,7 +98,7 @@ ISR_stub_no_error_code(29, "VMM communication exception.");
 ISR_stub(30, "Security exception");
 ISR_stub_no_error_code(31, "Reserved interrupt. (??)");
 
-IRQ_ISR_placeholder_stub(0, "PIT");
+static void __attribute__((interrupt)) PIT_handler(isr_stack_frame_t* frame) {lapic_send_eoi();} // Ignore timer IRQs
 // keyboard_ISR
 IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
 IRQ_ISR_placeholder_stub(3, "COM2.");
@@ -160,7 +164,7 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {ISR_stub29}, // VMM Communication Exception
     {ISR_stub30}, // Security Exception
     {ISR_stub31}, // Reserved
-    {IRQ_ISR_stub0}, // PIT
+    {PIT_handler}, // PIT
     {keyboard_ISR}, // Keyboard interupt
     {IRQ_ISR_stub2}, // Cascade line (never used)
     {IRQ_ISR_stub3}, // COM2

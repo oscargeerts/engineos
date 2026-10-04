@@ -66,8 +66,8 @@ int lapics_initialise(void* base, size_t num_lapics) {
 
     MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
 
-    x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
+    x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(lvt_lint0, ((lapic_lvt_lint_t){.mask = 1}.raw));
     x2apic_write(lvt_lint1, ((lapic_lvt_lint_t){.mask = 1}.raw));
     x2apic_write(lvt_timer, ((lapic_lvt_timer_t){.mask = 1}.raw));

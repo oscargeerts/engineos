@@ -122,7 +122,10 @@ int PS2_initialise(void*) {
     PS2_send_device_command(1, KEYBOARD_SET_RATE_DELAY, 1);
     PS2_send_device_command(1, KEYBOARD_RATE_30HZ | KEYBOARD_DELAY_250MS, 1);
 
-    ioapic_redtbl_unmask_irq(KEYBOARD_IRQ_LINE);
+    // Register ISR
+    ioredtbl_entry_t ps2_isr = (ioredtbl_entry_t){.vector = PIC1_OFFSET + KEYBOARD_IRQ_LINE};
+    ioapic_write_redtbl_entry(KEYBOARD_IRQ_LINE, ps2_isr);
+
     //ioapic_redtbl_unmask_irq(MOUSE_IRQ_LINE);
 
     kernel_log("PS2: Keyboard initialised.");

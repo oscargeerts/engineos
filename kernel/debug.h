@@ -10,6 +10,7 @@
 
 #define PMM_TRACE 0
 #define VMM_TRACE 0
+#define X2APIC_TRACE 0
 
 #define QEMU_STDOUT_PORT 0xe9
 

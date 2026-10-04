@@ -11,6 +11,9 @@
 #define AP_DIE_VECTOR 0xfe
 #define SPURIOUS_VECTOR 0xff
 
+#define PIC1_COMMAND 0x21
+#define PIC2_COMMAND 0xa1
+
 #define PIC1_OFFSET 0x20
 #define PIC2_OFFSET 0x28
 
