@@ -3,6 +3,8 @@
 #include <efi.h>
 #include <stdint.h>
 
+#define MAX_KERNEL_SPACE_PADDR 0x7fffffff
+
 #define HV_X64_MSR_TSC_FREQUENCY 0x40000022
 #define CPUID_CLOCK_FREQUENCY 0x16
 
@@ -144,9 +146,6 @@ typedef struct {
     size_t kernel_loaded_size;
 
     char* bootloader_log;
-
-    void* font;
-    size_t font_size;
 
     edid_t* display_edid;
     size_t display_edid_size;

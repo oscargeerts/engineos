@@ -29,6 +29,7 @@
     if (unlikely(exp)) { \
         uefi_log(fmt __VA_OPT__(,) __VA_ARGS__); \
         bootloader_log_flush(); \
+        uputs(L"Fatal error in UEFI bootloader."); \
         for(;;); \
     } \
 } while (0)
@@ -89,7 +90,7 @@ static EFI_SYSTEM_TABLE* system_table;
 size_t TSC_base;
 size_t TSC_frequency;
 
-char* bootloader_log = (char*)0x7fffffff;
+char* bootloader_log = (char*)MAX_KERNEL_SPACE_PADDR;
 size_t bootloader_log_idx;
 
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
@@ -115,7 +116,6 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     boot_info.system_table = system_table;
     boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
     boot_info.bootloader_log = bootloader_log;
-    boot_info.font = efi_read_esp_file(esp_root, L"\\engineos\\font\\inconsolata.bin", &boot_info.font_size);
     boot_info.display_edid = efi_get_display_edid(&boot_info.display_edid_size);
     boot_info.gop_mode = efi_get_gop_mode(boot_info.display_edid);
 
@@ -367,30 +367,26 @@ static void efi_open_esp(EFI_FILE_HANDLE* esp_root) {
 }
 
 static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* file_size) {
-    // Static buffer is fine due to hardcoded file paths
-    static char file_info_buf[PAGE_SIZE_4KB];
-
     EFI_STATUS status;
 
     EFI_FILE_HANDLE file;
-    status = esp_root->Open(esp_root, &file, (CHAR16*)path, EFI_FILE_MODE_READ, EFI_FILE_READ_ONLY | EFI_FILE_HIDDEN | EFI_FILE_SYSTEM);
+    status = esp_root->Open(esp_root, &file, (CHAR16*)path, EFI_FILE_MODE_READ, EFI_FILE_READ_ONLY);
     panicif(EFI_ERROR(status), "UEFI: Fatal: Open failed with status = %x", status);
 
-    EFI_GUID fi_guid = EFI_FILE_INFO_ID;
-    EFI_FILE_INFO* file_info = (void*)file_info_buf;
-    size_t file_info_size = PAGE_SIZE_4KB;
+    // Position at end of file is equal to file size
+    status = file->SetPosition(file, -1ull);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: SetPosition failed with status = %x", status);
+    status = file->GetPosition(file, file_size);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: GetPosition failed with status = %x", status);
 
-    status = file->GetInfo(file, &fi_guid, &file_info_size, file_info);
-    panicif(EFI_ERROR(status), "UEFI: Fatal: GetInfo failed with status = %x", status);
-
-    *file_size = file_info->FileSize;
-
-    paddr_t file_buf = 0x7fffffff;
-    size_t num_pages = (file_info->FileSize + 0xfff) >> 12;
+    paddr_t file_buf = MAX_KERNEL_SPACE_PADDR;
+    size_t num_pages = num_pages(*file_size);
     status = system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, num_pages, &file_buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
-    status = file->Read(file, &file_info->FileSize, (void*)file_buf);
+    status = file->SetPosition(file, 0);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: Setposition failed with status = %x", status);
+    status = file->Read(file, file_size, (void*)file_buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: Read failed with status = %x", status);
 
     uefi_log("UEFI: Read EFI:%s to %x", path, file_buf);

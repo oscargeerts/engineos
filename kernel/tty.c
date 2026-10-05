@@ -20,8 +20,13 @@ extern char __start_dev_tty_bss, __stop_dev_tty_bss;
 
 static dev_section_t sections[TTY_NUM_DEVICE_SECTIONS];
 
+char font_buf[] = {
+#embed "../root/font/inconsolata.bin"
+};
+font_t* font = (font_t*)font_buf;
+
 __attribute__((section("dev_tty_data"))) tty_t tty = {
-    .font = NULL,
+    .font = (font_t*)font_buf,
     .mode = &mode,
     .display = &display,
 
@@ -41,8 +46,6 @@ __attribute__((section("dev_tty_data"))) tty_t tty = {
 };
 
 void tty_initialise(boot_info_t* boot_info) {
-    tty.font = get_vaddr_kernel((paddr_t)boot_info->font);
-
     mode = (tty_mode_t){
         .cols = (boot_info->gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / tty.font->glyph_width,
         .rows = (boot_info->gop_mode->Info->VerticalResolution - 2*TTY_PADDING) / tty.font->glyph_height,
