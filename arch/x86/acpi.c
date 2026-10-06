@@ -24,6 +24,7 @@ static sdt_hdr_t* xsdt = NULL;
 static acpi_fadt_t* fadt = NULL;
 static acpi_madt_t* madt = NULL;
 static acpi_mcfg_t* mcfg = NULL;
+static acpi_dmar_t* dmar = NULL;
 static sdt_hdr_t* hpet = NULL;
 static sdt_hdr_t* dsdt = NULL;
 static sdt_hdr_t* ssdt = NULL;
@@ -110,8 +111,9 @@ static int ACPI_load_tables() {
 
         // Switch the endianness for the mutli-character literals; TODO investigate how to get GCC to use little-endian multichars
         switch (curr_table->signature) {
-            case __builtin_bswap32('FACP'): fadt = (acpi_fadt_t*)curr_table; dsdt = get_vaddr(fadt->xdsdt); break;
             case __builtin_bswap32('APIC'): madt = (acpi_madt_t*)curr_table; ACPI_parse_MADT(); break;
+            case __builtin_bswap32('DMAR'): dmar = (acpi_dmar_t*)curr_table; break;
+            case __builtin_bswap32('FACP'): fadt = (acpi_fadt_t*)curr_table; dsdt = get_vaddr(fadt->xdsdt); break;
             case __builtin_bswap32('HPET'): hpet = curr_table; break;
             case __builtin_bswap32('MCFG'): mcfg = (acpi_mcfg_t*)curr_table; PCIe_load_mmio_regions(mcfg); break;
             case __builtin_bswap32('SSDT'): ssdt = curr_table; break;

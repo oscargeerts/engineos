@@ -87,12 +87,13 @@ XRES := $(shell wayland-info | grep "width: \(.*\) px, height: \(.*\)" | awk '{p
 YRES := $(shell wayland-info | grep "width: \(.*\) px, height: \(.*\)" | awk '{print $$5}')
 
 QEMU := qemu-system-x86_64
-QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=on \
+QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=split \
 			 -bios /usr/share/ovmf/x64/OVMF.4m.fd -boot strict=on \
 			 -cpu host,hv_time,hv_frequencies,vmware-cpuid-freq=on,migratable=no \
 			 -debugcon file:qemu.out \
 			 -smp sockets=1,cores=$(NUM_CORES),threads=2 \
 			 -m $(TOTAL_MEM)g \
+			 -device intel-iommu,intremap=on \
 			 -drive format=raw,file=engineos.bin,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
 			 -drive format=raw,file=build/root.img,id=usbdrive,if=none \
 			 -display sdl -device VGA,vgamem_mb=1024,edid=on,xres=$(XRES),yres=$(YRES) \

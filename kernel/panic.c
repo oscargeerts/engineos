@@ -13,19 +13,21 @@ __attribute__((noreturn)) void panic(const char* fmt, ...) {
     static char print_buf[MAX_KERNEL_PRINTF_LEN];
     static gp_regs_t gp_regs;
 
-    for_all_gp_regs(mov_gp_reg_to_struct_member);
+    thread_locked (__ATOMIC_RELAXED) {
+        for_all_gp_regs(mov_gp_reg_to_struct_member);
 
-    va_list args;
-    va_start(args, fmt);
-    int len = sputs(print_buf, "SYSTEM: Kernel panic.\n");
-    vsprintf(print_buf + len, fmt, args);
-    debug_log_printf(print_buf);
+        va_list args;
+        va_start(args, fmt);
+        int len = sputs(print_buf, "SYSTEM: Kernel panic.\n");
+        vsprintf(print_buf + len, fmt, args);
+        debug_log_printf(print_buf);
 
-    debug_log_registers(&gp_regs);
-    debug_backtrace(&gp_regs);
+        debug_log_registers(&gp_regs);
+        debug_backtrace(&gp_regs);
 
-    debug_log_flush();
+        debug_log_flush();
 
-    lapic_broadcast_ipi(AP_DIE_VECTOR, DEST_ALL_NON_SELF);
-    die();
+        lapic_broadcast_ipi(AP_DIE_VECTOR, DEST_ALL_NON_SELF);
+        die();
+    }
 }

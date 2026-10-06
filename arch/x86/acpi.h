@@ -199,6 +199,25 @@ typedef struct __attribute__((packed)) {
     uint32_t acpi_id;
 } acpi_madt_lx2apic_t;
 
+typedef union {
+    uint8_t raw;
+    struct {
+        uint8_t intr_remap:1;
+        uint8_t x2apic_opt_out:1;
+        uint8_t dma_ctrl_guarantee:1;
+        uint8_t:5;
+    };
+} acpi_dmar_flags_t;
+
+typedef struct __attribute__((packed)) {
+    sdt_hdr_t hdr;
+
+    uint8_t haw;
+    acpi_dmar_flags_t flags;
+
+    pad_bytes(10);
+} acpi_dmar_t;
+
 typedef struct __attribute__((packed)) {
     paddr_t base;
     uint16_t segment_group_number;
