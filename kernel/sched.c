@@ -48,7 +48,7 @@ int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size
         spin_while (!ap_waiting_bitfield);
         size_t next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;
 
-        lapic_send_ipi(next_ap, SCHED_WAKEUP_VECTOR);
+        x2apic_send_ipi(next_ap, SCHED_WAKEUP_VECTOR);
         ap_waiting_bitfield &= ~(1 << next_ap);
     }
 

@@ -89,7 +89,7 @@ YRES := $(shell wayland-info | grep "width: \(.*\) px, height: \(.*\)" | awk '{p
 QEMU := qemu-system-x86_64
 QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=split \
 			 -bios /usr/share/ovmf/x64/OVMF.4m.fd -boot strict=on \
-			 -cpu host,hv_time,hv_frequencies,vmware-cpuid-freq=on,migratable=no \
+			 -cpu host,hv_time,hv_frequencies,hv_vpindex,hv_ipi,vmware-cpuid-freq=on,migratable=no \
 			 -debugcon file:qemu.out \
 			 -smp sockets=1,cores=$(NUM_CORES),threads=2 \
 			 -m $(TOTAL_MEM)g \

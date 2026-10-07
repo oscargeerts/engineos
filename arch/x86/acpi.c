@@ -66,13 +66,15 @@ static int ACPI_parse_MADT() {
     kernel_log("ACPI: Parsing MADT...");
 
     size_t num_lapics = 0;
+    static uint8_t lapics[MAX_LAPICS];
 
     acpi_madt_field_hdr_t* start = (void*)(madt + 1);
     acpi_madt_field_hdr_t* end = (void*)madt + madt->hdr.length;
     for (acpi_madt_field_hdr_t* curr = start; curr < end; curr = (void*)curr + curr->len) {
         switch (curr->type) {
             case MADT_ENTRY_LAPIC:
-                num_lapics++;
+                acpi_madt_lapic_t* curr_lapic = (void*)curr;
+                lapics[num_lapics++] = curr_lapic->apic_id;
                 break;
             case MADT_ENTRY_IOAPIC:
                 acpi_madt_ioapic_t* curr_ioapic = (void*)curr;
@@ -92,7 +94,7 @@ static int ACPI_parse_MADT() {
         }
     }
 
-    lapics_initialise(get_vaddr(madt->lapic_paddr), num_lapics);
+    lapics_initialise(get_vaddr(madt->lapic_paddr), lapics, num_lapics);
 
     return 0;
 }

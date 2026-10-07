@@ -98,7 +98,7 @@ ISR_stub_no_error_code(29, "VMM communication exception.");
 ISR_stub(30, "Security exception");
 ISR_stub_no_error_code(31, "Reserved interrupt. (??)");
 
-static void __attribute__((interrupt)) PIT_handler(isr_stack_frame_t* frame) {lapic_send_eoi();} // Ignore timer IRQs
+static void __attribute__((interrupt)) PIT_handler(isr_stack_frame_t* frame) {x2apic_send_eoi();} // Ignore timer IRQs
 // keyboard_ISR
 IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
 IRQ_ISR_placeholder_stub(3, "COM2.");
@@ -117,7 +117,7 @@ IRQ_ISR_placeholder_stub(15, "Secondary ATA hard disk.");
 
 static void __attribute__((interrupt)) sched_wakeup(isr_stack_frame_t* frame) {
     sched_run_kernel_task();
-    lapic_send_eoi();
+    x2apic_send_eoi();
 }
 
 static void __attribute__((interrupt, noreturn)) AP_die(isr_stack_frame_t* frame) {

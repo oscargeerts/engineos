@@ -27,7 +27,7 @@ __attribute__((noreturn)) void panic(const char* fmt, ...) {
 
         debug_log_flush();
 
-        lapic_broadcast_ipi(AP_DIE_VECTOR, DEST_ALL_NON_SELF);
+        x2apic_broadcast_ipi(AP_DIE_VECTOR, DEST_ALL_NON_SELF);
         die();
     }
 }

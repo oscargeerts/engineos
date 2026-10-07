@@ -7,6 +7,8 @@
 #include "../../kernel/debug.h"
 #include "../../kernel/macros.h"
 
+#define MAX_LAPICS 64
+
 #define MSR_LAPIC_BASE 0x1b
 #define X2APIC_ENABLED 0x400
 
@@ -17,6 +19,8 @@
 
 #define DELIVERY_INIT 5
 #define DELIVERY_SIPI 6
+
+#define KVM_HC_SEND_IPI 10
 
 #define X2APIC_REG_MSR(reg) (MSR_X2APIC_BASE + (offsetof(lapic_regs_t, reg) >> 4))
 
@@ -198,8 +202,8 @@ static inline bool is_bsp() {
 
 void __attribute__((noreturn)) ap_start();
 
-int lapics_initialise(void* base, size_t num_lapics);
+int lapics_initialise(void* base, uint8_t lapics[], size_t num_lapics);
 
-void lapic_send_ipi(size_t lapic_id, uint8_t vector);
-void lapic_broadcast_ipi(uint8_t vector, lapic_dest_t dest);
-void lapic_send_eoi();
+void x2apic_send_ipi(size_t lapic_id, uint8_t vector);
+void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest);
+void x2apic_send_eoi();

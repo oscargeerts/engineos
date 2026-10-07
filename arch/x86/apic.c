@@ -12,9 +12,16 @@
 #include "../../kernel/sched.h"
 
 extern void ap_trampoline();
-static void ap_load_info(size_t num_lapics);
+static void ap_load_info(uint8_t lapics[], size_t num_lapics);
+
+static void x2apic_enable();
+
+static void x2apic_broadcast_init_ipi();
+static void x2apic_broadcast_sipi();
 
 static volatile lapic_regs_t* lapic_regs = NULL;
+
+static size_t ap_bitfield;
 
 static void* ap_stacks = NULL;
 static paddr_t cr3;
@@ -44,10 +51,16 @@ void __attribute__((noreturn)) ap_start() {
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 
+    thread_locked (__ATOMIC_RELAXED) ap_bitfield |= (1 << lapic_id());
+
     sched_wait();
 }
 
-static void ap_load_info(size_t num_lapics) {
+static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
+    for (size_t i = 0; i < num_lapics; i++) {
+        ap_bitfield |= 1 << lapics[i];
+    }
+
     __asm__ volatile(
         "mov rax, cr3;"
         "sgdt %1;"
@@ -58,13 +71,38 @@ static void ap_load_info(size_t num_lapics) {
     ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
 }
 
-int lapics_initialise(void* base, size_t num_lapics) {
+static void x2apic_enable() {
+    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+}
+
+static void x2apic_broadcast_init_ipi() {
+#if QEMU
+    lapic_icr_t init_ipi = {.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
+    kvm_vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << lapic_id()), 0, 0, init_ipi.raw);
+#else
+    lapic_icr_t init_ipi = {.dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
+    x2apic_write(icr, init_ipi.raw);
+#endif
+}
+
+static void x2apic_broadcast_sipi() {
+    paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
+#if QEMU
+    lapic_icr_t sipi = {.vector = vector, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
+    kvm_vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << lapic_id()), 0, 0, sipi.raw);
+#else
+    lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
+    x2apic_write(icr, sipi.raw);
+#endif
+}
+
+int lapics_initialise(void* base, uint8_t lapics[], size_t num_lapics) {
     kernel_log("APIC: Initialising %d Local APICs...", num_lapics);
 
     lapic_regs = base;
-    ap_load_info(num_lapics);
+    ap_load_info(lapics, num_lapics);
 
-    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+    x2apic_enable();
 
     x2apic_write(tpr, 0);
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
@@ -72,27 +110,23 @@ int lapics_initialise(void* base, size_t num_lapics) {
     x2apic_write(lvt_lint1, ((lapic_lvt_lint_t){.mask = 1}.raw));
     x2apic_write(lvt_timer, ((lapic_lvt_timer_t){.mask = 1}.raw));
 
-    lapic_icr_t init_ipi = {.dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
-    x2apic_write(icr, init_ipi.raw);
-
-    paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
-    lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
-    x2apic_write(icr, sipi.raw);
+    x2apic_broadcast_init_ipi();
+    x2apic_broadcast_sipi();
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
     return 0;
 }
 
-void lapic_send_ipi(size_t lapic_id, uint8_t vector) {
+void x2apic_send_ipi(size_t lapic_id, uint8_t vector) {
     lapic_icr_t ipi = {.vector = vector, .init_deassert = NO_DEASSERT, .ap_id = lapic_id};
     x2apic_write(icr, ipi.raw);
 }
 
-void lapic_broadcast_ipi(uint8_t vector, lapic_dest_t dest) {
+void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest) {
     lapic_icr_t ipi = {.vector = vector, .dest_type = dest, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, ipi.raw);
 }
 
-void lapic_send_eoi() {
+void x2apic_send_eoi() {
     x2apic_write(eoi, 0);
 }

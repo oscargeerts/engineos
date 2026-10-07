@@ -104,7 +104,7 @@ void __attribute__((interrupt, target("general-regs-only"))) keyboard_ISR(isr_st
 
     is_multibyte_scancode = 0;
 eoi:
-    lapic_send_eoi();
+    x2apic_send_eoi();
 }
 
 int PS2_initialise(void*) {

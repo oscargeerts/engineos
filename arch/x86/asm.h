@@ -131,3 +131,13 @@ static inline void cpu_load_state(pcb_t* pcb) {
     pop_flags();
     for_all_callee_saved_regs(pop_gp_reg);
 }
+
+static inline uint64_t kvm_vmcall(uint64_t rax, uint64_t rbx, uint64_t rcx, uint64_t rdx, uint64_t rsi) {
+    __asm__ volatile(
+        "vmcall"
+        : "=a"(rax)
+        : "a"(rax), "b"(rbx), "c"(rcx), "d"(rdx), "S"(rsi)
+        : "memory"
+    );
+    return rax;
+}
