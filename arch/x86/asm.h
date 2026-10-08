@@ -93,6 +93,10 @@ static inline void set_cr3(paddr_t cr3) {
     __asm__ volatile("mov cr3, %0" :: "r"(cr3));
 }
 
+static inline void write_fs_base(vaddr_t val) {
+    __asm__ volatile("wrfsbase %0" :: "r"(val));
+}
+
 static inline void write_gs_base(vaddr_t val) {
     __asm__ volatile("wrgsbase %0" :: "r"(val));
 }

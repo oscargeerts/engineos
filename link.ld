@@ -6,10 +6,12 @@ MEMORY {
 }
 
 PHDRS {
-    lowmem_code PT_LOAD;
+    lowmem_code PT_LOAD FLAGS(5);
     code PT_LOAD FLAGS(5);
-    data PT_LOAD;
+    data PT_LOAD FLAGS(6);
+    bss PT_LOAD FLAGS(6);
     noinit PT_NULL;
+    tls PT_TLS;
 }
 
 SECTIONS {
@@ -81,16 +83,26 @@ SECTIONS {
         *(.bss)
 
         *(COMMON)
-    } > ROM : data
+    } > ROM : bss
 
     dev_tty_bss ALIGN(0x1000) : {
         *(dev_tty_bss)
         . = ALIGN(0x1000);
-    } > ROM : data
+    } > ROM : bss
 
     .noinit ALIGN(0x1000) (NOLOAD) : {
         *(.noinit)
     } > ROM : noinit
+
+    .tdata : {
+        *(.tdata)
+    } > ROM : tls : data
+
+    .tbss : {
+        *(.tbss)
+        __tls_end = .;
+        . += 0x1000;
+    } > ROM : tls : data
 
     _end = .;
 }

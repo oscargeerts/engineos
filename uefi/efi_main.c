@@ -546,7 +546,7 @@ static void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_siz
         size_t limit = (size_t)load_addr + phdrs[i].memsz;
         *kernel_loaded_size = limit & ~(VMM_KERNEL_BASE_ADDR);
 
-        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
+        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD && phdrs[i].type != ELF_PHDR_TYPE_TLS) continue;
 
         memset(load_addr, 0, phdrs[i].memsz);
         memcpy(load_addr, file_addr, phdrs[i].filesz);

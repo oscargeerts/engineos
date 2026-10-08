@@ -45,8 +45,6 @@ static void GDT_load_segment_selectors() {
         "mov ss, ax;"
         "mov ds, ax;"
         "mov es, ax;"
-        "mov fs, ax;"
-        "mov gs, ax;"
         :: "i"(GDT_KERNEL_CS_SEGMENT), "i"(GDT_KERNEL_DS_SEGMENT)
     );
 }
