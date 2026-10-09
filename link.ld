@@ -9,9 +9,9 @@ PHDRS {
     lowmem_code PT_LOAD FLAGS(5);
     code PT_LOAD FLAGS(5);
     data PT_LOAD FLAGS(6);
+    tls PT_TLS;
     bss PT_LOAD FLAGS(6);
     noinit PT_NULL;
-    tls PT_TLS;
 }
 
 SECTIONS {
@@ -78,6 +78,14 @@ SECTIONS {
         . = ALIGN(0x1000);
     } > ROM : data
 
+    .tdata : {
+        *(.tdata)
+    } > ROM : tls : data
+
+    .tbss : {
+        *(.tbss)
+    } > ROM : tls : data
+
     .bss : ALIGN(0x1000) {
         _bss = .;
         *(.bss)
@@ -93,16 +101,6 @@ SECTIONS {
     .noinit ALIGN(0x1000) (NOLOAD) : {
         *(.noinit)
     } > ROM : noinit
-
-    .tdata : {
-        *(.tdata)
-    } > ROM : tls : data
-
-    .tbss : {
-        *(.tbss)
-        __tls_end = .;
-        . += 0x1000;
-    } > ROM : tls : data
 
     _end = .;
 }

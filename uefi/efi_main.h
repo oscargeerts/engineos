@@ -145,6 +145,8 @@ typedef struct {
     size_t kernel_size;
     size_t kernel_loaded_size;
 
+    void* tls_phdr;
+
     char* bootloader_log;
 
     edid_t* display_edid;

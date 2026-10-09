@@ -9,6 +9,9 @@
 #include "time.h"
 #include "vmm.h"
 
+#include "../../kernel/elf.h"
+#include "../../kernel/kernel.h"
+#include "../../kernel/memory.h"
 #include "../../kernel/sched.h"
 
 extern void ap_trampoline();
@@ -50,6 +53,17 @@ void __attribute__((noreturn)) ap_start() {
     MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
+
+    elf_phdr_t* tls_phdr = get_vaddr_kernel((paddr_t)boot_info.tls_phdr);
+    void* load_addr = VMM_alloc_pages_kernelmode(num_pages(tls_phdr->memsz) + 1, PAGE_SIZE_4KB);
+
+    void* file_addr = boot_info.kernel + tls_phdr->offset;
+    memset(load_addr, 0, tls_phdr->memsz);
+    memcpy(load_addr, file_addr, tls_phdr->filesz);
+
+    void** tcb = load_addr + tls_phdr->memsz;
+    *tcb = get_vaddr_kernel((paddr_t)tcb);
+    write_fs_base(*tcb);
 
     thread_locked (__ATOMIC_RELAXED) ap_bitfield |= (1 << lapic_id());
 

@@ -23,19 +23,17 @@ static size_t debug_log_buf_idx = 0;
 #endif
 
 void debug_log_printf(const char* fmt, ...) {
-    static char buf[MAX_KERNEL_PRINTF_LEN * 16] = {};
-
     va_list args;
     va_start(args, fmt);
 
-    char* thread_buf = buf + MAX_KERNEL_PRINTF_LEN * lapic_id();
-    int len = vsprintf(thread_buf, fmt, args);
+    static thread_local char buf[MAX_KERNEL_PRINTF_LEN];
+    int len = vsprintf(buf, fmt, args);
 
     thread_locked (__ATOMIC_RELAXED) {
         debug_log_header();
         for (int i = 0; i < len; i++) {
-            debug_log_output(thread_buf[i]);
-            if (thread_buf[i] == '\n') debug_log_header();
+            debug_log_output(buf[i]);
+            if (buf[i] == '\n') debug_log_header();
         }
         debug_log_output('\n');
     }

@@ -82,7 +82,8 @@ static efi_mmap_t efi_handoff();
 
 static void efi_update_virtual_address_map(efi_mmap_t* mmap);
 
-static void* elf_load_kernel(void* kernelbuf, size_t* kernel_loaded_size);
+static elf_phdr_t* elf_load_kernel_tls(void* kernelbuf);
+static void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_size);
 
 static EFI_HANDLE image_handle;
 static EFI_SYSTEM_TABLE* system_table;
@@ -115,6 +116,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     boot_info.TSC_freqneucy = TSC_frequency;
     boot_info.system_table = system_table;
     boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
+    boot_info.tls_phdr = elf_load_kernel_tls(boot_info.kernel);
     boot_info.bootloader_log = bootloader_log;
     boot_info.display_edid = efi_get_display_edid(&boot_info.display_edid_size);
     boot_info.gop_mode = efi_get_gop_mode(boot_info.display_edid);
@@ -382,7 +384,7 @@ static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, siz
     paddr_t file_buf = MAX_KERNEL_SPACE_PADDR;
     size_t num_pages = num_pages(*file_size);
     status = system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, num_pages, &file_buf);
-    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
 
     status = file->SetPosition(file, 0);
     panicif(EFI_ERROR(status), "UEFI: Fatal: Setposition failed with status = %x", status);
@@ -535,6 +537,35 @@ static void efi_update_virtual_address_map(efi_mmap_t* mmap) {
 #endif
 }
 
+static elf_phdr_t* elf_load_kernel_tls(void* kernelbuf) {
+    EFI_STATUS status;
+
+    elf_hdr_t* hdr = (elf_hdr_t*)kernelbuf;
+    elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
+
+    for (int i = 0; i < hdr->phdr_num_entries; i++) {
+        if (phdrs[i].type != ELF_PHDR_TYPE_TLS) continue;
+
+        void* load_addr = NULL;
+        size_t alloc_pages = num_pages(phdrs[i].memsz) + 1;
+        status = system_table->BootServices->AllocatePages(AllocateAnyPages, EfiRuntimeServicesData, alloc_pages, (paddr_t*)&load_addr);
+        panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
+
+        void* file_addr = kernelbuf + phdrs[i].offset;
+        memset(load_addr, 0, phdrs[i].memsz);
+        memcpy(load_addr, file_addr, phdrs[i].filesz);
+
+        void** tcb = load_addr + phdrs[i].memsz;
+        *tcb = get_vaddr_kernel((paddr_t)tcb);
+        write_fs_base(*tcb);
+
+        return phdrs + i;
+    }
+
+    uefi_log("UEFI: TLS segment not found.");
+    return NULL;
+}
+
 static void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_size) {
     elf_hdr_t* hdr = (elf_hdr_t*)kernelbuf;
     elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
@@ -546,7 +577,7 @@ static void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_siz
         size_t limit = (size_t)load_addr + phdrs[i].memsz;
         *kernel_loaded_size = limit & ~(VMM_KERNEL_BASE_ADDR);
 
-        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD && phdrs[i].type != ELF_PHDR_TYPE_TLS) continue;
+        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
 
         memset(load_addr, 0, phdrs[i].memsz);
         memcpy(load_addr, file_addr, phdrs[i].filesz);

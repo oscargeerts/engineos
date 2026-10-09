@@ -33,8 +33,6 @@
 #include "../shell/shell.h"
 #include "../shell/shutils.h"
 
-extern volatile void* __tls_end;
-
 boot_info_t boot_info;
 EFI_SYSTEM_TABLE* efi_system_table;
 
@@ -67,9 +65,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     static __attribute__((noinit)) uint8_t init_stack[PAGE_SIZE_4KB];
     set_stack(init_stack + PAGE_SIZE_4KB);
 
-    __tls_end = (void*)&__tls_end;
-    write_fs_base(&__tls_end);
-
     panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
     boot_info = *boot_info_ptr;
 
@@ -98,11 +93,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     sched_queue_kernel_task(PCI_probe_devices, NULL, 0);
 
     proc_initialise();
-
-    static uint8_t not_tls_array[PAGE_SIZE_4KB];
-    thread_local static uint8_t __attribute__((noinit)) tls_array1[PAGE_SIZE_4KB];
-    thread_local static uint8_t tls_array2[PAGE_SIZE_4KB];
-    kernel_log("%x %x %x %x %x", &__tls_end, __tls_end, not_tls_array, tls_array1, tls_array2);
 
 #if QEMU
     sched_queue_kernel_task(PS2_initialise, NULL, 0);
