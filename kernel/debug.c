@@ -63,7 +63,7 @@ static void debug_log_output(char chr) {
 void debug_log_flush() {
 #if QEMU
     thread_locked (__ATOMIC_RELAXED) {
-        char* boot_log = get_vaddr_kernel((paddr_t)boot_info.bootloader_log);
+        char* boot_log = get_vaddr_kernel((paddr_t)boot_info->bootloader_log);
         for (size_t i = 0; boot_log[i]; i++) {
             outb(QEMU_STDOUT_PORT, boot_log[i]);
         }

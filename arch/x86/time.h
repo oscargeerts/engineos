@@ -4,49 +4,47 @@
 
 #include "asm.h"
 
+#include "../../kernel/kernel.h"
 #include "../../kernel/macros.h"
 
 #define S_TO_MS 1000
 #define S_TO_US 1000000
 #define S_TO_NS 1000000000
 
-extern size_t TSC_base;
-extern size_t TSC_frequency;
-
 static inline size_t cycles_to_ms(size_t cycles) {
-    return (cycles * S_TO_MS) / TSC_frequency;
+    return (cycles * S_TO_MS) / boot_info->TSC_frequency;
 }
 
 static inline size_t cycles_to_us(size_t cycles) {
-    return (cycles * S_TO_US) / TSC_frequency;
+    return (cycles * S_TO_US) / boot_info->TSC_frequency;
 }
 
 static inline size_t cycles_to_ns(size_t cycles) {
-    return (cycles * S_TO_NS) / TSC_frequency;
+    return (cycles * S_TO_NS) / boot_info->TSC_frequency;
 }
 
 static inline size_t ms_to_cycles(size_t ms) {
-    return ms * TSC_frequency / S_TO_MS;
+    return ms * boot_info->TSC_frequency / S_TO_MS;
 }
 
 static inline size_t us_to_cycles(size_t us) {
-    return us * TSC_frequency / S_TO_US;
+    return us * boot_info->TSC_frequency / S_TO_US;
 }
 
 static inline size_t ns_to_cycles(size_t ns) {
-    return ns * TSC_frequency / S_TO_NS;
+    return ns * boot_info->TSC_frequency / S_TO_NS;
 }
 
 static inline size_t system_clock_ms() {
-    return cycles_to_ms(TSC_read() - TSC_base);
+    return cycles_to_ms(TSC_read() - boot_info->TSC_base);
 }
 
 static inline size_t system_clock_us() {
-    return cycles_to_us(TSC_read() - TSC_base);
+    return cycles_to_us(TSC_read() - boot_info->TSC_base);
 }
 
 static inline size_t system_clock_ns() {
-    return cycles_to_ns(TSC_read() - TSC_base);
+    return cycles_to_ns(TSC_read() - boot_info->TSC_base);
 }
 
 static inline void sleep_ms(size_t ms) {

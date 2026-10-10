@@ -4,8 +4,6 @@
 
 #include <efi.h>
 
-#include "../uefi/efi_main.h"
-
 #include <engineos/tty.h>
 
 #define NUM_PRINT_CHARS 95
@@ -19,7 +17,7 @@
 
 extern tty_t tty;
 
-void tty_initialise(boot_info_t* boot_info);
+void tty_initialise();
 
 tty_t* map_dev_tty(display_t* dp);
 void unmap_dev_tty(tty_t* t);

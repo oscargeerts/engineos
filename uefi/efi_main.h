@@ -139,7 +139,7 @@ typedef struct {
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode;
 
     size_t TSC_base;
-    size_t TSC_freqneucy;
+    size_t TSC_frequency;
 
     void* kernel;
     size_t kernel_size;

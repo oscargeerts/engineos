@@ -6,6 +6,7 @@
 #include "idt.h"
 #include "time.h"
 
+#include "../../kernel/kernel.h"
 #include "../../kernel/macros.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/panic.h"
@@ -17,7 +18,7 @@
     if (VMM_TRACE) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
 } while (0)
 
-static void VMM_remap_phys_mem(boot_info_t* boot_info, pt_entry_t* pml4t, vaddr_t base, size_t num_frames);
+static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t base, size_t num_frames);
 
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
@@ -81,7 +82,7 @@ paddr_t get_paddr(vaddr_t vaddr) {
     return frame + offset;
 }
 
-static void VMM_remap_phys_mem(boot_info_t* boot_info, pt_entry_t* pml4t, vaddr_t base, size_t num_frames) {
+static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t base, size_t num_frames) {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t temp_pdpt[PT_ENTRIES];
 
     kernel_log("VMM: Mapping physical memory starting at %x", base);
@@ -108,7 +109,7 @@ static void VMM_remap_phys_mem(boot_info_t* boot_info, pt_entry_t* pml4t, vaddr_
     PMM_free_frames(get_paddr_kernel(temp_pdpt), 1);
 }
 
-int VMM_initialise(boot_info_t* boot_info) {
+int VMM_initialise() {
     static __attribute__((aligned(PT_SIZE))) pt_entry_t kernel_pml4t[PT_ENTRIES];
     static __attribute__((aligned(PT_SIZE))) pt_entry_t init_kernel_pdpt[PT_ENTRIES];
 
@@ -128,7 +129,7 @@ int VMM_initialise(boot_info_t* boot_info) {
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    VMM_remap_phys_mem(boot_info, kernel_pml4t, VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
+    VMM_remap_phys_mem(kernel_pml4t, VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
 
     kernel_log("VMM: Initialised.");
     return 0;

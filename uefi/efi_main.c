@@ -88,6 +88,8 @@ static void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_siz
 static EFI_HANDLE image_handle;
 static EFI_SYSTEM_TABLE* system_table;
 
+boot_info_t* boot_info = (void*)MAX_KERNEL_SPACE_PADDR;
+
 size_t TSC_base;
 size_t TSC_frequency;
 
@@ -95,44 +97,49 @@ char* bootloader_log = (char*)MAX_KERNEL_SPACE_PADDR;
 size_t bootloader_log_idx;
 
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
+    efi_set_control_registers();
+
     TSC_base = TSC_read();
     TSC_frequency = TSC_get_frequency();
-
-    efi_set_control_registers();
 
     image_handle = i_handle;
     system_table = s_table;
 
-    system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, 1, (paddr_t*)&bootloader_log);
+    EFI_STATUS status;
+    status = system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, 1, (paddr_t*)&bootloader_log);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
     memset(bootloader_log, 0, PAGE_SIZE_4KB);
+
+    status = system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, num_pages(sizeof(boot_info_t)), (paddr_t*)&boot_info);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
+
+    boot_info->TSC_base = TSC_base;
+    boot_info->TSC_frequency = TSC_frequency;
 
     uefi_log("UEFI: Initialised control registers, log buffer, and Boot TSC.");
 
     EFI_FILE_HANDLE esp_root;
     efi_open_esp(&esp_root);
 
-    boot_info_t boot_info;
-    boot_info.TSC_base = TSC_base;
-    boot_info.TSC_freqneucy = TSC_frequency;
-    boot_info.system_table = system_table;
-    boot_info.kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info.kernel_size);
-    boot_info.tls_phdr = elf_load_kernel_tls(boot_info.kernel);
-    boot_info.bootloader_log = bootloader_log;
-    boot_info.display_edid = efi_get_display_edid(&boot_info.display_edid_size);
-    boot_info.gop_mode = efi_get_gop_mode(boot_info.display_edid);
+    boot_info->system_table = system_table;
+    boot_info->kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info->kernel_size);
+    boot_info->tls_phdr = elf_load_kernel_tls(boot_info->kernel);
+    boot_info->bootloader_log = bootloader_log;
+    boot_info->display_edid = efi_get_display_edid(&boot_info->display_edid_size);
+    boot_info->gop_mode = efi_get_gop_mode(boot_info->display_edid);
 
-    boot_info.memory_map = efi_handoff();
+    boot_info->memory_map = efi_handoff();
 
     //efi_update_virtual_address_map(&boot_info.memory_map);
 
     efi_map_high_2gb();
 
-    void* kernel_entry = elf_load_kernel(boot_info.kernel, &boot_info.kernel_loaded_size);
+    void* kernel_entry = elf_load_kernel(boot_info->kernel, &boot_info->kernel_loaded_size);
 
     __asm__ volatile(
         "cli;"
         "jmp rax;"
-        :: "D"(&boot_info), "a"(kernel_entry)
+        :: "D"(boot_info), "a"(kernel_entry)
     );
 
     unreachable();
@@ -546,9 +553,9 @@ static elf_phdr_t* elf_load_kernel_tls(void* kernelbuf) {
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
         if (phdrs[i].type != ELF_PHDR_TYPE_TLS) continue;
 
-        void* load_addr = NULL;
+        void* load_addr = (void*)MAX_KERNEL_SPACE_PADDR;
         size_t alloc_pages = num_pages(phdrs[i].memsz) + 1;
-        status = system_table->BootServices->AllocatePages(AllocateAnyPages, EfiRuntimeServicesData, alloc_pages, (paddr_t*)&load_addr);
+        status = system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, alloc_pages, (paddr_t*)&load_addr);
         panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
 
         void* file_addr = kernelbuf + phdrs[i].offset;

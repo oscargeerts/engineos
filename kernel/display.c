@@ -4,6 +4,7 @@
 #include "display.h"
 #include "debug.h"
 #include "device.h"
+#include "kernel.h"
 #include "macros.h"
 #include "panic.h"
 #include "proc.h"
@@ -29,7 +30,9 @@ display_t __attribute__((section("dev_display_data"))) display = (display_t) {
     .fb_memcpy_non_temporal = fb_memcpy_non_temporal
 };
 
-void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode) {
+void display_initialise() {
+    EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode = boot_info->gop_mode;
+
     video_mode = (video_mode_t){
         .xres = gop_mode->Info->HorizontalResolution,
         .yres = gop_mode->Info->VerticalResolution,

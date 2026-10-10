@@ -5,6 +5,7 @@
 #include "debug.h"
 #include "device.h"
 #include "display.h"
+#include "kernel.h"
 #include "macros.h"
 #include "memory.h"
 #include "panic.h"
@@ -45,7 +46,7 @@ __attribute__((section("dev_tty_data"))) tty_t tty = {
     .disable_cursor = tty_disable_cursor
 };
 
-void tty_initialise(boot_info_t* boot_info) {
+void tty_initialise() {
     mode = (tty_mode_t){
         .cols = (boot_info->gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / tty.font->glyph_width,
         .rows = (boot_info->gop_mode->Info->VerticalResolution - 2*TTY_PADDING) / tty.font->glyph_height,

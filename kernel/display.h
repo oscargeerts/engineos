@@ -14,7 +14,7 @@ extern uint32_t* framebuffer;
 extern video_mode_t video_mode;
 extern display_t display;
 
-void display_initialise(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* gop_mode);
+void display_initialise();
 
 display_t* map_dev_display();
 void unmap_dev_display(display_t* dp);

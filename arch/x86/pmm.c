@@ -8,6 +8,7 @@
 
 #include "../../kernel/debug.h"
 #include "../../kernel/display.h"
+#include "../../kernel/kernel.h"
 #include "../../kernel/macros.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/panic.h"
@@ -26,16 +27,16 @@ static void PMM_set_frames_unused(size_t base, size_t n);
 static size_t PMM_get_frame_status(size_t frame);
 static size_t PMM_get_contiguous_frames(size_t n, size_t alignment);
 
-static size_t PMM_get_total_frames(boot_info_t* boot_info);
+static size_t PMM_get_total_frames();
 
-static void PMM_allocate_frame_bitmap(boot_info_t* boot_info);
+static void PMM_allocate_frame_bitmap();
 
 static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry);
-static int PMM_parse_EFI_memory_map(boot_info_t* boot_info);
+static int PMM_parse_EFI_memory_map();
 
-static int PMM_load_kernel_frame_allocations(boot_info_t* boot_info);
+static int PMM_load_kernel_frame_allocations();
 
-static int PMM_initialise_memory_frame_bitmap(boot_info_t* boot_info);
+static int PMM_initialise_memory_frame_bitmap();
 
 static pmm_state_t PMM_state;
 
@@ -155,8 +156,8 @@ void PMM_free_frames(paddr_t base, size_t n) {
     PMM_trace_log("PMM: Freed %d frames at %x.", n, base);
 }
 
-static size_t PMM_get_total_frames(boot_info_t* boot_info) {
-    efi_mmap_t* memory_map = &boot_info->memory_map;
+static size_t PMM_get_total_frames() {
+    const efi_mmap_t* memory_map = &boot_info->memory_map;
     panicif(memory_map == NULL, "PMM: EFI memory map not found.");
     panicif(memory_map->num_entries == 0 || memory_map->entries == NULL, "PMM: Invalid EFI memory map.");
 
@@ -171,9 +172,9 @@ static size_t PMM_get_total_frames(boot_info_t* boot_info) {
     return max_paddr >> 12;
 }
 
-static void PMM_allocate_frame_bitmap(boot_info_t* boot_info) {
+static void PMM_allocate_frame_bitmap() {
     kernel_log("PMM: Allocating allocation frame bitmap...");
-    efi_mmap_t* memory_map = &boot_info->memory_map;
+    const efi_mmap_t* memory_map = &boot_info->memory_map;
 
     // (max_paddr / 4096) total frames; each frame in bitmap can record 4096*8 = 32768 frames
     PMM_state.frame_bitmap_length_frames = ((PMM_state.total_frames >> 12) >> 3) + 1;
@@ -220,10 +221,10 @@ static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry) {
     return 0;
 }
 
-static int PMM_parse_EFI_memory_map(boot_info_t* boot_info) {
+static int PMM_parse_EFI_memory_map() {
     kernel_log("PMM: Parsing physical memory map...");
 
-    efi_mmap_t* memory_map = &boot_info->memory_map;
+    const efi_mmap_t* memory_map = &boot_info->memory_map;
     for (size_t i = 0; i < memory_map->num_entries; i++) {
         EFI_MEMORY_DESCRIPTOR* curr_entry = (void*)memory_map->entries + memory_map->descriptor_size * i;
         PMM_parse_EFI_memory_region(curr_entry);
@@ -233,7 +234,7 @@ static int PMM_parse_EFI_memory_map(boot_info_t* boot_info) {
     return 0;
 }
 
-static int PMM_load_kernel_frame_allocations(boot_info_t* boot_info) {
+static int PMM_load_kernel_frame_allocations() {
     // Kernel is loaded at physcial address 0x0
     PMM_set_frames_used(0, boot_info->kernel_loaded_size / FRAME_SIZE);
 
@@ -244,26 +245,26 @@ static int PMM_load_kernel_frame_allocations(boot_info_t* boot_info) {
     return 0;
 }
 
-static int PMM_initialise_memory_frame_bitmap(boot_info_t* boot_info) {
+static int PMM_initialise_memory_frame_bitmap() {
     kernel_log("PMM: Initialising memory frame allocation bitmap...");
 
     memset(PMM_state.frame_bitmap, 0xff, PMM_state.total_frames / 8);
-    PMM_parse_EFI_memory_map(boot_info);
+    PMM_parse_EFI_memory_map();
 
     kernel_log("PMM: Total memory: %d bytes free (%d bytes reserved)", PMM_state.total_bytes_free, PMM_state.total_bytes_reserved);
     return 0;
 }
 
-int PMM_initialise(boot_info_t* boot_info) {
+int PMM_initialise() {
     kernel_log("PMM: Initialising...");
 
-    PMM_state.total_frames = PMM_get_total_frames(boot_info);
+    PMM_state.total_frames = PMM_get_total_frames();
 
-    PMM_allocate_frame_bitmap(boot_info);
+    PMM_allocate_frame_bitmap();
 
-    PMM_initialise_memory_frame_bitmap(boot_info);
+    PMM_initialise_memory_frame_bitmap();
 
-    PMM_load_kernel_frame_allocations(boot_info);
+    PMM_load_kernel_frame_allocations();
 
     // Locate first free frame
     PMM_state.first_free_frame = 0;

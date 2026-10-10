@@ -33,7 +33,7 @@
 #include "../shell/shell.h"
 #include "../shell/shutils.h"
 
-boot_info_t boot_info;
+boot_info_t* boot_info;
 EFI_SYSTEM_TABLE* efi_system_table;
 
 __attribute__ ((noreturn)) void die() {
@@ -66,27 +66,24 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     set_stack(init_stack + PAGE_SIZE_4KB);
 
     panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
-    boot_info = *boot_info_ptr;
+    boot_info = get_vaddr_kernel((paddr_t)boot_info_ptr);
 
-    TSC_base = boot_info.TSC_base;
-    TSC_frequency = boot_info.TSC_freqneucy;
-
-    display_initialise(boot_info.gop_mode);
-    tty_initialise(&boot_info);
+    display_initialise();
+    tty_initialise();
 
     kernel_log("Kernel: Initialising with initial stack at %x.", init_stack + PAGE_SIZE_4KB);
 
     GDT_initialise();
     IDT_initialise();
 
-    PMM_initialise(&boot_info);
-    VMM_initialise(&boot_info);
+    PMM_initialise();
+    VMM_initialise();
 
     VMM_map_page(get_paddr_kernel(init_stack), PROC_KERNEL_STACK_BASE, (pt_entry_t){.p = 1, .rw = 1}, PAGE_SIZE_4KB);
     set_stack(PROC_KERNEL_STACK_BASE + PAGE_SIZE_4KB);
 
-    panicif(boot_info.system_table == NULL, "Kernel: Invalid EFI system table.");
-    efi_system_table = get_vaddr((paddr_t)boot_info.system_table);
+    panicif(boot_info->system_table == NULL, "Kernel: Invalid EFI system table.");
+    efi_system_table = get_vaddr((paddr_t)boot_info->system_table);
 
     ACPI_initialise();
 
