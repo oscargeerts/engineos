@@ -38,22 +38,22 @@ static int PMM_load_kernel_frame_allocations();
 
 static int PMM_initialise_memory_frame_bitmap();
 
-static pmm_state_t PMM_state;
-
-pmm_state_t PMM_get_state() {
-    return PMM_state;
-}
+pmm_state_t PMM_state;
 
 static void PMM_set_frame_used(size_t frame) {
-    PMM_state.frame_bitmap[frame / (8*sizeof(size_t))] |= (1ULL << (frame % (8*sizeof(size_t))));
+    PMM_state.frame_bitmap[frame / 8] |= (1ULL << (frame % 8));
 }
 
 static void PMM_set_frame_unused(size_t frame) {
-    PMM_state.frame_bitmap[frame / (8*sizeof(size_t))] &= ~(1ULL << (frame % (8*sizeof(size_t))));
+    PMM_state.frame_bitmap[frame / 8] &= ~(1ULL << (frame % 8));
 }
 
 static void PMM_set_frames_used(size_t base, size_t n) {
-    const size_t entry_width = 8*sizeof(size_t);
+    size_t entry_width = 8;
+
+    // If huge region, align for non-temporal memset
+    if (n > 8*PAGE_SIZE_2MB) entry_width = 128;
+
     if (n < entry_width) {
         for (size_t i = 0; i < n; i++) {
             PMM_set_frame_used(base + i);
@@ -69,9 +69,7 @@ static void PMM_set_frames_used(size_t base, size_t n) {
         PMM_set_frame_used(base + i);
     }
 
-    for (size_t i = 0; i < whole_entries; i++) {
-        PMM_state.frame_bitmap[(base + start_offset)/entry_width + i] = SIZE_MAX;
-    }
+    memset(PMM_state.frame_bitmap + (base + start_offset)/8, 0xff, whole_entries);
 
     for (size_t i = 0; i < end_offset; i++) {
         PMM_set_frame_used(base + n - end_offset + i);
@@ -79,7 +77,11 @@ static void PMM_set_frames_used(size_t base, size_t n) {
 }
 
 static void PMM_set_frames_unused(size_t base, size_t n) {
-    const size_t entry_width = 8*sizeof(size_t);
+    size_t entry_width = 8;
+
+    // If huge region, align for non-temporal memset
+    if (n > 8*PAGE_SIZE_2MB) entry_width = 128;
+
     if (n < entry_width) {
         for (size_t i = 0; i < n; i++) {
             PMM_set_frame_unused(base + i);
@@ -95,9 +97,7 @@ static void PMM_set_frames_unused(size_t base, size_t n) {
         PMM_set_frame_unused(base + i);
     }
 
-    for (size_t i = 0; i < whole_entries; i++) {
-        PMM_state.frame_bitmap[(base + start_offset)/entry_width + i] = 0;
-    }
+    memset(PMM_state.frame_bitmap + (base + start_offset)/8, 0, whole_entries);
 
     for (size_t i = 0; i < end_offset; i++) {
         PMM_set_frame_unused(base + n - end_offset + i);
@@ -105,7 +105,7 @@ static void PMM_set_frames_unused(size_t base, size_t n) {
 }
 
 static size_t PMM_get_frame_status(size_t frame) {
-    return PMM_state.frame_bitmap[frame / (8*sizeof(size_t))] >> frame & 1;
+    return PMM_state.frame_bitmap[frame / 8] >> (frame % 8) & 1;
 }
 
 static size_t PMM_get_contiguous_frames(size_t n, size_t alignment) {
@@ -236,7 +236,7 @@ static int PMM_parse_EFI_memory_map() {
 
 static int PMM_load_kernel_frame_allocations() {
     // Kernel is loaded at physcial address 0x0
-    PMM_set_frames_used(0, boot_info->kernel_loaded_size / FRAME_SIZE);
+    PMM_set_frames_used(0, uint_div_ceil(boot_info->kernel_loaded_size, FRAME_SIZE));
 
     // Frame bitmap ostensibly located after kernel BSS
     size_t frame_bitmap_base_frame = get_paddr_kernel(PMM_state.frame_bitmap) >> 12;

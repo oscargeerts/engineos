@@ -129,7 +129,7 @@ int VMM_initialise() {
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
-    VMM_remap_phys_mem(kernel_pml4t, VMM_PHYS_MEM_BASE, PMM_get_state().total_frames);
+    VMM_remap_phys_mem(kernel_pml4t, VMM_PHYS_MEM_BASE, PMM_state.total_frames);
 
     kernel_log("VMM: Initialised.");
     return 0;

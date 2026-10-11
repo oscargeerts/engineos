@@ -20,14 +20,14 @@ typedef struct {
     size_t total_bytes_free;
     size_t total_bytes_reserved;
 
-    size_t* frame_bitmap;
+    uint8_t* frame_bitmap;
     size_t frame_bitmap_length_frames;
     size_t first_free_frame;
 
     size_t frames_allocated;
 } pmm_state_t;
 
-pmm_state_t PMM_get_state();
+extern pmm_state_t PMM_state;
 
 paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment);
 paddr_t PMM_alloc_frames(size_t n);

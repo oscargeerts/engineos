@@ -3,10 +3,16 @@
 
 #include "memory.h"
 #include "debug.h"
+#include "display.h"
 
 #include "../arch/x86/vmm.h"
 
-void* memset(void* s, int c, size_t n){
+void* memset(void* s, int c, size_t n) {
+    if (n >= PAGE_SIZE_2MB) {
+        fb_memset_non_temporal(s, c, n);
+        return s;
+    }
+
     if (n >= PAGE_SIZE_4KB) {
         __asm__ volatile(
             "rep stosb;"
