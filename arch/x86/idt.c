@@ -1,6 +1,7 @@
 #include <stddef.h>
 
 #include "idt.h"
+#include "time.h"
 #include "apic.h"
 #include "gdt.h"
 #include "vmm.h"

@@ -23,7 +23,7 @@
 #define MADT_ENTRY_LAPIC_ADDR_OVERRIDE 5
 #define MADT_ENTRY_LX2APIC 9
 
-typedef uint64_t xsdt_hdr_t;
+typedef paddr_t xsdt_hdr_t;
 
 typedef struct __attribute__((packed)) {
     uint64_t signature;

@@ -89,3 +89,4 @@ typedef struct __attribute__((packed)) {
 } elf_sym_t;
 
 void* elf_load_file(pcb_t* pcb, const char* path);
+void elf_load_tls(elf_phdr_t* tls_phdr);

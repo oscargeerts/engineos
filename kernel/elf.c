@@ -129,3 +129,15 @@ void* elf_load_file(pcb_t* pcb, const char* path) {
     kernel_log("ELF: Successfully loaded executable %s to %x", path, pcb->proc_code);
     return ret;
 }
+
+void elf_load_tls(elf_phdr_t* tls_phdr) {
+    void* load_addr = VMM_alloc_pages_kernelmode(num_pages(tls_phdr->memsz) + 1, PAGE_SIZE_4KB);
+
+    void* file_addr = boot_info->kernel + tls_phdr->offset;
+    memset(load_addr, 0, tls_phdr->memsz);
+    memcpy(load_addr, file_addr, tls_phdr->filesz);
+
+    void** tcb = load_addr + tls_phdr->memsz;
+    *tcb = get_vaddr_kernel((paddr_t)tcb);
+    write_fs_base(*tcb);
+}
