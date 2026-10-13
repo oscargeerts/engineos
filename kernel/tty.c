@@ -21,10 +21,10 @@ extern char __start_dev_tty_bss, __stop_dev_tty_bss;
 
 static dev_section_t sections[TTY_NUM_DEVICE_SECTIONS];
 
-char font_buf[] = {
+const char font_buf[] = {
 #embed "../root/font/inconsolata.bin"
 };
-font_t* font = (font_t*)font_buf;
+font_t* const font = (font_t*)font_buf;
 
 __attribute__((section("dev_tty_data"))) tty_t tty = {
     .font = (font_t*)font_buf,

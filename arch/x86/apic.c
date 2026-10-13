@@ -57,8 +57,6 @@ void __attribute__((noreturn)) ap_start() {
     elf_phdr_t* tls_phdr = get_vaddr_kernel((paddr_t)boot_info->tls_phdr);
     elf_load_tls(tls_phdr);
 
-    thread_locked (__ATOMIC_RELAXED) ap_bitfield |= (1 << lapic_id());
-
     sched_wait();
 }
 

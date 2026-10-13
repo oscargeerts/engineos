@@ -273,9 +273,21 @@ typedef struct __attribute__((packed)) {
     pad_bytes(1024);
 } nvme_identify_controller_t;
 
+typedef struct {
+    nvme_compq_t* compq;
+
+    paddr_t* prp_lists;
+
+    nvme_cmd_recipt_t* recipts;
+    size_t num_recipts;
+} nvme_read_recipt_t;
+
 extern bool nvme_is_initialised;
 
+nvme_read_recipt_t nvme_read_async(void* buf, size_t lba, size_t sectors);
+int nvme_accept_reads(nvme_read_recipt_t* read_recipts, size_t n);
 int nvme_read(void* buf, size_t lba, size_t sectors);
+
 int nvme_write(void* buf, size_t lba, size_t sectors);
 
 int nvme_initialise(void* base);

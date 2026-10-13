@@ -151,7 +151,7 @@ static int nvme_create_io_queue_pair(nvme_submq_t** subm, nvme_compq_t** comp) {
     return 0;
 }
 
-int nvme_read(void* buf, size_t lba, size_t sectors) {
+nvme_read_recipt_t nvme_read_async(void* buf, size_t lba, size_t sectors) {
     size_t num_cmds = uint_div_ceil(sectors, max_transfer_sectors);
     size_t cmd_recipt_pages = num_pages(num_cmds*sizeof(nvme_cmd_recipt_t));
     nvme_cmd_recipt_t* cmd_recipts = VMM_alloc_pages_kernelmode(cmd_recipt_pages, PAGE_SIZE_4KB);
@@ -174,11 +174,29 @@ int nvme_read(void* buf, size_t lba, size_t sectors) {
         cmd_recipts[i] = nvme_submit_async(io_submq, io_compq, NVME_READ_OPCODE, 1, data, cmd_specific);
     }
 
-    spin_while(!nvme_all_cmds_done(io_compq, cmd_recipts, num_cmds));
-    VMM_free_pages_kernelmode(prp_lists, num_pages(num_cmds * NVME_PAGE_SIZE));
-    VMM_free_pages_kernelmode(cmd_recipts, cmd_recipt_pages);
+    return (nvme_read_recipt_t){io_compq, prp_lists, cmd_recipts, num_cmds};
+}
 
-    int status = nvme_accept_all_completions(io_compq, cmd_recipts, num_cmds);
+int nvme_accept_reads(nvme_read_recipt_t* read_recipts, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        spin_while(!nvme_all_cmds_done(read_recipts[i].compq, read_recipts[i].recipts, read_recipts[i].num_recipts));
+
+        size_t cmd_recipt_pages = num_pages(read_recipts[i].num_recipts*sizeof(nvme_cmd_recipt_t));
+        VMM_free_pages_kernelmode(read_recipts[i].prp_lists, num_pages(read_recipts[i].num_recipts * NVME_PAGE_SIZE));
+        VMM_free_pages_kernelmode(read_recipts[i].recipts, cmd_recipt_pages);
+
+        int status = nvme_accept_all_completions(read_recipts[i].compq, read_recipts[i].recipts, read_recipts[i].num_recipts);
+        errorif(status == -1, return -1, "NVMe: read command %d of %d failed with status %d.", i, n, status);
+    }
+
+    kernel_log("NVMe: accepted %d read commands.", n);
+    return 0;
+}
+
+int nvme_read(void* buf, size_t lba, size_t sectors) {
+    nvme_read_recipt_t recipt = nvme_read_async(buf, lba, sectors);
+
+    int status = nvme_accept_reads(&recipt, 1);
     errorif(status == -1, return -1, "NVMe: Failed to read %d sectors at LBA %d to %x.", sectors, lba, buf);
 
     kernel_log("NVMe: Read %d sectors at LBA %d to %x", sectors, lba, buf);

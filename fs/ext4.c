@@ -54,7 +54,6 @@ int ext4_initialise(size_t partition_start_lba) {
     kernel_log("EXT4: Set active partition to LBA %d", partition_start_lba);
     partition_lba = partition_start_lba;
 
-    inode_table = VMM_alloc_pages(num_pages(superblock->num_inodes * sizeof(ext4_inode_t)), PAGE_SIZE_4KB);
     ext4_load_inode_table();
 
     ext4_is_initialised = true;
@@ -63,6 +62,8 @@ int ext4_initialise(size_t partition_start_lba) {
 
 static int ext4_load_inode_table() {
     kernel_log("EXT4: Loading inode table at %x", inode_table);
+
+    inode_table = VMM_alloc_pages(num_pages(superblock->num_inodes * sizeof(ext4_inode_t)), PAGE_SIZE_4KB);
 
     size_t lba = ext4_lba_from_block(bg_desc->inode_table_addr_low);
     size_t sectors = (superblock->inode_size * superblock->num_inodes_per_group) / NVME_SECTOR_SIZE;
@@ -174,6 +175,8 @@ static FILE* ext4_read_inode(int inode) {
     void* buf = VMM_alloc_pages(pages, PAGE_SIZE_4KB);
     void* curr_buf_ptr = buf;
 
+    nvme_read_recipt_t* read_recipts = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
+
     kernel_log("EXT4: %d extents found for inode %d", extent_header->entries, inode);
     for (int i = 0; i < extent_header->entries; i++) {
         size_t start_block = (size_t)extents[i].start_high << 32 | extents[i].start_low;
@@ -188,10 +191,13 @@ static FILE* ext4_read_inode(int inode) {
             curr_buf_ptr += sparse_bytes;
         }
 
-        errorif(nvme_read(curr_buf_ptr, lba, sectors) == -1, return NULL, "EXT4: Failed to read inode %d", inode);
+        read_recipts[i] = nvme_read_async(curr_buf_ptr, lba, sectors);
 
         curr_buf_ptr += sectors * NVME_SECTOR_SIZE;
     }
+
+    errorif(nvme_accept_reads(read_recipts, extent_header->entries) == -1, return NULL, "EXT4: Failed to read inode %d", inode);
+    VMM_free_pages_kernelmode(read_recipts, 1);
 
     FILE* file = VMM_alloc_pages(num_pages(sizeof(FILE)), PAGE_SIZE_4KB);
     *file = (FILE){.pages = pages, .buf = buf, .size = size};
