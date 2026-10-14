@@ -69,11 +69,11 @@ static void PMM_set_frames_used(size_t base, size_t n) {
         PMM_set_frame_used(base + i);
     }
 
-    memset(PMM_state.frame_bitmap + (base + start_offset)/8, 0xff, whole_entries);
-
     for (size_t i = 0; i < end_offset; i++) {
         PMM_set_frame_used(base + n - end_offset + i);
     }
+
+    memset(PMM_state.frame_bitmap + (base + start_offset)/8, 0xff, whole_entries);
 }
 
 static void PMM_set_frames_unused(size_t base, size_t n) {
@@ -97,11 +97,11 @@ static void PMM_set_frames_unused(size_t base, size_t n) {
         PMM_set_frame_unused(base + i);
     }
 
-    memset(PMM_state.frame_bitmap + (base + start_offset)/8, 0, whole_entries);
-
     for (size_t i = 0; i < end_offset; i++) {
         PMM_set_frame_unused(base + n - end_offset + i);
     }
+
+    memset(PMM_state.frame_bitmap + (base + start_offset)/8, 0, whole_entries);
 }
 
 static size_t PMM_get_frame_status(size_t frame) {

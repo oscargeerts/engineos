@@ -24,6 +24,7 @@ static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr);
 static int xhc_parse_ext_caps();
 
 static int xhc_reset_port(size_t port);
+static void xhc_allocate_transfer_ring(size_t port);
 static int xhc_allocate_input_context(size_t port);
 static int xhc_initialise_devices();
 
@@ -48,7 +49,7 @@ static volatile __attribute__((aligned(PAGE_SIZE_4KB), noinit)) xhc_trb_t cmd_ri
 static xhc_trb_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_SIZE];
-static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
+static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_EVENT_RING_SIZE, .rcs = 1};
 
 static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
@@ -273,15 +274,56 @@ static int xhc_enable_slot(size_t port) {
     };
 
     xhc_command_completion_event_trb completion = xhc_send_controller_command((void*)&trb);
-    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "Could not assign port %d.", port);
+    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Could not assign port %d.", port);
     port_info[port].slot = completion.slot_id;
 
     kernel_log("USB: Port %d assigned to slot %d.", port, completion.slot_id);
     return 0;
 }
 
+static void xhc_allocate_transfer_ring(size_t port) {
+    xhc_trb_t* transfer_ring_buf = VMM_alloc_pages_kernelmode(num_pages(sizeof(cmd_ring_buf)), PAGE_SIZE_4KB);
+    port_info[port].transfer_ring = (xhc_trb_ring_t){(void*)transfer_ring_buf, XHC_TRANSFER_RING_SIZE, .rcs = 1};
+
+    // Set final slot in ring to Link TRB pointing to start of ring
+    transfer_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
+        .ring_segment_pointer = get_paddr(transfer_ring_buf),
+        .trb_type = XHC_TRB_ID_LINK,
+        .c = 1,
+        .tc = 1,
+    }.raw;
+}
+
 static int xhc_allocate_input_context(size_t port) {
-    (void)port;
+    paddr_t dev_ctx_paddr = PMM_alloc_frames(num_pages(sizeof(xhc_input_ctx_t)));
+    xhc_input_ctx_t* dev_ctx = get_vaddr(dev_ctx_paddr);
+    memset(dev_ctx, 0, sizeof(xhc_input_ctx_t));
+
+    dev_ctx->input_context.add_context_flags = 0x3;
+    dev_ctx->slot_context = (xhc_slot_ctx_t){
+        .speed = xhc_port_regs[port].portsc.port_speed,
+        .number_of_ports = 1,
+        .root_hub_port_number = port,
+    };
+    dev_ctx->ep_ctxs[0] = (xhc_endpoint_ctx_t){
+        .ep_state = 1,
+        .ep_type = 4,
+        .max_packet_size = 512,
+        .max_burst_size = 0,
+        .tr_dequeue_paddr = get_paddr_direct(&port_info[port].transfer_ring)
+    };
+
+    xhc_dcbaa[port_info[port].slot] = dev_ctx_paddr;
+
+    xhc_address_device_trb_t trb = {
+        .dev_ctx_ptr = dev_ctx_paddr,
+        .bsr = 1,
+        .trb_type = XHC_TRB_ID_ADDRESS_DEVICE,
+        .slot = port_info[port].slot
+    };
+
+    xhc_command_completion_event_trb completion = xhc_send_controller_command((void*)&trb);
+    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Could not address port %d.", port);
 
     return 0;
 }
@@ -296,6 +338,7 @@ static int xhc_initialise_devices() {
 
         if (xhc_reset_port(i) == -1) continue;
         xhc_enable_slot(i);
+        xhc_allocate_transfer_ring(i);
         xhc_allocate_input_context(i);
     }
 

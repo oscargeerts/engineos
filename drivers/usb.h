@@ -8,8 +8,11 @@
 
 #define XHC_MAX_PORTS 256
 
+#define XHC_NUM_CTXS 32
+
 #define XHC_CMD_RING_SIZE 256
 #define XHC_EVENT_RING_SIZE 256
+#define XHC_TRANSFER_RING_SIZE 256
 
 #define XHC_PORT_REGS_OFFSET 0x400
 
@@ -35,13 +38,6 @@
 #define XHC_EVENT_CC_SUCCESS 1
 
 #define XHC_CMD_RING_DB 0
-
-typedef struct {
-    uint8_t major_version;
-    uint8_t minor_version;
-    uint8_t slot_type;
-    uint8_t slot;
-} xhc_port_info_t;
 
 typedef union {
     uint32_t raw;
@@ -405,6 +401,21 @@ typedef struct {
 typedef union {
     uint32_t raw[8];
     struct {
+        uint32_t drop_context_flags;
+        uint32_t add_context_flags;
+
+        pad_bytes(0x14);
+
+        uint32_t configuration_value:8;
+        uint32_t interface_number:8;
+        uint32_t alternate_setting:8;
+        uint32_t:8;
+    };
+} xhc_input_control_ctx_t;
+
+typedef union {
+    uint32_t raw[8];
+    struct {
         uint32_t route_string:20;
         uint32_t speed:4;
         uint32_t:1;
@@ -470,20 +481,11 @@ typedef struct {
     xhc_endpoint_ctx_t ep_ctxs[];
 } xhc_dev_ctx_t;
 
-typedef union {
-    uint32_t raw[8];
-    struct {
-        uint32_t drop_context_flags;
-        uint32_t add_context_flags;
-
-        pad_bytes(0x14);
-
-        uint32_t configuration_value:8;
-        uint32_t interface_number:8;
-        uint32_t alternate_setting:8;
-        uint32_t:8;
-    };
-} xhc_input_control_ctx_t;
+typedef struct {
+    xhc_input_control_ctx_t input_context;
+    xhc_slot_ctx_t slot_context;
+    xhc_endpoint_ctx_t ep_ctxs[XHC_NUM_CTXS - 1];
+} xhc_input_ctx_t;
 
 typedef struct {
     uint64_t parameter;
@@ -536,6 +538,22 @@ typedef union {
 typedef union {
     xhc_trb_t raw;
     struct {
+        paddr_t dev_ctx_ptr;
+
+        pad_bytes(4);
+
+        uint32_t c:1;
+        uint32_t:8;
+        uint32_t bsr:1;
+        uint32_t trb_type:6;
+        uint32_t:8;
+        uint32_t slot:8;
+    };
+} xhc_address_device_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
         paddr_t command_trb_pointer;
 
         uint32_t command_completion_parameter:24;
@@ -560,6 +578,17 @@ typedef struct {
         uint32_t avl:31;
     };
 } xhc_trb_ring_t;
+
+typedef struct {
+    uint8_t major_version;
+    uint8_t minor_version;
+    uint8_t slot_type;
+    uint8_t slot;
+
+    xhc_input_ctx_t* dev_ctx;
+
+    xhc_trb_ring_t transfer_ring;
+} xhc_port_info_t;
 
 extern bool xhc_is_initialised;
 
