@@ -94,7 +94,7 @@ QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=split \
 			 -smp sockets=1,cores=$(NUM_CORES),threads=2 \
 			 -m $(TOTAL_MEM)g \
 			 -device intel-iommu,intremap=on \
-			 -drive format=raw,file=engineos.bin,id=nvm,if=none -device nvme,serial=0,drive=nvm,bootindex=0 \
+			 -drive format=raw,file=engineos.bin,id=nvm,if=none,aio=io_uring -device nvme,serial=0,drive=nvm,bootindex=0 \
 			 -drive format=raw,file=build/root.img,id=usbdrive,if=none \
 			 -display sdl -device VGA,vgamem_mb=1024,edid=on,xres=$(XRES),yres=$(YRES) \
 			 -device qemu-xhci \

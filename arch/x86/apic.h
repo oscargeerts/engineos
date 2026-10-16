@@ -20,6 +20,7 @@
 #define DELIVERY_INIT 5
 #define DELIVERY_SIPI 6
 
+#define KVM_HC_KICK_CPU 5
 #define KVM_HC_SEND_IPI 10
 
 #define X2APIC_REG_MSR(reg) (MSR_X2APIC_BASE + (offsetof(lapic_regs_t, reg) >> 4))

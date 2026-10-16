@@ -189,7 +189,7 @@ int nvme_accept_reads(nvme_read_recipt_t* read_recipts, size_t n) {
         errorif(status == -1, return -1, "NVMe: read command %d of %d failed with status %d.", i, n, status);
     }
 
-    kernel_log("NVMe: accepted %d read commands.", n);
+    kernel_log("NVMe: Accepted %d read command(s).", n);
     return 0;
 }
 

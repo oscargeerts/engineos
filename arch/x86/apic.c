@@ -122,8 +122,13 @@ int lapics_initialise(void* base, uint8_t lapics[], size_t num_lapics) {
 }
 
 void x2apic_send_ipi(size_t lapic_id, uint8_t vector) {
+#if QEMU
+    lapic_icr_t icr = {.vector = vector, .init_deassert = NO_DEASSERT};
+    kvm_vmcall(KVM_HC_SEND_IPI, 1 << lapic_id, 0, 0, icr.raw);
+#else
     lapic_icr_t ipi = {.vector = vector, .init_deassert = NO_DEASSERT, .ap_id = lapic_id};
     x2apic_write(icr, ipi.raw);
+#endif
 }
 
 void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest) {

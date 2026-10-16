@@ -94,12 +94,16 @@ typedef union {
 typedef struct {
     const nvme_cap_t cap;
     const nvme_vs_t vs;
+
     uint32_t intms;
     uint32_t intmc;
     nvme_cc_t cc;
+
     pad_bytes(4);
+
     nvme_csts_t csts;
     uint32_t nssr;
+
     nvme_aqa_t aqa;
     paddr_t asq;
     paddr_t acq;
