@@ -130,7 +130,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     boot_info->memory_map = efi_handoff();
 
-    //efi_update_virtual_address_map(&boot_info->memory_map);
+    //efi_update_virtual_address_map(&boot_info->mmap);
 
     efi_map_high_2gb();
 
@@ -489,17 +489,17 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE* efi_get_gop_mode(edid_t* display_edid)
 static efi_mmap_t efi_handoff() {
     EFI_STATUS status;
 
-    size_t memory_map_size = 0, map_key = 0;
+    size_t mmap_size = 0, map_key = 0;
     uint64_t descriptor_size = 0;
     uint32_t descriptor_version = 0;
-    status = system_table->BootServices->GetMemoryMap(&memory_map_size, NULL, &map_key, &descriptor_size, &descriptor_version);
+    status = system_table->BootServices->GetMemoryMap(&mmap_size, NULL, &map_key, &descriptor_size, &descriptor_version);
     panicif(status != EFI_BUFFER_TOO_SMALL, "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
 
-    EFI_MEMORY_DESCRIPTOR* memory_map_entries;
-    status = system_table->BootServices->AllocatePool(EfiRuntimeServicesData, memory_map_size, (void**)&memory_map_entries);
+    EFI_MEMORY_DESCRIPTOR* mmap_entries;
+    status = system_table->BootServices->AllocatePages(AllocateAnyPages, EfiRuntimeServicesData, num_pages(2*mmap_size), (paddr_t*)&mmap_entries);
     panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
-    status = system_table->BootServices->GetMemoryMap(&memory_map_size, memory_map_entries, &map_key, &descriptor_size, &descriptor_version);
+    status = system_table->BootServices->GetMemoryMap(&mmap_size, mmap_entries, &map_key, &descriptor_size, &descriptor_version);
     panicif(EFI_ERROR(status), "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
 
     //status = system_table->BootServices->ExitBootServices(system_table, map_key);
@@ -510,8 +510,8 @@ static efi_mmap_t efi_handoff() {
 #endif
 
     return (efi_mmap_t){
-        .entries = memory_map_entries,
-        .num_entries = memory_map_size / descriptor_size,
+        .entries = mmap_entries,
+        .num_entries = mmap_size / descriptor_size,
         .descriptor_size = descriptor_size,
         .descriptor_version = descriptor_version
     };

@@ -11,13 +11,20 @@
 static volatile kernel_task_t kernel_task;
 static size_t ap_waiting_bitfield;
 
+#if !QEMU
+static volatile char ap_wakeup_vectors[MAX_LAPICS];
+#endif
+
 void __attribute__((noreturn)) sched_wait() {
     for (;;) {
         thread_locked (__ATOMIC_RELAXED) ap_waiting_bitfield |= (1 << lapic_id());
-        sleep();
 #if QEMU
-        sched_run_kernel_task();
+        sleep();
+#else
+        monitor((void*)ap_wakeup_vectors + lapic_id());
+        mwait((sleep_state_t){.state = 0, .substate = 0});
 #endif
+        sched_run_kernel_task();
     }
 }
 
@@ -51,7 +58,7 @@ int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size
 #if QEMU
         kvm_vmcall(KVM_HC_KICK_CPU, 0, next_ap, 0, 0);
 #else
-        x2apic_send_ipi(next_ap, SCHED_WAKEUP_VECTOR);
+        ap_wakeup_vectors[next_ap] = 0;
 #endif
         ap_waiting_bitfield ^= 1 << next_ap;
     }

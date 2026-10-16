@@ -75,10 +75,6 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
     ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
 }
 
-static void x2apic_enable() {
-    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
-}
-
 static void x2apic_broadcast_init_ipi() {
 #if QEMU
     lapic_icr_t init_ipi = {.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
@@ -106,7 +102,7 @@ int lapics_initialise(void* base, uint8_t lapics[], size_t num_lapics) {
     lapic_regs = base;
     ap_load_info(lapics, num_lapics);
 
-    x2apic_enable();
+    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
 
     x2apic_write(tpr, 0);
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
