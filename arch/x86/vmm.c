@@ -54,8 +54,13 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
 paddr_t get_paddr(vaddr_t vaddr) {
     // Avoid the general case page table walk if possible
     if (vaddr.raw > VMM_KERNEL_BASE_ADDR) return get_paddr_kernel(vaddr);
-    if (vaddr.raw > VMM_PHYS_MEM_BASE && vaddr.raw < VMM_FRAMEBUFFER_BASE) return get_paddr_direct(vaddr);
-    if (vaddr.raw > USER_PHYS_MAP_BASE && vaddr.raw < VMM_PHYS_MEM_BASE) return get_paddr_user(vaddr);
+    if (vaddr.raw > VMM_FRAMEBUFFER_BASE) {
+        boot_info->gop_mode = get_vaddr((paddr_t)boot_info->gop_mode);
+        return vaddr.raw - VMM_FRAMEBUFFER_BASE + boot_info->gop_mode->FrameBufferBase;
+    }
+    if (vaddr.raw > VMM_MMIO_BASE) return get_paddr_mmio(vaddr);
+    if (vaddr.raw > VMM_PHYS_MEM_BASE) return get_paddr_direct(vaddr);
+    if (vaddr.raw > USER_PHYS_MAP_BASE) return get_paddr_user(vaddr);
 
     pt_entry_t* pml4t = get_vaddr(get_cr3());
 

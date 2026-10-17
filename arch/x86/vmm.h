@@ -13,7 +13,7 @@
 
 #define USER_PHYS_MAP_BASE 0x400000000000ul
 #define VMM_PHYS_MEM_BASE 0xffff800000000000ul
-#define VMM_TEMP_PHYS_MEM_BASE 0xffffc00000000000ul
+#define VMM_MMIO_BASE 0xffffc00000000000ul
 #define VMM_FRAMEBUFFER_BASE 0xffffffff00000000ul
 #define VMM_KERNEL_BASE_ADDR 0xffffffff80000000ul
 
@@ -101,6 +101,14 @@ static inline void* get_vaddr_kernel(paddr_t paddr) {
 
 static inline paddr_t get_paddr_kernel(vaddr_t vaddr) {
     return vaddr.raw & ~VMM_KERNEL_BASE_ADDR;
+}
+
+static inline void* get_vaddr_mmio(paddr_t paddr) {
+    return (void*)(paddr | VMM_MMIO_BASE);
+}
+
+static inline paddr_t get_paddr_mmio(vaddr_t vaddr) {
+    return vaddr.raw & ~VMM_MMIO_BASE;
 }
 
 static inline void* get_vaddr(paddr_t paddr) {

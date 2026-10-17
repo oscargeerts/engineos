@@ -44,10 +44,11 @@ int PCIe_load_mmio_regions(acpi_mcfg_t* mcfg) {
         paddr_t base = mcfg->pcie_mmio_regions[i].base;
         size_t num_buses = mmio_regions[i].bus_end - mmio_regions[i].bus_start + 1;
         size_t size = num_buses * PCI_DEV_PER_BUS * PCI_FUNC_PER_DEV * PAGE_SIZE_4KB;
-        VMM_map_region(base, size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+
+        VMM_map_region(base, size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
     }
 
-    PCIe_mmio_base = get_vaddr(mmio_regions[0].base);
+    PCIe_mmio_base = get_vaddr_mmio(mmio_regions[0].base);
     kernel_log("PCI: Loaded PCIe MMIO regions.");
     return 0;
 }
@@ -113,7 +114,7 @@ static void PCI_map_device_bars(pci_bar_info_t* bars, size_t num_bars, uint8_t b
         bars[i] = PCI_get_device_bar(bus, dev, bar_offset);
         if (bars[i].base == PADDR_NULL) continue;
 
-        VMM_map_region(bars[i].base, bars[i].size, VMM_PHYS_MEM_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+        VMM_map_region(bars[i].base, bars[i].size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
 
         if (bars[i].is_64bit) i++; // 64 bit BAR; don't re-read the high 32 bits
     }
@@ -125,7 +126,7 @@ static int PCI_initialise_device(pci_device_init_args_t* args) {
     pci_bar_info_t bars[PCI_MAX_BARS] = {};
     PCI_map_device_bars(bars, args->num_bars, args->bus, args->dev);
 
-    void* base = get_vaddr(bars[0].base);
+    void* base = get_vaddr_mmio(bars[0].base);
     return args->init_func(base);
 }
 
