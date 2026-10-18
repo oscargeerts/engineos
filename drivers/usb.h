@@ -401,8 +401,8 @@ typedef struct {
 typedef union {
     uint32_t raw[8];
     struct {
-        uint32_t drop_context_flags;
-        uint32_t add_context_flags;
+        uint32_t drop_ctx_flags;
+        uint32_t add_ctx_flags;
 
         pad_bytes(0x14);
 
@@ -421,7 +421,7 @@ typedef union {
         uint32_t:1;
         uint32_t mtt:1;
         uint32_t hub:1;
-        uint32_t context_entries:5;
+        uint32_t ctx_entries:5;
 
         uint32_t max_exit_latency:16;
         uint32_t root_hub_port_number:8;
@@ -453,7 +453,7 @@ typedef union {
         uint32_t max_esit_payload_hi:8;
 
         uint32_t:1;
-        uint32_t cerr:2;
+        uint32_t error_count:2;
         uint32_t ep_type:3;
         uint32_t:1;
         uint32_t hid:1;
@@ -477,13 +477,13 @@ typedef union {
 } xhc_endpoint_ctx_t;
 
 typedef struct {
-    xhc_slot_ctx_t slot_context;
+    xhc_slot_ctx_t slot_ctx;
     xhc_endpoint_ctx_t ep_ctxs[];
 } xhc_dev_ctx_t;
 
 typedef struct {
-    xhc_input_control_ctx_t input_context;
-    xhc_slot_ctx_t slot_context;
+    xhc_input_control_ctx_t input_ctrl_ctx;
+    xhc_slot_ctx_t slot_ctx;
     xhc_endpoint_ctx_t ep_ctxs[XHC_NUM_CTXS - 1];
 } xhc_input_ctx_t;
 
@@ -538,7 +538,7 @@ typedef union {
 typedef union {
     xhc_trb_t raw;
     struct {
-        paddr_t dev_ctx_ptr;
+        paddr_t input_ctx_ptr;
 
         pad_bytes(4);
 

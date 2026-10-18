@@ -295,28 +295,32 @@ static void xhc_allocate_transfer_ring(size_t port) {
 }
 
 static int xhc_allocate_input_context(size_t port) {
-    paddr_t dev_ctx_paddr = PMM_alloc_frames(num_pages(sizeof(xhc_input_ctx_t)));
-    xhc_input_ctx_t* dev_ctx = get_vaddr(dev_ctx_paddr);
-    memset(dev_ctx, 0, sizeof(xhc_input_ctx_t));
+    paddr_t input_ctx_paddr = PMM_alloc_frames(num_pages(sizeof(xhc_input_ctx_t)));
+    xhc_input_ctx_t* input_ctx = get_vaddr(input_ctx_paddr);
+    memset(input_ctx, 0, sizeof(xhc_input_ctx_t));
 
-    dev_ctx->input_context.add_context_flags = 0x3;
-    dev_ctx->slot_context = (xhc_slot_ctx_t){
+    input_ctx->input_ctrl_ctx.add_ctx_flags = 0x3;
+    input_ctx->slot_ctx = (xhc_slot_ctx_t){
         .speed = xhc_port_regs[port].portsc.port_speed,
+        .ctx_entries = 1,
         .number_of_ports = 1,
-        .root_hub_port_number = port,
+        .root_hub_port_number = port + 1,
     };
-    dev_ctx->ep_ctxs[0] = (xhc_endpoint_ctx_t){
-        .ep_state = 1,
+    input_ctx->ep_ctxs[0] = (xhc_endpoint_ctx_t){
+        .ep_state = 0,
+        .error_count = 3,
         .ep_type = 4,
         .max_packet_size = 512,
         .max_burst_size = 0,
-        .tr_dequeue_paddr = get_paddr_direct(&port_info[port].transfer_ring)
+        .tr_dequeue_paddr = get_paddr_direct(&port_info[port].transfer_ring),
+        .average_trb_length = sizeof(xhc_trb_t),
     };
+    input_ctx->ep_ctxs[0].dcs = 1;
 
-    xhc_dcbaa[port_info[port].slot] = dev_ctx_paddr;
+    xhc_dcbaa[port_info[port].slot] = input_ctx_paddr;
 
     xhc_address_device_trb_t trb = {
-        .dev_ctx_ptr = dev_ctx_paddr,
+        .input_ctx_ptr = input_ctx_paddr,
         .bsr = 1,
         .trb_type = XHC_TRB_ID_ADDRESS_DEVICE,
         .slot = port_info[port].slot
