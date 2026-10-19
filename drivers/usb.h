@@ -39,6 +39,18 @@
 
 #define XHC_CMD_RING_DB 0
 
+#define XHC_SPEED_UNKNOWN 0
+#define XHC_FULL_SPEED 1
+#define XHC_LOW_SPEED 2
+#define XHC_HIGH_SPEED 3
+#define XHC_SUPER_SPEED 4
+#define XHC_SUPER_SPEED_PLUS 5
+#define XHC_PACKET_SIZE_FULL_SPEED 64
+#define XHC_PACKET_SIZE_LOW_SPEED 8
+#define XHC_PACKET_SIZE_HIGH_SPEED 64
+#define XHC_PACKET_SIZE_SUPER_SPEED 512
+#define XHC_PACKET_SIZE_SUPER_SPEED_PLUS 512
+
 typedef union {
     uint32_t raw;
     struct {
