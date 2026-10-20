@@ -33,7 +33,6 @@ int sched_run_kernel_task() {
     int ret = -1;
 
     thread_locked (__ATOMIC_RELAXED) {
-        spin_while(unlikely(!kernel_task.task_ready));
         task = kernel_task;
         kernel_task.task_ready = 0;
     }
@@ -48,19 +47,28 @@ done:
 }
 
 int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size) {
+    bool all_busy = false;
+
+    spin_while (unlikely(!all_aps_initialised()));
+
     thread_locked (__ATOMIC_RELAXED) {
+        size_t next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;
+        if (next_ap == -1ull) {all_busy = true; break;}
+
         spin_while (kernel_task.task_ready);
         kernel_task = (kernel_task_t){.task_ready = 1, .function = task, .args = args, .args_size = args_size};
-
-        spin_while (unlikely(!ap_waiting_bitfield));
-        size_t next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;
-
 #if QEMU
         kvm_vmcall(KVM_HC_KICK_CPU, 0, next_ap, 0, 0);
 #else
         ap_wakeup_vectors[next_ap] = 0;
 #endif
         ap_waiting_bitfield ^= 1 << next_ap;
+    }
+
+    // All APs are busy; complete the task ourself
+    if (all_busy) {
+        task(args);
+        if (args_size) VMM_free_pages_kernelmode(args, num_pages(args_size));
     }
 
     return 0;

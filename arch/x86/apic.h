@@ -201,6 +201,8 @@ static inline bool is_bsp() {
     return !!(MSR_read(MSR_LAPIC_BASE) & (1 << 8));
 }
 
+bool all_aps_initialised();
+
 void __attribute__((noreturn)) ap_start();
 
 int lapics_initialise(void* base, uint8_t lapics[], size_t num_lapics);

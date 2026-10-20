@@ -25,11 +25,16 @@ static void x2apic_broadcast_sipi();
 static volatile lapic_regs_t* lapic_regs = NULL;
 
 static size_t ap_bitfield;
+static size_t ap_initialised_bitfield;
 
 static void* ap_stacks = NULL;
 static paddr_t cr3;
 static gdtr_t gdtr;
 static idtr_t idtr;
+
+bool all_aps_initialised() {
+    return ap_bitfield == ap_initialised_bitfield;
+}
 
 void __attribute__((noreturn)) ap_start() {
     __asm__ volatile(
@@ -57,6 +62,7 @@ void __attribute__((noreturn)) ap_start() {
     elf_phdr_t* tls_phdr = get_vaddr_kernel((paddr_t)boot_info->tls_phdr);
     elf_load_tls(tls_phdr);
 
+    thread_locked (__ATOMIC_RELAXED) ap_initialised_bitfield |= (1 << lapic_id());
     sched_wait();
 }
 
@@ -64,6 +70,8 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
     for (size_t i = 0; i < num_lapics; i++) {
         ap_bitfield |= 1 << lapics[i];
     }
+
+    ap_initialised_bitfield |= (1 << lapic_id());
 
     __asm__ volatile(
         "mov rax, cr3;"

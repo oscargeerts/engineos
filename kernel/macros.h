@@ -71,7 +71,7 @@ static inline void __void_args(const char* format, ...) {return;}
             if (1) { \
                 __atomic_clear(&CONCAT(lock, id), memorder); \
                 break CONCAT(outer, id); \
-            } else CONCAT(body, id):
+            } else while (0) CONCAT(body, id):
 
 // thread_locked (...) {
 //     ...
