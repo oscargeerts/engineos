@@ -17,7 +17,7 @@
 #include "../drivers/nvidia_experimental.h"
 #include "../drivers/usb.h"
 
-static volatile void* PCIe_mmio_base = NULL;
+static void* PCIe_mmio_base = NULL;
 
 static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint32_t val);
 static uint64_t PCI_read_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
@@ -54,7 +54,7 @@ int PCIe_load_mmio_regions(acpi_mcfg_t* mcfg) {
 }
 
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
-    volatile uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     return *addr;
 }
 
@@ -64,7 +64,7 @@ static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t 
 }
 
 uint64_t PCI_read_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
-    volatile uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     return *addr;
 }
 
@@ -95,14 +95,14 @@ static pci_bar_info_t PCI_get_device_bar(uint8_t bus, uint8_t dev, size_t offset
     paddr_t base = bar.mb_addr << 4;
     size_t size = -(PCI_read_at_offset64(bus, dev, 0, offset) & PCI_BAR_ADDR_MASK);
 
-    // Restore BAR
-    PCI_write_at_offset64(bus, dev, 0, offset, bar.raw);
-
     // If 32 bit BAR truncate base and size accordingly
     if (!is_64bit) {
         base = (uint32_t)base;
         size = (uint32_t)size;
     }
+
+    // Restore BAR
+    PCI_write_at_offset64(bus, dev, 0, offset, bar.raw);
 
     return (pci_bar_info_t){.base = base, .size = size, .is_64bit = is_64bit};
 }

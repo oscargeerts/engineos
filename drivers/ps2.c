@@ -85,6 +85,17 @@ keyboard_t __attribute__((section("dev_keyboard_data"))) keyboard = {
     .keyboard_dequeue = keyboard_dequeue
 };
 
+void PS2_request_input() {
+    ioredtbl_entry_t ps2_isr = (ioredtbl_entry_t){.vector = PIC1_OFFSET + KEYBOARD_IRQ_LINE, .destination = lapic_id()};
+    ioapic_write_redtbl_entry(KEYBOARD_IRQ_LINE, ps2_isr);
+    *keyboard.accept_keyboard_input = 1;
+}
+
+void PS2_halt_input() {
+    ioapic_write_redtbl_entry(KEYBOARD_IRQ_LINE, (ioredtbl_entry_t){});
+    *keyboard.accept_keyboard_input = 0;
+}
+
 void __attribute__((interrupt, target("general-regs-only"))) keyboard_ISR(isr_stack_frame_t* stack_frame) {
     static volatile uint8_t is_multibyte_scancode = 0;
     (void)stack_frame;
@@ -121,10 +132,6 @@ int PS2_initialise(void*) {
     PS2_send_device_command(1, KEYBOARD_ENABLE_SCANNING, 1);
     PS2_send_device_command(1, KEYBOARD_SET_RATE_DELAY, 1);
     PS2_send_device_command(1, KEYBOARD_RATE_30HZ | KEYBOARD_DELAY_250MS, 1);
-
-    // Register ISR
-    ioredtbl_entry_t ps2_isr = (ioredtbl_entry_t){.vector = PIC1_OFFSET + KEYBOARD_IRQ_LINE};
-    ioapic_write_redtbl_entry(KEYBOARD_IRQ_LINE, ps2_isr);
 
     //ioapic_redtbl_unmask_irq(MOUSE_IRQ_LINE);
 

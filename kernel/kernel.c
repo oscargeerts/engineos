@@ -52,8 +52,8 @@ __attribute__ ((noreturn)) void reboot() {
 
 __attribute__ ((noreturn)) void shutdown() {
     kernel_log("SYSTEM: Shutting down.");
-    debug_log_flush();
 #if QEMU
+    debug_log_flush();
     outw(QEMU_POWER_PORT, QEMU_SHUTDOWN);
 #else
     efi_system_table->RuntimeServices->ResetSystem(EfiResetShutdown, EFI_SUCCESS, 0, NULL);
@@ -86,13 +86,13 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     sched_queue_kernel_task(PCI_probe_devices, NULL, 0);
 
-    proc_initialise();
-
 #if QEMU
     sched_queue_kernel_task(PS2_initialise, NULL, 0);
 #endif
 
     sched_queue_kernel_task(sh_main, NULL, 0);
+
+    proc_initialise();
 
     sched_wait();
 }

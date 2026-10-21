@@ -338,7 +338,7 @@ int sh_main(void*) {
     spin_while(!PS2_is_initialised || !ext4_is_initialised || !xhc_is_initialised);
 #endif
 
-    *keyboard.accept_keyboard_input = 1;
+    PS2_request_input();
 
     vterm_buf = VMM_alloc_pages(num_pages(VTERM_BUF_SIZE + VTERM_PADDING), PAGE_SIZE_4KB);
     memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);
@@ -363,7 +363,7 @@ int sh_main(void*) {
 
     kernel_log("Shell: Exiting.");
 
-    *keyboard.accept_keyboard_input = 0;
+    PS2_halt_input();
     tty.clear(&tty, framebuffer);
 
     shutdown();

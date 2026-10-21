@@ -61,8 +61,6 @@ int ext4_initialise(size_t partition_start_lba) {
 }
 
 static int ext4_load_inode_table() {
-    kernel_log("EXT4: Loading inode table at %x", inode_table);
-
     inode_table = VMM_alloc_pages(num_pages(superblock->num_inodes * sizeof(ext4_inode_t)), PAGE_SIZE_4KB);
 
     size_t lba = ext4_lba_from_block(bg_desc->inode_table_addr_low);
@@ -70,6 +68,7 @@ static int ext4_load_inode_table() {
 
     errorif(nvme_read((void*)inode_table, lba, sectors) == -1, return -1, "EXT4: Failed to read inode table.");
 
+    kernel_log("EXT4: Loaded inode table at %x", inode_table);
     return 0;
 }
 

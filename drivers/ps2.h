@@ -50,6 +50,9 @@ typedef union {
 extern keyboard_t keyboard;
 extern bool PS2_is_initialised;
 
+void PS2_request_input();
+void PS2_halt_input();
+
 int PS2_initialise(void*);
 
 char key_get_char(keyboard_t* kb, uint8_t key);
