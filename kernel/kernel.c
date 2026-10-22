@@ -68,6 +68,8 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     panicif(boot_info_ptr == NULL, "Kernel: Invalid boot info.");
     boot_info = get_vaddr_kernel((paddr_t)boot_info_ptr);
 
+    cpu_info = (cpu_info_t){.is_bsp = true, .lapic_id = cpuid(1, 0, ebx) >> 24};
+
     display_initialise();
     tty_initialise();
 

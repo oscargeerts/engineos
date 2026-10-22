@@ -17,11 +17,11 @@ static volatile char ap_wakeup_vectors[MAX_LAPICS];
 
 void __attribute__((noreturn)) sched_wait() {
     for (;;) {
-        thread_locked (__ATOMIC_RELAXED) ap_waiting_bitfield |= (1 << lapic_id());
+        thread_locked (__ATOMIC_RELAXED) ap_waiting_bitfield |= (1 << cpu_info.lapic_id);
 #if QEMU
         sleep();
 #else
-        monitor((void*)ap_wakeup_vectors + lapic_id());
+        monitor((void*)ap_wakeup_vectors + cpu_info.lapic_id);
         mwait((sleep_state_t){.state = 0, .substate = 0});
 #endif
         sched_run_kernel_task();
@@ -63,6 +63,7 @@ int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size
         ap_wakeup_vectors[next_ap] = 0;
 #endif
         ap_waiting_bitfield ^= 1 << next_ap;
+        spin_while (kernel_task.task_ready);
     }
 
     // All APs are busy; complete the task ourself

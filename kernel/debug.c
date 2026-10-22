@@ -45,7 +45,7 @@ static void debug_log_header() {
     char ms_str[4] = {(time / 100 % 10) + '0', (time / 10 % 10) + '0', time % 10 + '0', '\0'};
 
     char buf[32] = {};
-    sprintf(buf, "[T%d][%d.%s] ", lapic_id(), seconds, ms_str);
+    sprintf(buf, "[T%d][%d.%s] ", cpu_info.lapic_id, seconds, ms_str);
 
     for (int i = 0; buf[i]; i++) {
         debug_log_output(buf[i]);

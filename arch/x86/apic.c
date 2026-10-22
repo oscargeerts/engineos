@@ -22,6 +22,8 @@ static void x2apic_enable();
 static void x2apic_broadcast_init_ipi();
 static void x2apic_broadcast_sipi();
 
+thread_local cpu_info_t cpu_info;
+
 static volatile lapic_regs_t* lapic_regs = NULL;
 
 static size_t ap_bitfield;
@@ -37,17 +39,22 @@ bool all_aps_initialised() {
 }
 
 void __attribute__((noreturn)) ap_start() {
+    size_t lapic_id = cpuid(1, 0, ebx) >> 24;
+
     __asm__ volatile(
         "mov cr3, rax;"
         "lidt %1;"
 
         "mov rsp, %2;"
         "mov rbp, %2;"
-
-        "sti;"
-        :: "a"(cr3), "g"(idtr), "g"(ap_stacks + lapic_id() * PAGE_SIZE_4KB)
+        :: "a"(cr3), "g"(idtr), "g"(ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB)
         : "memory"
     );
+
+    elf_phdr_t* tls_phdr = get_vaddr_kernel((paddr_t)boot_info->tls_phdr);
+    elf_load_tls(tls_phdr);
+
+    cpu_info = (cpu_info_t){.is_bsp = false, .lapic_id = lapic_id};
 
     GDT_initialise();
 
@@ -59,19 +66,23 @@ void __attribute__((noreturn)) ap_start() {
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 
-    elf_phdr_t* tls_phdr = get_vaddr_kernel((paddr_t)boot_info->tls_phdr);
-    elf_load_tls(tls_phdr);
-
-    thread_locked (__ATOMIC_RELAXED) ap_initialised_bitfield |= (1 << lapic_id());
+    thread_locked (__ATOMIC_RELAXED) ap_initialised_bitfield |= (1 << lapic_id);
     sched_wait();
 }
 
 static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
+    size_t lapic_id = cpuid(1, 0, ebx) >> 24;
+
     for (size_t i = 0; i < num_lapics; i++) {
         ap_bitfield |= 1 << lapics[i];
     }
 
-    ap_initialised_bitfield |= (1 << lapic_id());
+    ap_initialised_bitfield |= (1 << lapic_id);
+
+    cpu_info = (cpu_info_t){
+        .is_bsp = true,
+        .lapic_id = lapic_id
+    };
 
     __asm__ volatile(
         "mov rax, cr3;"
@@ -86,7 +97,7 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
 static void x2apic_broadcast_init_ipi() {
 #if QEMU
     lapic_icr_t init_ipi = {.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
-    kvm_vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << lapic_id()), 0, 0, init_ipi.raw);
+    kvm_vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info.lapic_id), 0, 0, init_ipi.raw);
 #else
     lapic_icr_t init_ipi = {.dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, init_ipi.raw);
@@ -97,7 +108,7 @@ static void x2apic_broadcast_sipi() {
     paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
 #if QEMU
     lapic_icr_t sipi = {.vector = vector, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
-    kvm_vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << lapic_id()), 0, 0, sipi.raw);
+    kvm_vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info.lapic_id), 0, 0, sipi.raw);
 #else
     lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, sipi.raw);

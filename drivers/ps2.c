@@ -86,7 +86,7 @@ keyboard_t __attribute__((section("dev_keyboard_data"))) keyboard = {
 };
 
 void PS2_request_input() {
-    ioredtbl_entry_t ps2_isr = (ioredtbl_entry_t){.vector = PIC1_OFFSET + KEYBOARD_IRQ_LINE, .destination = lapic_id()};
+    ioredtbl_entry_t ps2_isr = (ioredtbl_entry_t){.vector = PIC1_OFFSET + KEYBOARD_IRQ_LINE, .destination = cpu_info.lapic_id};
     ioapic_write_redtbl_entry(KEYBOARD_IRQ_LINE, ps2_isr);
     *keyboard.accept_keyboard_input = 1;
 }

@@ -36,6 +36,11 @@
 #define x2apic_write(reg, val) MSR_write(X2APIC_REG_MSR(reg), val)
 #endif
 
+typedef struct {
+    bool is_bsp;
+    size_t lapic_id;
+} cpu_info_t;
+
 typedef enum {
     DEST_NONE = 0b00,
     DEST_SELF = 0b01,
@@ -193,13 +198,7 @@ typedef struct {
     pad_bytes(0x50);
 } lapic_regs_t;
 
-static inline size_t lapic_id() {
-    return cpuid(1, 0, ebx) >> 24;
-}
-
-static inline bool is_bsp() {
-    return !!(MSR_read(MSR_LAPIC_BASE) & (1 << 8));
-}
+extern thread_local cpu_info_t cpu_info;
 
 bool all_aps_initialised();
 

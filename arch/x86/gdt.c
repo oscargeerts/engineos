@@ -57,7 +57,7 @@ void GDT_initialise() {
     gdt_entry_t* gdt = bsp_gdt;
     tss_t* tss = &bsp_tss;
 
-    if (!is_bsp()) {
+    if (!cpu_info.is_bsp) {
         interrupt_stack = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
         memset(interrupt_stack, 0, PAGE_SIZE_4KB);
         gdt = interrupt_stack + PAGE_SIZE_4KB - GDT_NUM_ENTRIES * sizeof(gdt_entry_t);

@@ -258,7 +258,8 @@ static void ulprintf(const CHAR16* fmt, ...) {
     size_t seconds = time / 1000;
     CHAR16 ms_str[4] = {(time / 100 % 10) + L'0', (time / 10 % 10) + L'0', time % 10 + L'0', L'\0'};
 
-    int len = sprintf(buf, L"[T%d][%d.%s] ", lapic_id(), seconds, ms_str);
+    size_t lapic_id = cpuid(1, 0, ebx) >> 24;
+    int len = sprintf(buf, L"[T%d][%d.%s] ", lapic_id, seconds, ms_str);
     len += vsprintf(buf + len, fmt, args);
     buf[len] = L'\n';
 
