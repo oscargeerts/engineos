@@ -58,6 +58,17 @@ typedef struct {
 } pci_device_init_args_t;
 
 typedef union {
+    void* raw;
+    struct {
+        uint64_t offset:12;
+        uint64_t func:3;
+        uint64_t dev:5;
+        uint64_t bus:8;
+        uint64_t addr:36;
+    };
+} pci_addr_t;
+
+typedef union {
     uint64_t raw;
     struct {
         uint64_t type:1;
@@ -160,6 +171,8 @@ int PCIe_load_mmio_regions(acpi_mcfg_t* mcfg);
 
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
 uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev);
+
+void PCI_map_device_bars(void* base, pci_bar_info_t* bars, size_t num_bars);
 
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass);
 uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id);

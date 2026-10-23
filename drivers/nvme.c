@@ -220,8 +220,12 @@ int nvme_write(void* buf, size_t lba, size_t sectors) {
     return 0;
 }
 
-int nvme_initialise(void* base) {
+int nvme_initialise(void* pcie_base) {
     kernel_log("NVMe: Initialising.");
+
+    pci_bar_info_t nvme_base_bar = {.size = NVME_BAR_SIZE, .is_64bit = 1};
+    PCI_map_device_bars(pcie_base, &nvme_base_bar, 1);
+    void* base = get_vaddr_mmio(nvme_base_bar.base);
 
     nvme_regs = base;
     nvme_doorbells = base + NVME_DB_OFFSET;

@@ -23,11 +23,8 @@ static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t 
 static uint64_t PCI_read_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset);
 static void PCI_write_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint64_t val);
 
-static pci_bar_info_t PCI_get_device_bar(uint8_t bus, uint8_t dev, size_t offset);
-static void PCI_map_device_bars(pci_bar_info_t* bars, size_t num_bars, uint8_t bus, uint8_t dev);
-
-static int PCI_initialise_device(pci_device_init_args_t* args);
-static void PCI_initialise_device_dispatch(kernel_task_sig_t init_func, size_t num_bars, uint8_t bus, uint8_t dev);
+static size_t PCI_get_BAR_size(paddr_t base, uint8_t bus, uint8_t dev, size_t offset);
+static paddr_t PCI_get_BAR_base(uint8_t bus, uint8_t dev, size_t offset);
 
 static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev);
 
@@ -81,38 +78,44 @@ uint32_t PCI_get_device_type(uint8_t bus, uint8_t dev) {
     return PCI_read_at_offset(bus, dev, 0, PCI_CLASS_SUBCLASS_PROG_REV_OFFSET) & ~(0xff);
 }
 
-static pci_bar_info_t PCI_get_device_bar(uint8_t bus, uint8_t dev, size_t offset) {
-    pci_bar_t bar;
-
-    bar.raw = PCI_read_at_offset64(bus, dev, 0, offset);
-    if (bar.raw == 0) return (pci_bar_info_t){};
-    if (bar.type != PCI_BAR_MEM) return (pci_bar_info_t){};
-    bool is_64bit = (bar.mb_type == PCI_MB_TYPE_64BIT);
-
+static size_t PCI_get_BAR_size(paddr_t base, uint8_t bus, uint8_t dev, size_t offset) {
     // Write to BAR to retrieve size
     PCI_write_at_offset64(bus, dev, 0, offset, -1);
 
-    paddr_t base = bar.mb_addr << 4;
     size_t size = -(PCI_read_at_offset64(bus, dev, 0, offset) & PCI_BAR_ADDR_MASK);
 
-    // If 32 bit BAR truncate base and size accordingly
-    if (!is_64bit) {
-        base = (uint32_t)base;
-        size = (uint32_t)size;
-    }
-
     // Restore BAR
-    PCI_write_at_offset64(bus, dev, 0, offset, bar.raw);
+    PCI_write_at_offset64(bus, dev, 0, offset, base);
 
-    return (pci_bar_info_t){.base = base, .size = size, .is_64bit = is_64bit};
+    return size;
 }
 
-static void PCI_map_device_bars(pci_bar_info_t* bars, size_t num_bars, uint8_t bus, uint8_t dev) {
+static paddr_t PCI_get_BAR_base(uint8_t bus, uint8_t dev, size_t offset) {
+    pci_bar_t bar;
+
+    bar.raw = PCI_read_at_offset64(bus, dev, 0, offset);
+    if (bar.raw == 0) return PADDR_NULL;
+    if (bar.type != PCI_BAR_MEM) return PADDR_NULL;
+    bool is_64bit = (bar.mb_type == PCI_MB_TYPE_64BIT);
+
+    paddr_t base = bar.mb_addr << 4;
+
+    // If 32 bit BAR truncate accordingly
+    if (!is_64bit) base = (uint32_t)base;
+
+    return base;
+}
+
+void PCI_map_device_bars(void* base, pci_bar_info_t* bars, size_t num_bars) {
+    pci_addr_t addr = {.raw = base};
+
     for (size_t i = 0; i < num_bars; i++) {
         size_t bar_offset = PCI_BAR0_OFFSET + i * sizeof(uint32_t);
 
-        bars[i] = PCI_get_device_bar(bus, dev, bar_offset);
+        bars[i].base = PCI_get_BAR_base(addr.bus, addr.dev, bar_offset);
         if (bars[i].base == PADDR_NULL) continue;
+
+        if (!bars[i].size) bars[i].size = PCI_get_BAR_size(bars[i].base, addr.bus, addr.dev, bar_offset);
 
         VMM_map_region(bars[i].base, bars[i].size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
 
@@ -120,21 +123,6 @@ static void PCI_map_device_bars(pci_bar_info_t* bars, size_t num_bars, uint8_t b
     }
 
     kernel_log("PCI: Mapped device BARs to %x.", bars);
-}
-
-static int PCI_initialise_device(pci_device_init_args_t* args) {
-    pci_bar_info_t bars[PCI_MAX_BARS] = {};
-    PCI_map_device_bars(bars, args->num_bars, args->bus, args->dev);
-
-    void* base = get_vaddr_mmio(bars[0].base);
-    return args->init_func(base);
-}
-
-static void PCI_initialise_device_dispatch(kernel_task_sig_t init_func, size_t num_bars, uint8_t bus, uint8_t dev) {
-    pci_device_init_args_t* args = VMM_alloc_pages_kernelmode(num_pages(sizeof(pci_device_init_args_t)), PAGE_SIZE_4KB);
-    *args = (pci_device_init_args_t){.init_func = init_func, .num_bars = num_bars, .bus = bus, .dev = dev};
-
-    sched_queue_kernel_task((kernel_task_sig_t)PCI_initialise_device, args, sizeof(pci_device_init_args_t));
 }
 
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass) {
@@ -194,11 +182,12 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
     kernel_log("PCI: Probing devices on bus %d.", bus);
 
     for (uint16_t dev = 0; dev < PCI_DEV_PER_BUS; dev++) {
+        void* device_base = PCIe_mmio_base + (bus << 20 | dev << 15);
         pci_device_type_t device_type = {PCI_get_device_type(bus, dev)};
         switch (device_type.raw) {
             case PCI_DEVICE_NVME:
                 kernel_log("PCI: Found NVMe block device at bus = %d, device = %d", bus, dev);
-                PCI_initialise_device_dispatch(nvme_initialise, 2, bus, dev);
+                sched_queue_kernel_task(nvme_initialise, device_base, 0);
                 break;
             case PCI_DEVICE_ETHERNET:
                 kernel_log("PCI: Found Ethernet Controller at bus = %d, device = %d", bus, dev);
@@ -207,7 +196,7 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
 #if !QEMU
-                PCI_initialise_device_dispatch(nv_initialise, 6, bus, dev);
+                sched_queue_kernel_task(nv_initialise, device_base, 0);
 #endif
                 break;
             case PCI_DEVICE_AUDIO:
@@ -223,7 +212,7 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
                 break;
             case PCI_DEVICE_XHCI:
                 kernel_log("PCI: Found XHCI USB Controller at bus = %d, device = %d", bus, dev);
-                PCI_initialise_device_dispatch(xhc_initialise, 2, bus, dev);
+                sched_queue_kernel_task(xhc_initialise, device_base, 0);
                 break;
             case PCI_DEVICE_NONE:
 #if QEMU // QEMU assigns PCI devices sequentially; not so on real hardware

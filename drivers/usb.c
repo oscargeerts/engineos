@@ -370,8 +370,12 @@ static int xhc_initialise_devices() {
     return 0;
 }
 
-int xhc_initialise(void* base) {
+int xhc_initialise(void* pcie_base) {
     kernel_log("USB: Initialising xHC.");
+
+    pci_bar_info_t xhc_base_bar = {.size = XHC_BAR_SIZE, .is_64bit = 1};
+    PCI_map_device_bars(pcie_base, &xhc_base_bar, 1);
+    void* base = get_vaddr_mmio(xhc_base_bar.base);
 
     xhc_base_addr = base;
     xhc_cap_regs = xhc_base_addr;

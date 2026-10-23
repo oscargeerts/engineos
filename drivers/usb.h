@@ -6,6 +6,8 @@
 
 #include "../arch/x86/pmm.h"
 
+#define XHC_BAR_SIZE 0x4000
+
 #define XHC_MAX_PORTS 256
 
 #define XHC_NUM_CTXS 32
