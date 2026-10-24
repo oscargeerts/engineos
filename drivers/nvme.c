@@ -164,7 +164,7 @@ nvme_read_recipt_t nvme_read_async(void* buf, size_t lba, size_t sectors) {
         size_t curr_sectors = min(sectors - i * max_transfer_sectors, max_transfer_sectors);
 
         paddr_t* prp_list = prp_lists + i * NVME_PAGE_SIZE;
-        paddr_t prp_list_start = get_paddr(curr_buf) & ~(NVME_PAGE_SIZE - 1);
+        paddr_t prp_list_start = align_down(get_paddr(curr_buf), NVME_PAGE_SIZE);
         for (size_t j = 1; j <= curr_sectors / 8; j++) {
             prp_list[j-1] = prp_list_start + j * NVME_PAGE_SIZE;
         }
@@ -205,7 +205,7 @@ int nvme_read(void* buf, size_t lba, size_t sectors) {
 
 int nvme_write(void* buf, size_t lba, size_t sectors) {
 #if QEMU
-    nvme_cmd_data_t data = {get_paddr(buf), (get_paddr(buf) + NVME_PAGE_SIZE) & ~(0xfffULL)};
+    nvme_cmd_data_t data = {get_paddr(buf), align_up(get_paddr(buf), NVME_PAGE_SIZE)};
     nvme_cmd_specific_t cmd_specific = {lba, 0, sectors - 1, 0, 0, 0};
 
     int status = nvme_send_command(io_submq, io_compq, NVME_WRITE_OPCODE, 1, data, cmd_specific);

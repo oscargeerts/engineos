@@ -55,9 +55,7 @@ static void PMM_set_frames_used(size_t base, size_t n) {
     if (n > 8*PAGE_SIZE_2MB) entry_width = 128;
 
     if (n < entry_width) {
-        for (size_t i = 0; i < n; i++) {
-            PMM_set_frame_used(base + i);
-        }
+        for (size_t i = 0; i < n; i++) PMM_set_frame_used(base + i);
         return;
     }
 
@@ -83,9 +81,7 @@ static void PMM_set_frames_unused(size_t base, size_t n) {
     if (n > 8*PAGE_SIZE_2MB) entry_width = 128;
 
     if (n < entry_width) {
-        for (size_t i = 0; i < n; i++) {
-            PMM_set_frame_unused(base + i);
-        }
+        for (size_t i = 0; i < n; i++) PMM_set_frame_unused(base + i);
         return;
     }
 
@@ -112,11 +108,14 @@ static size_t PMM_get_contiguous_frames(size_t n, size_t alignment) {
     if (n >= PMM_state.total_frames) return -1;
 
     size_t frame_alignment = alignment >> 12;
-    size_t start = (PMM_state.first_free_frame + frame_alignment - 1) & ~(frame_alignment - 1);
+    size_t start = align_up(PMM_state.first_free_frame, frame_alignment);
 
-    outer: for (size_t i = start; i <= PMM_state.total_frames - n; i += frame_alignment) {
+    outer: for (size_t i = start; i <= PMM_state.total_frames - n; i = align_up(i, frame_alignment)) {
         for (size_t j = 0; j < n; j++) {
-            if (PMM_get_frame_status(i+j)) continue outer;
+            if (PMM_get_frame_status(i+j)) {
+                i += j;
+                continue outer;
+            }
         }
         return i;
     }

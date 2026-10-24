@@ -44,6 +44,9 @@ static inline void __void_args(const char* format, ...) {return;}
 
 #define uint_div_ceil(n, d) ((n) == 0 ? 0 : 1 + (((n) - 1) / (d)))
 
+#define align_up(n, pow2) ({typeof(n) _n = (n); typeof(pow2) _pow2 = (pow2); ((_n) & ~(_pow2-1)) + _pow2;})
+#define align_down(n, pow2) ({typeof(n) _n = (n); typeof(pow2) _pow2 = (pow2); (_n) & ~(_pow2-1);})
+
 #define num_pages(bytes) uint_div_ceil(bytes, PAGE_SIZE_4KB)
 #define num_frames(bytes) uint_div_ceil(bytes, FRAME_SIZE)
 #define num_sectors(bytes) uint_div_ceil(bytes, NVME_SECTOR_SIZE)
