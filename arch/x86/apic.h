@@ -204,7 +204,7 @@ bool all_aps_initialised();
 
 void __attribute__((noreturn)) ap_start();
 
-int lapics_initialise(void* base, uint8_t lapics[], size_t num_lapics);
+int lapics_initialise(uint8_t lapics[], size_t num_lapics);
 
 void x2apic_send_ipi(size_t lapic_id, uint8_t vector);
 void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest);

@@ -94,8 +94,9 @@ static int ACPI_parse_MADT() {
         }
     }
 
-    lapics_initialise(get_vaddr(madt->lapic_paddr), lapics, num_lapics);
+    lapics_initialise(lapics, num_lapics);
 
+    kernel_log("ACPI: Parsed all MADT entries.");
     return 0;
 }
 

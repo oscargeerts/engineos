@@ -24,8 +24,6 @@ static void x2apic_broadcast_sipi();
 
 thread_local cpu_info_t cpu_info;
 
-static volatile lapic_regs_t* lapic_regs = NULL;
-
 static size_t ap_bitfield;
 static size_t ap_initialised_bitfield;
 
@@ -39,17 +37,11 @@ bool all_aps_initialised() {
 }
 
 void __attribute__((noreturn)) ap_start() {
+    set_cr3(cr3);
+    set_idt(idtr);
+
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
-
-    __asm__ volatile(
-        "mov cr3, rax;"
-        "lidt %1;"
-
-        "mov rsp, %2;"
-        "mov rbp, %2;"
-        :: "a"(cr3), "g"(idtr), "g"(ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB)
-        : "memory"
-    );
+    set_stack(ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB);
 
     elf_phdr_t* tls_phdr = get_vaddr_kernel((paddr_t)boot_info->tls_phdr);
     elf_load_tls(tls_phdr);
@@ -71,25 +63,17 @@ void __attribute__((noreturn)) ap_start() {
 }
 
 static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
-    size_t lapic_id = cpuid(1, 0, ebx) >> 24;
-
     for (size_t i = 0; i < num_lapics; i++) {
         ap_bitfield |= 1 << lapics[i];
     }
 
+    size_t lapic_id = cpuid(1, 0, ebx) >> 24;
+    cpu_info = (cpu_info_t){.is_bsp = true, .lapic_id = lapic_id};
     ap_initialised_bitfield |= (1 << lapic_id);
 
-    cpu_info = (cpu_info_t){
-        .is_bsp = true,
-        .lapic_id = lapic_id
-    };
-
-    __asm__ volatile(
-        "mov rax, cr3;"
-        "sgdt %1;"
-        "sidt %2"
-        : "=a"(cr3), "=m"(gdtr), "=m"(idtr)
-    );
+    cr3 = get_cr3();
+    gdtr = get_gdt();
+    idtr = get_idt();
 
     ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
 }
@@ -115,10 +99,9 @@ static void x2apic_broadcast_sipi() {
 #endif
 }
 
-int lapics_initialise(void* base, uint8_t lapics[], size_t num_lapics) {
+int lapics_initialise(uint8_t lapics[], size_t num_lapics) {
     kernel_log("APIC: Initialising %d Local APICs...", num_lapics);
 
-    lapic_regs = base;
     ap_load_info(lapics, num_lapics);
 
     MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);

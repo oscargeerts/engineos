@@ -80,11 +80,8 @@ void GDT_initialise() {
     gdtr_t gdtr = {GDT_NUM_ENTRIES * sizeof(gdt_entry_t) - 1, gdt};
     tss->rsp0 = tss; // Remaining part of allocated buffer forms the interrupt stack
 
-    __asm__ volatile(
-        "lgdt %0;"
-        "ltr %w1;"
-        :: "m"(gdtr), "a"(GDT_TSS_SEGMENT)
-    );
+    set_gdt(gdtr);
+    set_tss(GDT_TSS_SEGMENT);
 
     GDT_load_segment_selectors();
 

@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "gdt.h"
 #include "registers.h"
 #include "vmm.h"
 
@@ -98,6 +99,36 @@ static inline paddr_t get_cr3() {
 
 static inline void set_cr3(paddr_t cr3) {
     __asm__ volatile("mov cr3, %0" :: "r"(cr3));
+}
+
+static inline void set_gdt(gdtr_t gdtr) {
+    __asm__ volatile("lgdt %0" :: "m"(gdtr));
+}
+
+static inline gdtr_t get_gdt() {
+    gdtr_t ret;
+    __asm__ volatile("sgdt %0" : "=m"(ret));
+    return ret;
+}
+
+static inline void set_idt(idtr_t idtr) {
+    __asm__ volatile("lidt %0" :: "m"(idtr));
+}
+
+static inline idtr_t get_idt() {
+    idtr_t ret;
+    __asm__ volatile("sidt %0" : "=m"(ret));
+    return ret;
+}
+
+static inline void set_tss(uint16_t tss_segment) {
+    __asm__ volatile("ltr %w0" :: "m"(tss_segment));
+}
+
+static inline uint16_t get_tss() {
+    uint16_t ret;
+    __asm__ volatile("str %w0" : "=m"(ret));
+    return ret;
 }
 
 static inline void write_fs_base(vaddr_t val) {
