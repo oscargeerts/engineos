@@ -225,10 +225,9 @@ int nvme_initialise(void* pcie_base) {
 
     pci_bar_info_t nvme_base_bar = {.size = NVME_BAR_SIZE, .is_64bit = 1};
     PCI_map_device_bars(pcie_base, &nvme_base_bar, 1);
-    void* base = get_vaddr_mmio(nvme_base_bar.base);
 
-    nvme_regs = base;
-    nvme_doorbells = base + NVME_DB_OFFSET;
+    nvme_regs = get_vaddr_mmio(nvme_base_bar.base);
+    nvme_doorbells = (void*)nvme_regs + NVME_DB_OFFSET;
 
     errorif(nvme_disable_controller() == -1, return -1, "NVMe: Initialisation failed.");
 

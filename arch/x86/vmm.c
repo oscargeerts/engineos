@@ -210,36 +210,38 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
     // Ensure 'vlimit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;
 
-    vaddr_t curr = vbase;
-    pt_entry_t* pml4t = get_vaddr(get_cr3());
-    do {
-        pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
-        if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + curr.pml4, flags);
-        pml4t[curr.pml4].raw |= flags.raw;
+    thread_locked (__ATOMIC_RELAXED) {
+        vaddr_t curr = vbase;
+        pt_entry_t* pml4t = get_vaddr(get_cr3());
         do {
-            if (!curr.pd && !curr.pt && curr.addr + PAGE_SIZE_1GB <= vlimit.addr) {
-                pdpt[curr.pdp].raw = (curr.raw - offset.raw) | flags.raw;
-                pdpt[curr.pdp].ps = 1; // 1GB page
-                continue;
-            }
-            pt_entry_t* pdt = get_vaddr(pdpt[curr.pdp].raw & PT_ENTRY_ADDR_MASK);
-            if (pdt == VADDR_NULL || pdpt[curr.pdp].ps) pdt = VMM_alloc_page_table(pdpt + curr.pdp, flags);
-            pdpt[curr.pdp].raw |= flags.raw;
+            pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
+            if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + curr.pml4, flags);
+            pml4t[curr.pml4].raw |= flags.raw;
             do {
-                if (!curr.pt && curr.addr + PAGE_SIZE_2MB <= vlimit.addr) {
-                    pdt[curr.pd].raw = (curr.raw - offset.raw) | flags.raw;
-                    pdt[curr.pd].ps = 1; // 2MB page
+                if (!curr.pd && !curr.pt && curr.addr + PAGE_SIZE_1GB <= vlimit.addr) {
+                    pdpt[curr.pdp].raw = (curr.raw - offset.raw) | flags.raw;
+                    pdpt[curr.pdp].ps = 1; // 1GB page
                     continue;
                 }
-                pt_entry_t* pt = get_vaddr(pdt[curr.pd].raw & PT_ENTRY_ADDR_MASK);
-                if (pt == VADDR_NULL || pdt[curr.pd].ps) pt = VMM_alloc_page_table(pdt + curr.pd, flags);
-                pdt[curr.pd].raw |= flags.raw;
-                do { // 4KB page
-                    pt[curr.pt].raw = (curr.raw - offset.raw) | flags.raw;
-                } while (++curr.pt && curr.addr < vlimit.addr);
-            } while (++curr.pd && curr.addr < vlimit.addr);
-        } while (++curr.pdp && curr.addr < vlimit.addr);
-    } while (++curr.pml4 && curr.addr < vlimit.addr);
+                pt_entry_t* pdt = get_vaddr(pdpt[curr.pdp].raw & PT_ENTRY_ADDR_MASK);
+                if (pdt == VADDR_NULL || pdpt[curr.pdp].ps) pdt = VMM_alloc_page_table(pdpt + curr.pdp, flags);
+                pdpt[curr.pdp].raw |= flags.raw;
+                do {
+                    if (!curr.pt && curr.addr + PAGE_SIZE_2MB <= vlimit.addr) {
+                        pdt[curr.pd].raw = (curr.raw - offset.raw) | flags.raw;
+                        pdt[curr.pd].ps = 1; // 2MB page
+                        continue;
+                    }
+                    pt_entry_t* pt = get_vaddr(pdt[curr.pd].raw & PT_ENTRY_ADDR_MASK);
+                    if (pt == VADDR_NULL || pdt[curr.pd].ps) pt = VMM_alloc_page_table(pdt + curr.pd, flags);
+                    pdt[curr.pd].raw |= flags.raw;
+                    do { // 4KB page
+                        pt[curr.pt].raw = (curr.raw - offset.raw) | flags.raw;
+                    } while (++curr.pt && curr.addr < vlimit.addr);
+                } while (++curr.pd && curr.addr < vlimit.addr);
+            } while (++curr.pdp && curr.addr < vlimit.addr);
+        } while (++curr.pml4 && curr.addr < vlimit.addr);
+    }
 }
 
 void VMM_unmap_region(vaddr_t vbase, size_t size) {
@@ -250,28 +252,30 @@ void VMM_unmap_region(vaddr_t vbase, size_t size) {
     // Ensure 'limit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;
 
-    vaddr_t curr = vbase;
-    pt_entry_t* pml4t = get_vaddr(get_cr3());
-    do {
-        if (!pml4t[curr.pml4].p) continue;
-        pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
+    thread_locked (__ATOMIC_RELAXED) {
+        vaddr_t curr = vbase;
+        pt_entry_t* pml4t = get_vaddr(get_cr3());
         do {
-            if (pdpt[curr.pdp].ps) pdpt[curr.pdp] = (pt_entry_t){};
-            if (!pdpt[curr.pdp].p) continue;
-            pt_entry_t* pdt = get_vaddr(pdpt[curr.pdp].raw & PT_ENTRY_ADDR_MASK);
+            if (!pml4t[curr.pml4].p) continue;
+            pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
             do {
-                if (pdt[curr.pd].ps) pdt[curr.pd] = (pt_entry_t){};
-                if (!pdt[curr.pd].p) continue;
-                pt_entry_t* pt = get_vaddr(pdt[curr.pd].raw & PT_ENTRY_ADDR_MASK);
+                if (pdpt[curr.pdp].ps) pdpt[curr.pdp] = (pt_entry_t){};
+                if (!pdpt[curr.pdp].p) continue;
+                pt_entry_t* pdt = get_vaddr(pdpt[curr.pdp].raw & PT_ENTRY_ADDR_MASK);
                 do {
-                    pt[curr.pt] = (pt_entry_t){};
-                } while (++curr.pt && curr.addr < vlimit.addr);
-                VMM_free_page_table(pdt + curr.pd);
-            } while (++curr.pd && curr.addr < vlimit.addr);
-            VMM_free_page_table(pdpt + curr.pdp);
-        } while (++curr.pdp && curr.addr < vlimit.addr);
-        VMM_free_page_table(pml4t + curr.pml4);
-    } while (++curr.pml4 && curr.addr < vlimit.addr);
+                    if (pdt[curr.pd].ps) pdt[curr.pd] = (pt_entry_t){};
+                    if (!pdt[curr.pd].p) continue;
+                    pt_entry_t* pt = get_vaddr(pdt[curr.pd].raw & PT_ENTRY_ADDR_MASK);
+                    do {
+                        pt[curr.pt] = (pt_entry_t){};
+                    } while (++curr.pt && curr.addr < vlimit.addr);
+                    VMM_free_page_table(pdt + curr.pd);
+                } while (++curr.pd && curr.addr < vlimit.addr);
+                VMM_free_page_table(pdpt + curr.pdp);
+            } while (++curr.pdp && curr.addr < vlimit.addr);
+            VMM_free_page_table(pml4t + curr.pml4);
+        } while (++curr.pml4 && curr.addr < vlimit.addr);
+    }
 }
 
 __attribute__((alloc_size(1, 2), alloc_align(2)))

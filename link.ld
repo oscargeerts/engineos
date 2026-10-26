@@ -78,12 +78,14 @@ SECTIONS {
         . = ALIGN(0x1000);
     } > ROM : data
 
-    .tdata : {
+    .tdata : ALIGN(0x1000) {
         *(.tdata)
+        . = ALIGN(0x1000);
     } > ROM : tls : data
 
-    .tbss : {
+    .tbss : ALIGN(0x1000) {
         *(.tbss)
+        . = ALIGN(0x1000);
     } > ROM : tls : data
 
     .bss : ALIGN(0x1000) {

@@ -131,6 +131,7 @@ void* elf_load_file(pcb_t* pcb, const char* path) {
 }
 
 void elf_load_tls(elf_phdr_t* tls_phdr) {
+    // Extra page to store fs_base
     void* load_addr = VMM_alloc_pages_kernelmode(num_pages(tls_phdr->memsz) + 1, PAGE_SIZE_4KB);
 
     void* file_addr = boot_info->kernel + tls_phdr->offset;
@@ -138,6 +139,6 @@ void elf_load_tls(elf_phdr_t* tls_phdr) {
     memcpy(load_addr, file_addr, tls_phdr->filesz);
 
     void** tcb = load_addr + tls_phdr->memsz;
-    *tcb = get_vaddr_kernel((paddr_t)tcb);
+    *tcb = tcb;
     write_fs_base(*tcb);
 }
