@@ -29,7 +29,6 @@ static size_t ap_initialised_bitfield;
 
 static void* ap_stacks = NULL;
 static paddr_t cr3;
-static gdtr_t gdtr;
 static idtr_t idtr;
 
 bool all_aps_initialised() {
@@ -72,7 +71,6 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
     ap_initialised_bitfield |= (1 << lapic_id);
 
     cr3 = get_cr3();
-    gdtr = get_gdt();
     idtr = get_idt();
 
     ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);

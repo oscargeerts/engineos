@@ -4,6 +4,10 @@
 
 #define CONCAT(a, b) a##b
 
+#define ARG_SLIDE(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, N, ...) N
+#define NARGS(...) ARG_SLIDE(__VA_ARGS__ __VA_OPT__(,) 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
+#define MACRO_DISPATCH(prefix, nargs) CONCAT(prefix, nargs)
+
 #define likely(exp) __builtin_expect(!!(exp), 1)
 #define unlikely(exp) __builtin_expect(!!(exp), 0)
 
@@ -65,21 +69,27 @@ static inline void __void_args(const char* format, ...) {return;}
 // }
 #define spin_while(cond) SPIN_WHILE_UNIQUE(cond, __COUNTER__)
 
-#define THREAD_LOCKED_UNIQUE(memorder, id) \
-    CONCAT(outer, id): for (static volatile bool CONCAT(lock, id) = 0;;) \
+// Fourth argument controls whether to declare the lock i.e. if the lock is local to the invokation
+#define THREAD_LOCKED_UNIQUE(id, memorder, lock, ...) \
+    CONCAT(outer, id): for (__VA_OPT__(static volatile bool lock = 0);;) \
         if (1) { \
-            spin_while (__atomic_test_and_set(&CONCAT(lock, id), memorder)); \
+            spin_while (__atomic_test_and_set(&lock, memorder)); \
             goto CONCAT(body, id); \
         } else while (1) \
             if (1) { \
-                __atomic_clear(&CONCAT(lock, id), memorder); \
+                __atomic_clear(&lock, memorder); \
                 break CONCAT(outer, id); \
             } else while (0) CONCAT(body, id):
+
+#define THREAD_LOCKED_0() THREAD_LOCKED_UNIQUE(__COUNTER__, __ATOMIC_RELAXED, CONCAT(lock, id), declare)
+#define THREAD_LOCKED_1(memorder) THREAD_LOCKED_UNIQUE(__COUNTER__, memorder, CONCAT(lock, id), declare)
+#define THREAD_LOCKED_2(lock_name, memorder) THREAD_LOCKED_UNIQUE(__COUNTER__, memorder, lock_name)
 
 // thread_locked (...) {
 //     ...
 // }
-#define thread_locked(memorder) THREAD_LOCKED_UNIQUE(memorder, __COUNTER__)
+#define thread_locked(...) MACRO_DISPATCH(THREAD_LOCKED_, NARGS(__VA_ARGS__))(__VA_ARGS__)
+#define release_lock_and_break break
 
 #define TIME_UNIQUE(conversion, id) \
     CONCAT(outer, id): for (size_t CONCAT(start, id), CONCAT(end, id);;) \

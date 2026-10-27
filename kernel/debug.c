@@ -17,6 +17,8 @@
 static void debug_log_header();
 static void debug_log_output(char chr);
 
+static volatile bool log_lock = 0;
+
 #if QEMU
 static __attribute__((noinit)) char debug_log_buf[PAGE_SIZE_2MB];
 static size_t debug_log_buf_idx = 0;
@@ -29,7 +31,7 @@ void debug_log_printf(const char* fmt, ...) {
     static thread_local char buf[MAX_KERNEL_PRINTF_LEN];
     int len = vsprintf(buf, fmt, args);
 
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked (log_lock, __ATOMIC_RELAXED) {
         debug_log_header();
         for (int i = 0; i < len; i++) {
             debug_log_output(buf[i]);
@@ -62,7 +64,7 @@ static void debug_log_output(char chr) {
 
 void debug_log_flush() {
 #if QEMU
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked (log_lock, __ATOMIC_RELAXED) {
         char* boot_log = get_vaddr_kernel((paddr_t)boot_info->bootloader_log);
         for (size_t i = 0; boot_log[i]; i++) {
             outb(QEMU_STDOUT_PORT, boot_log[i]);

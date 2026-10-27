@@ -23,6 +23,8 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t base);
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
 
+static volatile bool page_table_lock = 0;
+
 void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stack_frame_t* stack_frame, uint64_t err_raw) {
     (void)stack_frame;
     pf_err_code_t err = {err_raw};
@@ -157,48 +159,58 @@ static void VMM_free_page_table(pt_entry_t* table_ptr) {
     *table_ptr = (pt_entry_t){};
 }
 
-int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
-    pt_entry_t* pml4t = get_vaddr(get_cr3());
-    pml4t[vaddr.pml4].raw |= flags.raw;
-    pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
-    if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + vaddr.pml4, flags);
+void VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
+    thread_locked (page_table_lock, __ATOMIC_RELAXED) {
+        pt_entry_t* pml4t = get_vaddr(get_cr3());
 
-    if (size == PAGE_SIZE_1GB) {
-        flags.ps = 1;
-        pdpt[vaddr.pdp].raw = paddr | flags.raw;
-        return 0;
+        pml4t[vaddr.pml4].raw |= flags.raw;
+        pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
+        if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + vaddr.pml4, flags);
+
+        if (size == PAGE_SIZE_1GB) {
+            flags.ps = 1;
+            pdpt[vaddr.pdp].raw = paddr | flags.raw;
+            release_lock_and_break;
+        }
+
+        pdpt[vaddr.pdp].raw |= flags.raw;
+        pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
+        if (pdt == VADDR_NULL) pdt = VMM_alloc_page_table(pdpt + vaddr.pdp, flags);
+
+        if (size == PAGE_SIZE_2MB) {
+            flags.ps = 1;
+            pdt[vaddr.pd].raw = paddr | flags.raw;
+            release_lock_and_break;
+        }
+
+        pdt[vaddr.pd].raw |= flags.raw;
+        pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
+        if (pt == VADDR_NULL) pt = VMM_alloc_page_table(pdt + vaddr.pd, flags);
+
+        flags.ps = 0;
+        pt[vaddr.pt].raw = paddr | flags.raw;
     }
-
-    pdpt[vaddr.pdp].raw |= flags.raw;
-    pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
-    if (pdt == VADDR_NULL) pdt = VMM_alloc_page_table(pdpt + vaddr.pdp, flags);
-
-    if (size == PAGE_SIZE_2MB) {
-        flags.ps = 1;
-        pdt[vaddr.pd].raw = paddr | flags.raw;
-        return 0;
-    }
-
-    pdt[vaddr.pd].raw |= flags.raw;
-    pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
-    if (pt == VADDR_NULL) pt = VMM_alloc_page_table(pdt + vaddr.pd, flags);
-
-    flags.ps = 0;
-    pt[vaddr.pt].raw = paddr | flags.raw;
-    return 0;
 }
 
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size) {
-    pt_entry_t* pml4t = get_vaddr(get_cr3());
+    thread_locked(page_table_lock, __ATOMIC_RELAXED) {
+        pt_entry_t* pml4t = get_vaddr(get_cr3());
 
-    pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
-    if (size == PAGE_SIZE_1GB) pdpt[vaddr.pdp] = (pt_entry_t){};
+        pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
+        if (size == PAGE_SIZE_1GB) {
+            pdpt[vaddr.pdp] = (pt_entry_t){};
+            release_lock_and_break;
+        }
 
-    pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
-    if (size == PAGE_SIZE_2MB) pdt[vaddr.pd] = (pt_entry_t){};
+        pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
+        if (size == PAGE_SIZE_2MB) {
+            pdt[vaddr.pd] = (pt_entry_t){};
+            release_lock_and_break;
+        }
 
-    pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
-    pt[vaddr.pt] = (pt_entry_t){};
+        pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
+        pt[vaddr.pt] = (pt_entry_t){};
+    }
 }
 
 void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags) {
@@ -210,7 +222,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
     // Ensure 'vlimit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;
 
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked (page_table_lock, __ATOMIC_RELAXED) {
         vaddr_t curr = vbase;
         pt_entry_t* pml4t = get_vaddr(get_cr3());
         do {
@@ -252,7 +264,7 @@ void VMM_unmap_region(vaddr_t vbase, size_t size) {
     // Ensure 'limit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;
 
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked (page_table_lock, __ATOMIC_RELAXED) {
         vaddr_t curr = vbase;
         pt_entry_t* pml4t = get_vaddr(get_cr3());
         do {

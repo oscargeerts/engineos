@@ -135,7 +135,7 @@ int VMM_initialise();
 
 pt_entry_t* VMM_alloc_pml4t();
 
-int VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
+void VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size);
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size);
 
 void VMM_map_region(paddr_t base, size_t size, vaddr_t vbase, pt_entry_t flags);
