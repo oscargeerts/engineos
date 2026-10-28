@@ -9,7 +9,6 @@
 #define PT_SIZE 0x1000
 #define PT_ENTRIES 0x200
 #define PT_ENTRY_SIZE 0x8
-#define PT_NUM_PDTS 0x4
 
 #define USER_PHYS_MAP_BASE 0x400000000000ul
 #define VMM_PHYS_MEM_BASE 0xffff800000000000ul
@@ -28,8 +27,6 @@
 #define PDP_OFFSET_MASK 0x3fffffff
 #define PD_OFFSET_MASK 0x1fffff
 #define PT_OFFSET_MASK 0xfff
-
-#define VMM_TASK_BASE_ADDR 0x400000
 
 typedef enum {
     PAGE_SIZE_4KB = 0x1000ul,

@@ -145,11 +145,11 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
     paddr_t stack_paddr = get_paddr_direct(new->proc_stack);
     VMM_map_region(stack_paddr, new->proc_stack_size, PROC_STACK_BASE - stack_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
 
-    __asm__ volatile(
-        "mov rsp, rsi;" // Ensure stack pointer is 16-byte aligned
-        "and rsp, -16;"
+    set_stack(align_down((size_t)new->argv, 0x10));
 
-        "mov r11, %3;" // Enter usermode
+    // Enter usermode
+    __asm__ volatile(
+        "mov r11, %3;"
         "sysretq;"
         :: "c"(new->entry), "D"(new->argc), "S"(new->argv), "i"(PROC_ENTRY_FLAGS)
     );

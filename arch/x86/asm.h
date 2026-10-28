@@ -91,6 +91,12 @@ static inline int cpuid_raw(uint32_t* restrict eax, uint32_t* restrict ebx, uint
     return (*eax || *ebx || *ecx || *edx);
 }
 
+static inline vaddr_t get_cr2() {
+    vaddr_t vaddr;
+    __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
+    return vaddr;
+}
+
 static inline paddr_t get_cr3() {
     paddr_t ret;
     __asm__ volatile("mov %0, cr3" : "=r"(ret));

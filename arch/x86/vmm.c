@@ -29,8 +29,7 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
     (void)stack_frame;
     pf_err_code_t err = {err_raw};
 
-    vaddr_t vaddr;
-    __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
+    vaddr_t vaddr = get_cr2();
 
     if (err.user) {
         sh_printf("Killed.  Memory access violation at %x.\n", vaddr);
@@ -46,7 +45,7 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
     // etc.
 
     panic("Unhandled Page Fault at %x.\nDetails: %s-mode %s %s page",
-        vaddr.raw,
+        vaddr,
         err.user ? "user" : "kernel",
         err.write ? "write to" : (err.instruction_fetch ? "instruction fetch at" : "read from"),
         err.present ? "protected" : "non-present"
@@ -64,28 +63,32 @@ paddr_t get_paddr(vaddr_t vaddr) {
     if (vaddr.raw >= VMM_PHYS_MEM_BASE) return get_paddr_direct(vaddr);
     if (vaddr.raw >= USER_PHYS_MAP_BASE) return get_paddr_user(vaddr);
 
+    uint64_t frame, offset;
     pt_entry_t* pml4t = get_vaddr(get_cr3());
 
-    pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
-    if (pdpt[vaddr.pdp].ps) {
-        // 1GB page
-        uint64_t frame = pdpt[vaddr.pdp].raw & PDP_ADDR_MASK;
-        uint64_t offset = vaddr.raw & PDP_OFFSET_MASK;
-        return frame + offset;
+    thread_locked (page_table_lock) {
+        pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
+        if (pdpt[vaddr.pdp].ps) {
+            // 1GB page
+            frame = pdpt[vaddr.pdp].raw & PDP_ADDR_MASK;
+            offset = vaddr.raw & PDP_OFFSET_MASK;
+            release_lock_and_break;
+        }
+
+        pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
+        if (pdt[vaddr.pd].ps) {
+            // 2MB page
+            frame = pdt[vaddr.pd].raw & PD_ADDR_MASK;
+            offset = vaddr.raw & PD_OFFSET_MASK;
+            release_lock_and_break;
+        }
+
+        // 4KB page
+        pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
+        frame = pt[vaddr.pt].raw & PT_ADDR_MASK;
+        offset = vaddr.raw & PT_OFFSET_MASK;
     }
 
-    pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
-    if (pdt[vaddr.pd].ps) {
-        // 2MB page
-        uint64_t frame = pdt[vaddr.pd].raw & PD_ADDR_MASK;
-        uint64_t offset = vaddr.raw & PD_OFFSET_MASK;
-        return frame + offset;
-    }
-
-    // 4KB page
-    pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
-    uint64_t frame = pt[vaddr.pt].raw & PT_ADDR_MASK;
-    uint64_t offset = vaddr.raw & PT_OFFSET_MASK;
     return frame + offset;
 }
 
@@ -139,7 +142,7 @@ pt_entry_t* VMM_alloc_pml4t() {
 }
 
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags) {
-    paddr_t new_table = PMM_alloc_frames(1);
+    paddr_t new_table = PMM_alloc_frames(num_frames(PT_SIZE));
     memset(get_vaddr(new_table), 0, PAGE_SIZE_4KB);
 
     *location = (pt_entry_t){.raw = (new_table | flags.raw)};

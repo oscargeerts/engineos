@@ -28,7 +28,7 @@ static void __attribute__((interrupt, target("general-regs-only"))) IRQ_ISR_stub
     panic("Unhandled IRQ: "name); \
 } _Static_assert(1)
 
-__attribute__((aligned(IDT_ALIGNMENT))) static idt_entry_t idt[IDT_MAX_INTERRUPTS];
+static __attribute__((aligned(IDT_ALIGNMENT))) idt_entry_t idt[IDT_MAX_INTERRUPTS];
 
 void IDT_set_ISR(uint8_t vector, isr_stub_t handler) {
     isr_offset_t offset = (isr_offset_t)handler.raw;
@@ -45,7 +45,7 @@ void IDT_set_ISR(uint8_t vector, isr_stub_t handler) {
 }
 
 void IDT_initialise() {
-    kernel_log("IDT: Initialising.");
+    bsp_log("IDT: Initialising.");
 
     for (int v = 0; v < IDT_MAX_INTERRUPTS; v++) {
         IDT_set_ISR(v, ISR_stub_table[v]);
@@ -58,7 +58,7 @@ void IDT_initialise() {
     outb(PIC1_COMMAND, 0xff);
     outb(PIC2_COMMAND, 0xff);
 
-    kernel_log("IDT: Initialised.");
+    bsp_log("IDT: Initialised.");
 }
 
 #pragma GCC push_options
