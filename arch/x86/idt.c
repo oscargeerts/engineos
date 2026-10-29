@@ -13,21 +13,6 @@
 
 #include "../../drivers/ps2.h"
 
-#define ISR_stub(vector, name) \
-static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_stack_frame_t* stack_frame, uint64_t err) { \
-    panic(name" (error code %x)", err); \
-} _Static_assert(1)
-
-#define ISR_stub_no_error_code(vector, name) \
-static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_stack_frame_t* stack_frame) { \
-    panic(name); \
-} _Static_assert(1)
-
-#define IRQ_ISR_placeholder_stub(vector, name) \
-static void __attribute__((interrupt, target("general-regs-only"))) IRQ_ISR_stub##vector(isr_stack_frame_t* stack_frame) { \
-    panic("Unhandled IRQ: "name); \
-} _Static_assert(1)
-
 static __attribute__((aligned(IDT_ALIGNMENT))) idt_entry_t idt[IDT_MAX_INTERRUPTS];
 
 void IDT_set_ISR(uint8_t vector, isr_stub_t handler) {
@@ -45,18 +30,18 @@ void IDT_set_ISR(uint8_t vector, isr_stub_t handler) {
 }
 
 void IDT_initialise() {
-    bsp_log("IDT: Initialising.");
+    bsp_log("IDT: Initialising...");
+
+    // Mask all legacy PIC interrupts
+    outb(PIC1_COMMAND, 0xff);
+    outb(PIC2_COMMAND, 0xff);
 
     for (int v = 0; v < IDT_MAX_INTERRUPTS; v++) {
         IDT_set_ISR(v, ISR_stub_table[v]);
     }
 
     idtr_t idtr = {sizeof(idt) - 1, idt};
-    __asm__ volatile("lidt %0" :: "m"(idtr));
-
-    // Mask all legacy PIC interrupts
-    outb(PIC1_COMMAND, 0xff);
-    outb(PIC2_COMMAND, 0xff);
+    set_idt(idtr);
 
     bsp_log("IDT: Initialised.");
 }
@@ -65,6 +50,21 @@ void IDT_initialise() {
 #pragma GCC diagnostic push
 #pragma GCC target("general-regs-only")
 #pragma GCC diagnostic ignored "-Wunused-parameter"
+
+#define ISR_stub(vector, name) \
+static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_stack_frame_t* stack_frame, uint64_t err) { \
+    panic(name" (error code %x)", err); \
+} _Static_assert(1)
+
+#define ISR_stub_no_error_code(vector, name) \
+static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_stack_frame_t* stack_frame) { \
+    panic(name); \
+} _Static_assert(1)
+
+#define IRQ_ISR_placeholder_stub(vector, name) \
+static void __attribute__((interrupt, target("general-regs-only"))) IRQ_ISR_stub##vector(isr_stack_frame_t* stack_frame) { \
+    panic("Unhandled IRQ: "name); \
+} _Static_assert(1)
 
 ISR_stub_no_error_code(0, "Division error.");
 ISR_stub_no_error_code(1, "Debug interrupt.");
@@ -99,7 +99,7 @@ ISR_stub_no_error_code(29, "VMM communication exception.");
 ISR_stub(30, "Security exception");
 ISR_stub_no_error_code(31, "Reserved interrupt. (??)");
 
-static void __attribute__((interrupt)) PIT_handler(isr_stack_frame_t* frame) {x2apic_send_eoi();} // Ignore timer IRQs
+static void __attribute__((interrupt)) PIT_ISR(isr_stack_frame_t* frame) {x2apic_send_eoi();} // Ignore timer IRQs
 // keyboard_ISR
 IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
 IRQ_ISR_placeholder_stub(3, "COM2.");
@@ -165,7 +165,7 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {ISR_stub29}, // VMM Communication Exception
     {ISR_stub30}, // Security Exception
     {ISR_stub31}, // Reserved
-    {PIT_handler}, // PIT
+    {PIT_ISR}, // PIT
     {keyboard_ISR}, // Keyboard interupt
     {IRQ_ISR_stub2}, // Cascade line (never used)
     {IRQ_ISR_stub3}, // COM2

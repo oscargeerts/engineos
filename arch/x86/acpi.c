@@ -66,7 +66,7 @@ static int ACPI_parse_MADT() {
     kernel_log("ACPI: Parsing MADT...");
 
     size_t num_lapics = 0;
-    static uint8_t lapics[MAX_LAPICS];
+    uint8_t lapics[MAX_LAPICS];
 
     acpi_madt_field_hdr_t* start = (void*)(madt + 1);
     acpi_madt_field_hdr_t* end = (void*)madt + madt->hdr.length;
@@ -77,8 +77,7 @@ static int ACPI_parse_MADT() {
                 lapics[num_lapics++] = curr_lapic->apic_id;
                 break;
             case MADT_ENTRY_IOAPIC:
-                acpi_madt_ioapic_t* curr_ioapic = (void*)curr;
-                ioapic_initialise(curr_ioapic);
+                ioapic_info = (void*)curr;
                 break;
             case MADT_ENTRY_IOAPIC_OVERRIDE:
                 acpi_madt_ioapic_override_t* curr_ioapic_iso = (void*)curr;

@@ -20,6 +20,7 @@
 #include "../arch/x86/asm.h"
 #include "../arch/x86/gdt.h"
 #include "../arch/x86/idt.h"
+#include "../arch/x86/ioapic.h"
 #include "../arch/x86/syscall.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
@@ -86,15 +87,17 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     ACPI_initialise();
 
+    proc_initialise();
+
     sched_queue_kernel_task(PCI_probe_devices, NULL, 0);
+
+    sched_queue_kernel_task(ioapic_initialise, NULL, 0);
 
 #if QEMU
     sched_queue_kernel_task(PS2_initialise, NULL, 0);
 #endif
 
     sched_queue_kernel_task(sh_main, NULL, 0);
-
-    proc_initialise();
 
     sched_wait();
 }

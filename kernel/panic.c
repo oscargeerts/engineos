@@ -8,6 +8,7 @@
 #include "print.h"
 
 #include "../arch/x86/apic.h"
+#include "../arch/x86/time.h"
 
 __attribute__((noreturn)) void panic(const char* fmt, ...) {
     static char print_buf[MAX_KERNEL_PRINTF_LEN];

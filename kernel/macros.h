@@ -91,8 +91,9 @@ static inline void __void_args(const char* format, ...) {return;}
 #define thread_locked(...) MACRO_DISPATCH(THREAD_LOCKED_, NARGS(__VA_ARGS__))(__VA_ARGS__)
 #define release_lock_and_break break
 
+// 'startID' and 'endID' must be static in case stack is switched during timing
 #define TIME_UNIQUE(conversion, id) \
-    CONCAT(outer, id): for (size_t CONCAT(start, id), CONCAT(end, id);;) \
+    CONCAT(outer, id): for (static size_t CONCAT(start, id), CONCAT(end, id);;) \
         if (1) { \
             CONCAT(start, id) = TSC_read(); \
             goto CONCAT(body, id); \

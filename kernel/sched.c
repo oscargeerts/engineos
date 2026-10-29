@@ -63,7 +63,6 @@ int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size
         ap_wakeup_vectors[next_ap] = 0;
 #endif
         ap_waiting_bitfield ^= 1 << next_ap;
-        spin_while (kernel_task.task_ready);
     }
 
     // All APs are busy; complete the task ourself

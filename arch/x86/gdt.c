@@ -50,7 +50,7 @@ static void GDT_load_segment_selectors() {
 }
 
 void GDT_initialise() {
-    bsp_log("GDT: Initialising.");
+    bsp_log("GDT: Initialising...");
 
     // Null segment
     GDT_load_entry(gdt, 0, 0, 0, 0);
@@ -73,5 +73,5 @@ void GDT_initialise() {
 
     GDT_load_segment_selectors();
 
-    bsp_log("GDT: Loaded.");
+    bsp_log("GDT: Initialised.");
 }

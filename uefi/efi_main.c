@@ -137,7 +137,6 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     void* kernel_entry = elf_load_kernel(boot_info->kernel, &boot_info->kernel_loaded_size);
 
     __asm__ volatile(
-        "cli;"
         "jmp rax;"
         :: "D"(boot_info), "a"(kernel_entry)
     );
@@ -147,6 +146,8 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
 static inline __attribute__((always_inline)) void efi_set_control_registers() {
     __asm__ volatile(
+        "cli;"
+
         // Enable PGE, FSGSBASE, PCID, and SSE/AVX exceptions
         "mov rax, cr4;"
         "or eax, 0x70080;"
@@ -248,12 +249,11 @@ static int uputs(const CHAR16* str) {
 }
 
 static void ulprintf(const CHAR16* fmt, ...) {
-    if (*fmt == '\0') return;
+    static CHAR16 buf[MAX_UEFI_PRINTF_LEN];
 
     va_list args;
     va_start(args, fmt);
 
-    CHAR16 buf[MAX_UEFI_PRINTF_LEN] = {0};
     size_t time = system_clock_ms();
     size_t seconds = time / 1000;
     CHAR16 ms_str[4] = {(time / 100 % 10) + L'0', (time / 10 % 10) + L'0', time % 10 + L'0', L'\0'};
@@ -262,6 +262,7 @@ static void ulprintf(const CHAR16* fmt, ...) {
     int len = sprintf(buf, L"[T%d][%d.%s] ", lapic_id, seconds, ms_str);
     len += vsprintf(buf + len, fmt, args);
     buf[len] = L'\n';
+    buf[len+1] = L'\0';
 
 #if QEMU
     for (size_t i = 0; buf[i]; i++) {
@@ -270,6 +271,7 @@ static void ulprintf(const CHAR16* fmt, ...) {
 #else
     buf[len] = L'\r';
     buf[len+1] = L'\n';
+    buf[len+2] = L'\0';
     uputs(buf);
 #endif
 }

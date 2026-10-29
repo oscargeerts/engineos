@@ -3,6 +3,7 @@
 #include "ioapic.h"
 #include "asm.h"
 #include "idt.h"
+#include "time.h"
 #include "vmm.h"
 
 #include "../../kernel/macros.h"
@@ -10,6 +11,7 @@
 static void ioapic_reg_write(uint32_t offset, uint32_t val);
 static uint32_t ioapic_reg_read(uint32_t offset);
 
+acpi_madt_ioapic_t* ioapic_info;
 static void* ioapic_base;
 
 static volatile uint32_t* ioregsel;
@@ -49,7 +51,7 @@ void ioapic_redtbl_unmask_irq(size_t vector) {
     ioapic_write_redtbl_entry(vector, entry);
 }
 
-int ioapic_initialise(acpi_madt_ioapic_t* ioapic_info) {
+int ioapic_initialise(void*) {
     kernel_log("IOAPIC: Initialising...");
 
     VMM_map_region(ioapic_info->ioapic_addr, PAGE_SIZE_4KB, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});

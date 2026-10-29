@@ -68,10 +68,11 @@ int kp_puts(const char* str) {
 }
 
 int kp_printf(const char* fmt, ...) {
+    static thread_local char buf[MAX_KERNEL_PRINTF_LEN];
+
     va_list args;
     va_start(args, fmt);
 
-    static thread_local char buf[MAX_KERNEL_PRINTF_LEN];
     int len = vsprintf(buf, fmt, args);
 
     kp_puts(buf);
@@ -92,8 +93,8 @@ int sputs(char* buf, const char* str) {
 
 static int sprint_hex(char* buf, uint64_t n) {
     static const char* chr = "0123456789abcdef";
+    static thread_local char strbuf[U64_MAX_HEX_DIGITS + 1];
 
-    char strbuf[U64_MAX_HEX_DIGITS + 1] = {};
     strbuf[0] = '0';
     strbuf[1] = 'x';
 
@@ -106,8 +107,7 @@ static int sprint_hex(char* buf, uint64_t n) {
 }
 
 static int sprint_decimal(char* buf, uint64_t n) {
-    char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
-    memset(strbuf, 0, sizeof(strbuf));
+    static thread_local char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
 
     uint8_t is_negative = ((int64_t)n < 0);
     uint64_t magnitude = is_negative ? (uint64_t)-n : (uint64_t)n;
