@@ -201,6 +201,7 @@ typedef struct {
 extern thread_local cpu_info_t cpu_info;
 
 bool all_aps_initialised();
+bool no_aps_initialised();
 
 void __attribute__((noreturn)) ap_start();
 

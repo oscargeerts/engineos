@@ -24,6 +24,8 @@ static void x2apic_broadcast_sipi();
 
 thread_local cpu_info_t cpu_info;
 
+static size_t bsp_lapic_id;
+
 static size_t ap_bitfield;
 static size_t ap_initialised_bitfield;
 
@@ -33,6 +35,10 @@ static idtr_t idtr;
 
 bool all_aps_initialised() {
     return ap_bitfield == ap_initialised_bitfield;
+}
+
+bool no_aps_initialised() {
+    return ap_bitfield == (1ull << bsp_lapic_id);
 }
 
 void __attribute__((noreturn)) ap_start() {
@@ -66,9 +72,8 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
         ap_bitfield |= 1 << lapics[i];
     }
 
-    size_t lapic_id = cpuid(1, 0, ebx) >> 24;
-    cpu_info = (cpu_info_t){.is_bsp = true, .lapic_id = lapic_id};
-    ap_initialised_bitfield |= (1 << lapic_id);
+    bsp_lapic_id = cpu_info.lapic_id;
+    ap_initialised_bitfield |= (1 << bsp_lapic_id);
 
     cr3 = get_cr3();
     idtr = get_idt();
