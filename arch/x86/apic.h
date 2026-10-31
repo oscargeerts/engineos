@@ -143,9 +143,12 @@ typedef union {
     };
 } lapic_lvt_lint_t;
 
-#define lapic_reg(type_and_name) type_and_name; pad_bytes(12)
+#define lapic_reg(type_and_name) union { \
+    struct {pad_bytes(16);}; \
+    type_and_name; \
+}
 
-typedef struct {
+typedef struct __attribute__((packed)) {
     pad_bytes(0x20);
 
     lapic_reg(uint32_t id);

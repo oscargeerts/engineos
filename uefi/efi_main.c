@@ -73,6 +73,8 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args);
 
 static void ulprintf(const CHAR16* fmt, ...);
 
+static void efi_disable_lapic_interrupts();
+
 static void efi_open_esp(EFI_FILE_HANDLE* esp_root);
 static void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* file_size);
 static edid_t* efi_get_display_edid(size_t* edid_size);
@@ -117,6 +119,8 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     boot_info->TSC_frequency = TSC_frequency;
 
     uefi_log("UEFI: Initialised control registers, log buffer, and Boot TSC.");
+
+    efi_disable_lapic_interrupts();
 
     EFI_FILE_HANDLE esp_root;
     efi_open_esp(&esp_root);
@@ -359,6 +363,18 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
     va_end(args);
 
     return len;
+}
+
+static void efi_disable_lapic_interrupts() {
+    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+
+    x2apic_write(tpr, 0);
+    x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
+    x2apic_write(lvt_lint0, ((lapic_lvt_lint_t){.mask = 1}.raw));
+    x2apic_write(lvt_lint1, ((lapic_lvt_lint_t){.mask = 1}.raw));
+    x2apic_write(lvt_timer, ((lapic_lvt_timer_t){.mask = 1}.raw));
+
+    uefi_log("UEFI: Disabled local APIC interrupts.");
 }
 
 static void efi_open_esp(EFI_FILE_HANDLE* esp_root) {
