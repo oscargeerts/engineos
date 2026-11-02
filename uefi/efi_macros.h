@@ -23,7 +23,7 @@
 
 #undef TIME_UNIQUE
 #define TIME_UNIQUE(conversion, id) \
-    CONCAT(outer, id): for (size_t CONCAT(start, id), CONCAT(end, id);;) \
+    CONCAT(outer, id): for (static size_t CONCAT(start, id), CONCAT(end, id);;) \
         if (1) { \
             CONCAT(start, id) = TSC_read(); \
             goto CONCAT(body, id); \

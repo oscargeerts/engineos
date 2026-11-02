@@ -69,17 +69,27 @@ static inline void __void_args(const char* format, ...) {return;}
 // }
 #define spin_while(cond) SPIN_WHILE_UNIQUE(cond, __COUNTER__)
 
+// Stubs for automatically releasing lock when returning out of thread_locked (...) block.  Surely there's a prettier way.
+#define LOCK_CLEANUP(memorder) \
+static inline void CONCAT(tl_cleanup, memorder)(volatile bool** lock_ptr_addr) { \
+    __atomic_clear(*lock_ptr_addr, memorder); \
+} _Static_assert(1)
+
+LOCK_CLEANUP(__ATOMIC_RELAXED);
+LOCK_CLEANUP(__ATOMIC_ACQUIRE);
+LOCK_CLEANUP(__ATOMIC_RELEASE);
+LOCK_CLEANUP(__ATOMIC_SEQ_CST);
+
 // Fourth argument controls whether to declare the lock i.e. if the lock is local to the invokation
 #define THREAD_LOCKED_UNIQUE(id, memorder, lock, ...) \
     CONCAT(outer, id): for (__VA_OPT__(static volatile bool lock = 0);;) \
-        if (1) { \
-            spin_while (__atomic_test_and_set(&lock, memorder)); \
-            goto CONCAT(body, id); \
-        } else while (1) \
+        for (volatile bool* __attribute__((cleanup(CONCAT(tl_cleanup, memorder)))) CONCAT(lock_ptr, id) = &lock;;) \
             if (1) { \
-                __atomic_clear(&lock, memorder); \
-                break CONCAT(outer, id); \
-            } else while (0) CONCAT(body, id):
+                spin_while (__atomic_test_and_set(&lock, memorder)); \
+                goto CONCAT(body, id); \
+            } else while (1) \
+                if (1) break CONCAT(outer, id); \
+                else CONCAT(body, id):
 
 #define THREAD_LOCKED_0() THREAD_LOCKED_UNIQUE(__COUNTER__, __ATOMIC_RELAXED, CONCAT(lock, id), declare)
 #define THREAD_LOCKED_1(memorder) THREAD_LOCKED_UNIQUE(__COUNTER__, memorder, CONCAT(lock, id), declare)
@@ -89,7 +99,6 @@ static inline void __void_args(const char* format, ...) {return;}
 //     ...
 // }
 #define thread_locked(...) MACRO_DISPATCH(THREAD_LOCKED_, NARGS(__VA_ARGS__))(__VA_ARGS__)
-#define release_lock_and_break break
 
 // 'startID' and 'endID' must be static in case stack is switched during timing
 #define TIME_UNIQUE(conversion, id) \

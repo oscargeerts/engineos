@@ -47,20 +47,12 @@ done:
 }
 
 int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size) {
-    // All APs are busy or uninitialised; just call the function on current AP
-    if (unlikely(!ap_waiting_bitfield)) {
-        task(args);
-        if (args_size) VMM_free_pages_kernelmode(args, num_pages(args_size));
-        return 0;
-    }
-
-    size_t next_ap;
     thread_locked (__ATOMIC_RELAXED) {
-        next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;
+        size_t next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;
+        if (next_ap == -1ull) goto none_available;
+
         ap_waiting_bitfield ^= 1 << next_ap;
-    }
 
-    thread_locked (__ATOMIC_RELAXED) {
         spin_while (kernel_task.task_ready);
         kernel_task = (kernel_task_t){.task_ready = 1, .function = task, .args = args, .args_size = args_size};
 #if QEMU
@@ -68,7 +60,12 @@ int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size
 #else
         ap_wakeup_vectors[next_ap] = 0;
 #endif
+        return 0;
     }
 
+    // All APs are busy or uninitialised; just call the function on current AP
+none_available:
+    task(args);
+    if (args_size) VMM_free_pages_kernelmode(args, num_pages(args_size));
     return 0;
 }
