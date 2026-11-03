@@ -38,7 +38,7 @@
 
 #define mov_gp_reg_to_struct_member(reg, remaining) __asm__ volatile("mov %0, "#reg : "=m"(gp_regs.reg)); remaining
 
-#define gp_reg_fmt(reg, remaining) "\n"#reg": %x" remaining
+#define gp_reg_fmt(reg, remaining) #reg": %x\n" remaining
 #define gp_reg_arg(reg, remaining) ,gp_regs->reg remaining
 
 #define declare_gp_regs_struct_member(reg, remaining) uint64_t reg; remaining

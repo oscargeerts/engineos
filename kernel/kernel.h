@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../uefi/efi_main.h"
+#include "boot_info.h"
 
 #define QEMU_POWER_PORT 0x604
 #define QEMU_SHUTDOWN 0x2000

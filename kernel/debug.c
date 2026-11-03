@@ -35,9 +35,8 @@ void debug_log_printf(const char* fmt, ...) {
         debug_log_header();
         for (int i = 0; i < len; i++) {
             debug_log_output(buf[i]);
-            if (buf[i] == '\n') debug_log_header();
+            if (buf[i] == '\n' && i != len - 1) debug_log_header();
         }
-        debug_log_output('\n');
     }
 }
 
@@ -78,15 +77,15 @@ void debug_log_flush() {
 }
 
 void debug_log_registers(gp_regs_t* gp_regs) {
-    debug_log_printf("DEBUG: Register contents:" for_all_gp_regs(gp_reg_fmt) for_all_gp_regs(gp_reg_arg));
+    debug_log_printf("DEBUG: Register contents:\n" for_all_gp_regs(gp_reg_fmt) for_all_gp_regs(gp_reg_arg));
 }
 
 void debug_backtrace(gp_regs_t* gp_regs) {
     stack_frame_t* curr = (void*)gp_regs->rbp;
 
-    debug_log_printf("DEBUG: Performing backtrace...");
-    for (size_t d = 1; curr != NULL && curr->return_addr != NULL; d++) {
-        debug_log_printf("Frame %d: %x", d, curr->return_addr);
+    debug_log_printf("DEBUG: Performing backtrace...\n");
+    for (size_t d = 1; get_paddr(curr) != PADDR_INVALID; d++) {
+        debug_log_printf("Frame %d: %x\n", d, curr->return_addr);
         curr = curr->next;
     }
 }

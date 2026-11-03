@@ -11,6 +11,8 @@
 #include "efi_memory.h"
 #include "efi_print.h"
 
+#include "../kernel/boot_info.h"
+
 #include "../arch/x86/apic.h"
 
 static inline __attribute__((always_inline)) void efi_set_control_registers();

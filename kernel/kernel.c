@@ -1,8 +1,7 @@
 #include <stdint.h>
 
-#include "../uefi/efi_main.h"
-
 #include "kernel.h"
+#include "boot_info.h"
 #include "debug.h"
 #include "elf.h"
 #include "device.h"

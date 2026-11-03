@@ -8,19 +8,20 @@
 #include "print.h"
 
 #include "../arch/x86/apic.h"
-#include "../arch/x86/time.h"
 
 __attribute__((noreturn)) void panic(const char* fmt, ...) {
-    static char print_buf[MAX_KERNEL_PRINTF_LEN];
-    static gp_regs_t gp_regs;
+    static __attribute__((noinit)) char print_buf[MAX_KERNEL_PRINTF_LEN];
+    static __attribute__((noinit)) gp_regs_t gp_regs;
 
     thread_locked (__ATOMIC_RELAXED) {
         for_all_gp_regs(mov_gp_reg_to_struct_member);
 
         va_list args;
         va_start(args, fmt);
+
         int len = sputs(print_buf, "SYSTEM: Kernel panic.\n");
-        vsprintf(print_buf + len, fmt, args);
+        len += vsprintf(print_buf + len, fmt, args);
+        sputc(print_buf + len, '\n');
         debug_log_printf(print_buf);
 
         debug_log_registers(&gp_regs);

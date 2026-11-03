@@ -14,14 +14,14 @@
 #if !ENABLE_LOGGING
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
-static inline void __void_args(const char* format, ...) {return;}
+static inline void __void_args(...) {return;}
 #pragma GCC diagnostic pop
 #endif
 
 #if ENABLE_LOGGING
-#define kernel_log(fmt, ...) debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__)
+#define kernel_log(fmt, ...) debug_log_printf(fmt"\n" __VA_OPT__(,) __VA_ARGS__)
 #else
-#define kernel_log(fmt, ...) __void_args(fmt __VA_OPT__(,) __VA_ARGS__)
+#define kernel_log(fmt, ...) __void_args(__VA_ARGS__)
 #endif
 
 #define bsp_log(fmt, ...) do { \
@@ -30,7 +30,7 @@ static inline void __void_args(const char* format, ...) {return;}
 
 #define errorif(exp, action, fmt, ...) do { \
     if (unlikely(exp)) { \
-        debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
+        debug_log_printf(fmt"\n" __VA_OPT__(,) __VA_ARGS__); \
         do {action;} while (0); \
     } \
 } while (0)
@@ -69,36 +69,35 @@ static inline void __void_args(const char* format, ...) {return;}
 // }
 #define spin_while(cond) SPIN_WHILE_UNIQUE(cond, __COUNTER__)
 
-// Stubs for automatically releasing lock when returning out of thread_locked (...) block.  Surely there's a prettier way.
-#define LOCK_CLEANUP(memorder) \
-static inline void CONCAT(tl_cleanup, memorder)(volatile bool** lock_ptr_addr) { \
-    __atomic_clear(*lock_ptr_addr, memorder); \
-} _Static_assert(1)
+typedef struct {
+    volatile bool* lock;
+    int memmodel;
+} tl_lock_t;
 
-LOCK_CLEANUP(__ATOMIC_RELAXED);
-LOCK_CLEANUP(__ATOMIC_ACQUIRE);
-LOCK_CLEANUP(__ATOMIC_RELEASE);
-LOCK_CLEANUP(__ATOMIC_SEQ_CST);
+// Stub for automatically releasing lock when returning out of thread_locked (...) block.
+static inline void tl_cleanup(tl_lock_t* tl_lock) {
+    __atomic_clear(tl_lock->lock, tl_lock->memmodel);
+}
 
 // Fourth argument controls whether to declare the lock i.e. if the lock is local to the invokation
-#define THREAD_LOCKED_UNIQUE(id, memorder, lock, ...) \
-    CONCAT(outer, id): for (__VA_OPT__(static volatile bool lock = 0);;) \
-        for (volatile bool* __attribute__((cleanup(CONCAT(tl_cleanup, memorder)))) CONCAT(lock_ptr, id) = &lock;;) \
+#define THREAD_LOCKED_UNIQUE(id, memmodel, lock_name, ...) \
+    CONCAT(outer, id): for (__VA_OPT__(static volatile bool lock_name = 0);;) \
+        for (tl_lock_t __attribute__((cleanup(tl_cleanup))) CONCAT(lock_ptr, id) = {&lock_name, memmodel};;) \
             if (1) { \
-                spin_while (__atomic_test_and_set(&lock, memorder)); \
+                spin_while (__atomic_test_and_set(&lock_name, memmodel)); \
                 goto CONCAT(body, id); \
             } else while (1) \
                 if (1) break CONCAT(outer, id); \
                 else CONCAT(body, id):
 
-#define THREAD_LOCKED_0() THREAD_LOCKED_UNIQUE(__COUNTER__, __ATOMIC_RELAXED, CONCAT(lock, id), declare)
-#define THREAD_LOCKED_1(memorder) THREAD_LOCKED_UNIQUE(__COUNTER__, memorder, CONCAT(lock, id), declare)
-#define THREAD_LOCKED_2(lock_name, memorder) THREAD_LOCKED_UNIQUE(__COUNTER__, memorder, lock_name)
+#define THREAD_LOCKED_0(id) THREAD_LOCKED_UNIQUE(id, __ATOMIC_RELAXED, CONCAT(lock, id), declare)
+#define THREAD_LOCKED_1(id, memmodel) THREAD_LOCKED_UNIQUE(id, memmodel, CONCAT(lock, id), declare)
+#define THREAD_LOCKED_2(id, lock_name, memmodel) THREAD_LOCKED_UNIQUE(id, memmodel, lock_name)
 
 // thread_locked (...) {
 //     ...
 // }
-#define thread_locked(...) MACRO_DISPATCH(THREAD_LOCKED_, NARGS(__VA_ARGS__))(__VA_ARGS__)
+#define thread_locked(...) MACRO_DISPATCH(THREAD_LOCKED_, NARGS(__VA_ARGS__))(__COUNTER__, __VA_ARGS__)
 
 // 'startID' and 'endID' must be static in case stack is switched during timing
 #define TIME_UNIQUE(conversion, id) \

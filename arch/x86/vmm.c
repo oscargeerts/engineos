@@ -68,6 +68,7 @@ paddr_t get_paddr(vaddr_t vaddr) {
 
     thread_locked (page_table_lock, __ATOMIC_RELAXED) {
         pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
+        if (pdpt == VADDR_NULL) return PADDR_INVALID;
         if (pdpt[vaddr.pdp].ps) {
             // 1GB page
             frame = pdpt[vaddr.pdp].raw & PDP_ADDR_MASK;
@@ -76,6 +77,7 @@ paddr_t get_paddr(vaddr_t vaddr) {
         }
 
         pt_entry_t* pdt = get_vaddr(pdpt[vaddr.pdp].raw & PT_ENTRY_ADDR_MASK);
+        if (pdt == VADDR_NULL) return PADDR_INVALID;
         if (pdt[vaddr.pd].ps) {
             // 2MB page
             frame = pdt[vaddr.pd].raw & PD_ADDR_MASK;
@@ -85,6 +87,7 @@ paddr_t get_paddr(vaddr_t vaddr) {
 
         // 4KB page
         pt_entry_t* pt = get_vaddr(pdt[vaddr.pd].raw & PT_ENTRY_ADDR_MASK);
+        if (pt == VADDR_NULL) return PADDR_INVALID;
         frame = pt[vaddr.pt].raw & PT_ADDR_MASK;
         offset = vaddr.raw & PT_OFFSET_MASK;
         return frame + offset;
