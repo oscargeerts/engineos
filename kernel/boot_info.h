@@ -4,8 +4,15 @@
 
 #include <stddef.h>
 
-#include "../uefi/efi_main.h"
 #include "../uefi/efi_display.h"
+
+typedef struct {
+    EFI_MEMORY_DESCRIPTOR* entries;
+    size_t num_entries;
+
+    uint64_t descriptor_size;
+    uint32_t descriptor_version;
+} efi_mmap_t;
 
 typedef struct {
     EFI_SYSTEM_TABLE* system_table;

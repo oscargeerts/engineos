@@ -108,7 +108,7 @@ static inline void tl_cleanup(tl_lock_t* tl_lock) {
         } else while (1) \
             if (1) { \
                 CONCAT(end, id) = TSC_read(); \
-                debug_log_printf("%d", conversion(CONCAT(end, id) - CONCAT(start, id))); \
+                debug_log_printf("%d\n", conversion(CONCAT(end, id) - CONCAT(start, id))); \
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
 
