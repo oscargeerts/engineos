@@ -4,6 +4,8 @@
 
 #include <stddef.h>
 
+#include "elf.h"
+
 #include "../uefi/efi_display.h"
 
 typedef struct {
@@ -26,7 +28,7 @@ typedef struct {
     size_t kernel_size;
     size_t kernel_loaded_size;
 
-    void* tls_phdr;
+    elf_phdr_t* tls_phdr;
 
     char* bootloader_log;
 

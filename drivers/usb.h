@@ -581,6 +581,74 @@ typedef union {
     };
 } xhc_command_completion_event_trb;
 
+typedef union {
+    xhc_trb_t raw;
+    struct {
+        uint32_t bm_request_type:8;
+        uint32_t b_request:8;
+        uint32_t w_value:16;
+
+        uint32_t w_index:16;
+        uint32_t w_length:16;
+
+        uint32_t trb_transfer_length:17;
+        uint32_t:5;
+        uint32_t interrupter_target:10;
+
+        uint32_t c:1;
+        uint32_t:4;
+        uint32_t ioc:1;
+        uint32_t idt:1;
+        uint32_t:3;
+        uint32_t trb_type:6;
+        uint32_t transfer_type:2;
+        uint32_t:0;
+    };
+} xhc_setup_stage_trb;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
+        paddr_t data_buffer;
+
+        uint32_t trb_transfer_length:17;
+        uint32_t td_size:5;
+        uint32_t interrupter_target:10;
+
+        uint32_t c:1;
+        uint32_t ent:1;
+        uint32_t isp:1;
+        uint32_t ns:1;
+        uint32_t ch:1;
+        uint32_t ioc:1;
+        uint32_t immediate_data:1;
+        uint32_t:3;
+        uint32_t trb_type:6;
+        uint32_t dir:1;
+        uint32_t:0;
+    };
+} xhc_data_stage_trb;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
+        pad_bytes(8);
+
+        uint32_t:22;
+        uint32_t interrupter_target:10;
+
+        uint32_t c:1;
+        uint32_t ent:1;
+        uint32_t:2;
+        uint32_t ch:1;
+        uint32_t ioc:1;
+        uint32_t:4;
+        uint32_t trb_type:6;
+        uint32_t dir:1;
+        uint32_t:0;
+    };
+} xhc_status_stage_trb;
+
 typedef struct {
     xhc_trb_t* buf;
 

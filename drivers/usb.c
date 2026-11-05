@@ -192,6 +192,7 @@ static int xhc_parse_ext_caps() {
                 xhc_parse_supported_protocal_cabability((volatile void*)curr);
                 break;
             default:
+                kernel_log("USB: Unhandled extended capability with ID %d.", curr->capability_id);
                 break;
         }
 
