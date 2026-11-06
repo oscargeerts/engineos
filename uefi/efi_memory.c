@@ -53,13 +53,13 @@ void efi_map_high_2gb() {
     high_mem_pdpt[PT_ENTRIES - 2] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = (0) >> 12};
     high_mem_pdpt[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = (PAGE_SIZE_1GB) >> 12};
 
-    pt_entry_t* uefi_pml4t = (void*)get_cr3();
+    pt_entry_t* uefi_pml4t = (void*)get_reg(cr3);
 
     // We can't place the PDPT at uefi_pml4t[511] as UEFI places its PML4T in read-only pages.
     memmove(pml4t, uefi_pml4t, sizeof(pml4t));
     pml4t[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .addr = (size_t)high_mem_pdpt >> 12};
 
-    set_cr3((paddr_t)pml4t);
+    set_reg(cr3, pml4t);
 }
 
 efi_mmap_t efi_handoff() {
@@ -72,7 +72,8 @@ efi_mmap_t efi_handoff() {
     panicif(status != EFI_BUFFER_TOO_SMALL, "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
 
     EFI_MEMORY_DESCRIPTOR* mmap_entries;
-    status = system_table->BootServices->AllocatePages(AllocateAnyPages, EfiRuntimeServicesData, num_pages(2*mmap_size), (paddr_t*)&mmap_entries);
+    mmap_size *= 2;
+    status = system_table->BootServices->AllocatePages(AllocateAnyPages, EfiRuntimeServicesData, num_pages(mmap_size), (paddr_t*)&mmap_entries);
     panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePool failed with status = %x", status);
 
     status = system_table->BootServices->GetMemoryMap(&mmap_size, mmap_entries, &map_key, &descriptor_size, &descriptor_version);
@@ -82,7 +83,7 @@ efi_mmap_t efi_handoff() {
     //panicif(EFI_ERROR(status), "UEFI: Fatal: ExitBootServices failed with status = %x", status);
 
 #if QEMU
-    uefi_log("UEFI: Exited boot services.");
+    //uefi_log("UEFI: Exited boot services.");
 #endif
 
     return (efi_mmap_t){

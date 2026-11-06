@@ -6,37 +6,25 @@
 #include "efi_macros.h"
 #include "efi_print.h"
 
+#include "../kernel/proc.h"
+
 #include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
 
 void efi_set_control_registers() {
-    __asm__ volatile(
-        "cli;"
+    __asm__ volatile("cli");
 
-        // Enable PGE, FSGSBASE, PCID, and SSE/AVX exceptions
-        "mov rax, cr4;"
-        "or eax, 0x70080;"
-        "mov cr4, rax;"
+    // Enable PGE, FSGSBASE, PCID, and SSE/AVX exceptions
+    set_reg(cr4, get_reg(cr4) | 0x70080);
 
-        // Enable System Call Extensions
-        "mov ecx, 0xc0000080;"
-        "rdmsr;"
-        "or al, 0x1;"
-        "wrmsr;"
+    // Enable System Call Extensions
+    MSR_write(MSR_IA32_EFER, MSR_read(MSR_IA32_EFER) | 0x1);
 
-        // Set PAT[6] to specify write combining
-        "mov ecx, 0x277;"
-        "rdmsr;"
-        "and edx, 0xff00ffff;"
-        "or edx, 0x00010000;"
-        "wrmsr;"
+    // Set PAT[6] to specify write combining
+    MSR_write(MSR_IA32_PAT, (MSR_read(MSR_IA32_PAT) & 0xff00ffff) | 0x00010000);
 
-        // Enable SSE and AVX
-        "xor ecx, ecx;"
-        "xgetbv;"
-        "or al, 6;"
-        "xsetbv;"
-    );
+    // Enable SSE and AVX
+    set_XCR(XCR0, get_XCR(XCR0) | 0x6);
 }
 
 size_t TSC_get_frequency() {

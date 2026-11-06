@@ -1,9 +1,6 @@
 #pragma once
 
 #include <stddef.h>
-#include <stdint.h>
-
-#include "debug.h"
 
 #include "../arch/x86/vmm.h"
 

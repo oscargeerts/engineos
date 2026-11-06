@@ -76,8 +76,8 @@ typedef union {
 } pt_entry_t;
 
 typedef union __attribute__((transparent_union)) {
-    void* ptr;
     uint64_t raw;
+    void* ptr;
     struct {
         uint64_t offset:12;
         uint64_t pt:9;

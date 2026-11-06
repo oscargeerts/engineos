@@ -2,6 +2,10 @@
 
 #include <stddef.h>
 
+#define MSR_IA32_PAT 0x277
+
+#define XCR0 0
+
 #define HV_X64_MSR_TSC_FREQUENCY 0x40000022
 #define CPUID_CLOCK_FREQUENCY 0x16
 

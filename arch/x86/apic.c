@@ -30,8 +30,8 @@ static size_t ap_bitfield;
 static size_t ap_initialised_bitfield;
 
 static void* ap_stacks = NULL;
-static paddr_t cr3;
-static idtr_t idtr;
+static paddr_t bsp_cr3;
+static idtr_t bsp_idtr;
 
 bool all_aps_initialised() {
     return ap_bitfield == ap_initialised_bitfield;
@@ -42,8 +42,8 @@ bool no_aps_initialised() {
 }
 
 void __attribute__((noreturn)) ap_start() {
-    set_cr3(cr3);
-    set_idt(idtr);
+    set_reg(cr3, bsp_cr3);
+    set_idt(bsp_idtr);
 
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
     set_stack(ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB);
@@ -75,8 +75,8 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
     bsp_lapic_id = cpu_info.lapic_id;
     ap_initialised_bitfield |= (1 << bsp_lapic_id);
 
-    cr3 = get_cr3();
-    idtr = get_idt();
+    bsp_cr3 = get_reg(cr3);
+    bsp_idtr = get_idt();
 
     ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
 }

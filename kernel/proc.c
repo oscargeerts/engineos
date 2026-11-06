@@ -124,7 +124,7 @@ static void proc_free(pcb_t* pcb) {
 
     // Free all page tables
     VMM_unmap_region(NULL, VMM_PHYS_MEM_BASE);
-    set_cr3(curr_proc->cr3);
+    set_reg(cr3, curr_proc->cr3);
 
     // Free kernel process structures
     proc_free_pcb(pcb);
@@ -136,8 +136,8 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
     cpu_save_state(curr_proc);
 
     write_kernel_gs_base(new);
-    curr_proc->cr3 = get_cr3();
-    set_cr3(new->cr3);
+    curr_proc->cr3 = get_reg(cr3);
+    set_reg(cr3, new->cr3);
     curr_proc = new;
 
     paddr_t proc_paddr = get_paddr_direct(new->proc_code);

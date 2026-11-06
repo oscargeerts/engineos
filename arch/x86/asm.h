@@ -24,6 +24,16 @@
     reg; \
 })
 
+#define get_reg(reg) ({ \
+    uint64_t val; \
+    __asm__ volatile("mov %0, " #reg : "=r"(val)); \
+    val; \
+})
+
+#define set_reg(reg, val) do { \
+    __asm__ volatile("mov " #reg ", %0" :: "r"(val)); \
+} while (0);
+
 typedef union {
     uint64_t raw;
     struct {
@@ -74,6 +84,18 @@ static inline void MSR_write(uint32_t msr, size_t val) {
     __asm__ volatile("wrmsr" :: "a"(lo), "d"(hi), "c"(msr));
 }
 
+static inline size_t get_XCR(uint32_t xcr) {
+    size_t hi, lo;
+    __asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(xcr));
+    return hi << 32 | lo;
+}
+
+static inline void set_XCR(uint32_t xcr, size_t val) {
+    uint32_t hi = val >> 32;
+    uint32_t lo = val & 0xffffffff;
+    __asm__ volatile("xsetbv" :: "a"(lo), "d"(hi), "c"(xcr));
+}
+
 static inline size_t TSC_read() {
     size_t hi, lo;
     __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
@@ -89,22 +111,6 @@ static inline int cpuid_raw(uint32_t* restrict eax, uint32_t* restrict ebx, uint
 
     // Query failed if all registers are set to zero
     return (*eax || *ebx || *ecx || *edx);
-}
-
-static inline vaddr_t get_cr2() {
-    vaddr_t vaddr;
-    __asm__ volatile("mov %0, cr2" : "=r"(vaddr));
-    return vaddr;
-}
-
-static inline paddr_t get_cr3() {
-    paddr_t ret;
-    __asm__ volatile("mov %0, cr3" : "=r"(ret));
-    return ret;
-}
-
-static inline void set_cr3(paddr_t cr3) {
-    __asm__ volatile("mov cr3, %0" :: "r"(cr3));
 }
 
 static inline void set_gdt(gdtr_t gdtr) {

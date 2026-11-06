@@ -44,7 +44,7 @@ void display_initialise() {
     // Map framebuffer
     paddr_t fb_paddr = gop_mode->FrameBufferBase;
     vaddr_t fb_base = (vaddr_t)VMM_FRAMEBUFFER_BASE;
-    pt_entry_t* pml4t = (void*)get_cr3();
+    pt_entry_t* pml4t = (void*)get_reg(cr3);
 
     // The framebuffer must be handled separately to other mappings as it's write-combining.
     // We use PAT[6] == PAT[0b110] for this, so need to set .pat1 and .pat2

@@ -29,7 +29,7 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
     (void)stack_frame;
     pf_err_code_t err = {err_raw};
 
-    vaddr_t vaddr = get_cr2();
+    vaddr_t vaddr = {get_reg(cr2)};
 
     if (err.user) {
         sh_printf("Killed.  Memory access violation at %x.\n", vaddr);
@@ -64,7 +64,7 @@ paddr_t get_paddr(vaddr_t vaddr) {
     if (vaddr.raw >= USER_PHYS_MAP_BASE) return get_paddr_user(vaddr);
 
     uint64_t frame, offset;
-    pt_entry_t* pml4t = get_vaddr(get_cr3());
+    pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
 
     thread_locked (page_table_lock, __ATOMIC_RELAXED) {
         pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -112,7 +112,7 @@ int VMM_initialise() {
 
     kernel_log("VMM: Initialising...");
 
-    pt_entry_t* pml4t = (void*)get_cr3();
+    pt_entry_t* pml4t = (void*)get_reg(cr3);
 
     // Move page tables from low virtual memory to higher half
     vaddr_t kernel_base = {.raw = VMM_KERNEL_BASE_ADDR};
@@ -122,7 +122,7 @@ int VMM_initialise() {
     init_kernel_pdpt[PT_ENTRIES - 1] = pdpt[PT_ENTRIES - 1];
     kernel_pml4t[kernel_base.pml4] = (pt_entry_t){.addr = get_paddr_kernel(init_kernel_pdpt) >> 12, .p = 1, .rw = 1};
 
-    set_cr3(get_paddr_kernel(kernel_pml4t));
+    set_reg(cr3, get_paddr_kernel(kernel_pml4t));
 
     // Map physical address space at offset into virtual address space
     // This allows for the simplest (and fastest) non-identity get_vaddr()
@@ -136,7 +136,7 @@ pt_entry_t* VMM_alloc_pml4t() {
     pt_entry_t* new_pml4t = get_vaddr(PMM_alloc_frames(1));
 
     // Ensure all kernel pages remain mapped
-    pt_entry_t* curr_pml4t = get_vaddr(get_cr3());
+    pt_entry_t* curr_pml4t = get_vaddr(get_reg(cr3));
     memset(new_pml4t, 0, PT_SIZE / 2);
     memcpy(new_pml4t + PT_ENTRIES / 2, curr_pml4t + PT_ENTRIES / 2, PT_SIZE / 2);
 
@@ -166,7 +166,7 @@ static void VMM_free_page_table(pt_entry_t* table_ptr) {
 
 void VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
     thread_locked (page_table_lock, __ATOMIC_RELAXED) {
-        pt_entry_t* pml4t = get_vaddr(get_cr3());
+        pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
 
         pml4t[vaddr.pml4].raw |= flags.raw;
         pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -199,7 +199,7 @@ void VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t si
 
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size) {
     thread_locked(page_table_lock, __ATOMIC_RELAXED) {
-        pt_entry_t* pml4t = get_vaddr(get_cr3());
+        pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
 
         pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
         if (size == PAGE_SIZE_1GB) {
@@ -229,7 +229,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
 
     thread_locked (page_table_lock, __ATOMIC_RELAXED) {
         vaddr_t curr = vbase;
-        pt_entry_t* pml4t = get_vaddr(get_cr3());
+        pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
         do {
             pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
             if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + curr.pml4, flags);
@@ -271,7 +271,7 @@ void VMM_unmap_region(vaddr_t vbase, size_t size) {
 
     thread_locked (page_table_lock, __ATOMIC_RELAXED) {
         vaddr_t curr = vbase;
-        pt_entry_t* pml4t = get_vaddr(get_cr3());
+        pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
         do {
             if (!pml4t[curr.pml4].p) continue;
             pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
