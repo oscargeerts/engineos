@@ -77,6 +77,101 @@ typedef union {
     };
 } rflags_t;
 
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t pe:1;
+        uint64_t mp:1;
+        uint64_t em:1;
+        uint64_t ts:1;
+        uint64_t et:1;
+        uint64_t ne:1;
+        uint64_t:10;
+        uint64_t wp:1;
+        uint64_t:1;
+        uint64_t am:1;
+        uint64_t:10;
+        uint64_t nw:1;
+        uint64_t cd:1;
+        uint64_t pg:1;
+        uint64_t:32;
+    };
+} cr0_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t vme:1;
+        uint64_t pvi:1;
+        uint64_t tsd:1;
+        uint64_t de:1;
+        uint64_t pse:1;
+        uint64_t pae:1;
+        uint64_t mce:1;
+        uint64_t pge:1;
+        uint64_t pce:1;
+        uint64_t osfxsr:1;
+        uint64_t osxmmexcpt:1;
+        uint64_t ump:1;
+        uint64_t la57:1;
+        uint64_t vmxe:1;
+        uint64_t smxe:1;
+        uint64_t:1;
+        uint64_t fsgsbase:1;
+        uint64_t pcide:1;
+        uint64_t osxsave:1;
+        uint64_t:1;
+        uint64_t smep:1;
+        uint64_t smap:1;
+        uint64_t pxe:1;
+        uint64_t cet:1;
+        uint64_t pks:1;
+        uint64_t:39;
+    };
+} cr4_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t priority:4;
+        uint64_t:60;
+    };
+} cr8_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t x87:1;
+        uint64_t sse:1;
+        uint64_t avx:1;
+        uint64_t bndreg:1;
+        uint64_t bndcsr:1;
+        uint64_t opmask:1;
+        uint64_t zmm_hi256:1;
+        uint64_t hi16_zmm:1;
+        uint64_t:1;
+        uint64_t pkru:1;
+        uint64_t:54;
+    };
+} xcr0_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t sce:1;
+        uint64_t:7;
+        uint64_t lme:1;
+        uint64_t:1;
+        uint64_t lma:1;
+        uint64_t nxe:1;
+        uint64_t svme:1;
+        uint64_t lmsle:1;
+        uint64_t ffxsr:1;
+        uint64_t tce:1;
+        uint64_t:48;
+    };
+} efer_t;
+
 #define for_all_avx2_regs(DO) \
     DO(ymm0) \
     DO(ymm1) \
@@ -95,7 +190,7 @@ typedef union {
     DO(ymm14) \
     DO(ymm15)
 
-typedef size_t ymm_t __attribute__((vector_size(32)));
+typedef uint64_t ymm_t __attribute__((vector_size(32)));
 #define declare_avx2_regs_struct_member(reg, ...) ymm_t reg;
 typedef struct __attribute__((aligned(32))) {
     for_all_avx2_regs(declare_avx2_regs_struct_member);

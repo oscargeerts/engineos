@@ -28,6 +28,15 @@
 #define PD_OFFSET_MASK 0x1fffff
 #define PT_OFFSET_MASK 0xfff
 
+#define MSR_IA32_PAT 0x277
+
+#define PAT_UC 0x0
+#define PAT_WC 0x1
+#define PAT_WT 0x4
+#define PAT_WP 0x5
+#define PAT_WB 0x6
+#define PAT_UCM 0x7
+
 typedef enum {
     PAGE_SIZE_4KB = 0x1000ul,
     PAGE_SIZE_2MB = 0x200000ul,
@@ -91,6 +100,20 @@ typedef union __attribute__((transparent_union)) {
         uint64_t:16;
     };
 } vaddr_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t pat0:8;
+        uint64_t pat1:8;
+        uint64_t pat2:8;
+        uint64_t pat3:8;
+        uint64_t pat4:8;
+        uint64_t pat5:8;
+        uint64_t pat6:8;
+        uint64_t pat7:8;
+    };
+} pat_msr_t;
 
 static inline void* get_vaddr_kernel(paddr_t paddr) {
     return (void*)(paddr | VMM_KERNEL_BASE_ADDR);
