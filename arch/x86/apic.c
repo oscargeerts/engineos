@@ -30,20 +30,35 @@ static size_t ap_bitfield;
 static size_t ap_initialised_bitfield;
 
 static void* ap_stacks = NULL;
-static paddr_t bsp_cr3;
-static idtr_t bsp_idtr;
+static paddr_t kernel_cr3;
+static idtr_t kernel_idtr;
 
 bool all_aps_initialised() {
     return ap_bitfield == ap_initialised_bitfield;
 }
 
 bool no_aps_initialised() {
-    return ap_bitfield == (1ull << bsp_lapic_id);
+    return ap_initialised_bitfield == (1ull << bsp_lapic_id);
 }
 
 void __attribute__((noreturn)) ap_start() {
-    set_reg(cr3, bsp_cr3);
-    set_idt(bsp_idtr);
+    cr0_t cr0 = {.pe = 1, .mp = 1, .et = 1, .ne = 1, .wp = 1, .pg = 1};
+    set_reg(cr0, cr0.raw);
+
+    cr4_t cr4 = {.de = 1, .pae = 1, .mce = 1, .pge = 1, .osfxsr = 1, .osxmmexcpt = 1, .fsgsbase = 1, .pcide = 1, .osxsave = 1};
+    set_reg(cr4, cr4.raw);
+
+    efer_t efer = {.sce = 1, .lme = 1, .lma = 1, .nxe = 1};
+    MSR_write(MSR_IA32_EFER, efer.raw);
+
+    pat_msr_t pat_msr = {.pat0 = PAT_WB, .pat1 = PAT_WT, .pat2 = PAT_WC, .pat3 = PAT_UC, .pat4 = PAT_WB, .pat5 = PAT_WT, .pat6 = PAT_UCM, .pat7 = PAT_UC};
+    MSR_write(MSR_IA32_PAT, pat_msr.raw);
+
+    xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
+    set_XCR(0, xcr0.raw);
+
+    set_reg(cr3, kernel_cr3);
+    set_idt(kernel_idtr);
 
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
     set_stack(ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB);
@@ -75,8 +90,8 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
     bsp_lapic_id = cpu_info.lapic_id;
     ap_initialised_bitfield |= (1 << bsp_lapic_id);
 
-    bsp_cr3 = get_reg(cr3);
-    bsp_idtr = get_idt();
+    kernel_cr3 = get_reg(cr3);
+    kernel_idtr = get_idt();
 
     ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
 }

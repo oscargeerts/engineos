@@ -15,19 +15,19 @@
 void efi_set_control_registers() {
     __asm__ volatile("cli");
 
-    cr0_t cr0 = {.pe = 1, .mp = 1, .em = 0, .ts = 0, .et = 1, .ne = 1, .wp = 1, .am = 0, .nw = 0, .cd = 0, .pg = 1};
+    cr0_t cr0 = {.pe = 1, .mp = 1, .et = 1, .ne = 1, .wp = 1, .pg = 1};
     set_reg(cr0, cr0.raw);
 
-    cr4_t cr4 = {.vme = 0, .pvi = 0, .tsd = 0, .de = 1, .pse = 0, .pae = 1, .mce = 1, .pge = 1, .pce = 0, .osfxsr = 1, .osxmmexcpt = 1, .ump = 0, .la57 = 0, .vmxe = 0, .smxe = 0, .fsgsbase = 1, .pcide = 1, .osxsave = 1, .smep = 0, .smap = 0, .pxe = 0, .cet = 0, .pks = 0};
+    cr4_t cr4 = {.de = 1, .pae = 1, .mce = 1, .pge = 1, .osfxsr = 1, .osxmmexcpt = 1, .fsgsbase = 1, .pcide = 1, .osxsave = 1};
     set_reg(cr4, cr4.raw);
 
-    efer_t efer = {.sce = 1, .lme = 1, .lma = 1, .nxe = 1, .svme = 0, .lmsle = 0, .ffxsr = 0, .tce = 0};
+    efer_t efer = {.sce = 1, .lme = 1, .lma = 1, .nxe = 1};
     MSR_write(MSR_IA32_EFER, efer.raw);
 
     pat_msr_t pat_msr = {.pat0 = PAT_WB, .pat1 = PAT_WT, .pat2 = PAT_WC, .pat3 = PAT_UC, .pat4 = PAT_WB, .pat5 = PAT_WT, .pat6 = PAT_UCM, .pat7 = PAT_UC};
     MSR_write(MSR_IA32_PAT, pat_msr.raw);
 
-    xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1, .bndreg = 0, .bndcsr = 0, .opmask = 0, .zmm_hi256 = 0, .hi16_zmm = 0, .pkru = 0};
+    xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
     set_XCR(XCR0, xcr0.raw);
 }
 
