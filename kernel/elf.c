@@ -140,5 +140,5 @@ void elf_load_tls(elf_phdr_t* tls_phdr) {
 
     void** tcb = load_addr + tls_phdr->memsz;
     *tcb = tcb;
-    write_fs_base(*tcb);
+    wrfsbase(*tcb);
 }

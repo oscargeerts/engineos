@@ -34,9 +34,9 @@ static pid_t next_free_pid = 1;
 void proc_initialise() {
     kernel_log("PROC: Initialising System Call MSRs and Kernel Process fields.");
 
-    set_MSR(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
-    set_MSR(MSR_IA32_LSTAR, (size_t)syscall_entry);
-    set_MSR(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
+    wrmsr(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
+    wrmsr(MSR_IA32_LSTAR, (size_t)syscall_entry);
+    wrmsr(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
 
     kernel_proc.xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
     memset(kernel_proc.xsaves_buf, 0, PAGE_SIZE_4KB);
@@ -136,7 +136,7 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
 
     cpu_save_state(curr_proc);
 
-    write_kernel_gs_base(new);
+    wrgsbase_kernel(new);
     curr_proc->cr3 = get_reg(cr3);
     set_reg(cr3, new->cr3);
     curr_proc = new;
@@ -165,7 +165,7 @@ size_t proc_exit(size_t code) {
 
     old_pcb = curr_proc;
     curr_proc = curr_proc->parent;
-    write_kernel_gs_base(curr_proc);
+    wrgsbase_kernel(curr_proc);
 
     cpu_load_state(curr_proc);
 

@@ -36,31 +36,31 @@ static inline size_t ns_to_cycles(size_t ns) {
 }
 
 static inline size_t system_clock_ms() {
-    return cycles_to_ms(TSC_read() - boot_info->TSC_base);
+    return cycles_to_ms(rdtsc() - boot_info->TSC_base);
 }
 
 static inline size_t system_clock_us() {
-    return cycles_to_us(TSC_read() - boot_info->TSC_base);
+    return cycles_to_us(rdtsc() - boot_info->TSC_base);
 }
 
 static inline size_t system_clock_ns() {
-    return cycles_to_ns(TSC_read() - boot_info->TSC_base);
+    return cycles_to_ns(rdtsc() - boot_info->TSC_base);
 }
 
 static inline void sleep_ms(size_t ms) {
-    size_t start = TSC_read();
+    size_t start = rdtsc();
     size_t end = start + ms_to_cycles(ms);
-    spin_while (TSC_read() < end);
+    spin_while (rdtsc() < end);
 }
 
 static inline void sleep_us(size_t us) {
-    size_t start = TSC_read();
+    size_t start = rdtsc();
     size_t end = start + us_to_cycles(us);
-    spin_while (TSC_read() < end);
+    spin_while (rdtsc() < end);
 }
 
 static inline void sleep_ns(size_t ns) {
-    size_t start = TSC_read();
+    size_t start = rdtsc();
     size_t end = start + ns_to_cycles(ns);
-    spin_while (TSC_read() < end);
+    spin_while (rdtsc() < end);
 }

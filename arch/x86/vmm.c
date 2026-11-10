@@ -145,7 +145,7 @@ pt_entry_t* VMM_alloc_pml4t() {
 
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags) {
     paddr_t new_table = PMM_alloc_frames(num_frames(PT_SIZE));
-    memset(get_vaddr(new_table), 0, PAGE_SIZE_4KB);
+    memset(get_vaddr(new_table), 0, PT_SIZE);
 
     *location = (pt_entry_t){.raw = (new_table | flags.raw)};
 

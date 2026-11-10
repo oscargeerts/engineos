@@ -68,8 +68,8 @@ void GDT_initialise() {
     gdtr_t gdtr = {GDT_NUM_ENTRIES * sizeof(gdt_entry_t) - 1, gdt};
     tss.rsp0 = interrupt_stack + PAGE_SIZE_4KB;
 
-    set_gdt(gdtr);
-    set_tss(GDT_TSS_SEGMENT);
+    lgdt(gdtr);
+    ltr(GDT_TSS_SEGMENT);
 
     GDT_load_segment_selectors();
 

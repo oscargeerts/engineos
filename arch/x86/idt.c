@@ -41,7 +41,7 @@ void IDT_initialise() {
     }
 
     idtr_t idtr = {sizeof(idt) - 1, idt};
-    set_idt(idtr);
+    lidt(idtr);
 
     bsp_log("IDT: Initialised.");
 }

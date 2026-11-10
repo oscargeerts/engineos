@@ -75,31 +75,31 @@ static inline uint32_t ind(uint16_t port) {
     return ret;
 }
 
-static inline size_t get_MSR(uint32_t msr) {
+static inline size_t rdmsr(uint32_t msr) {
     size_t hi, lo;
     __asm__ volatile("rdmsr" : "=a"(lo), "=d"(hi) : "c"(msr));
     return hi << 32 | lo;
 }
 
-static inline void set_MSR(uint32_t msr, size_t val) {
+static inline void wrmsr(uint32_t msr, size_t val) {
     uint32_t hi = val >> 32;
     uint32_t lo = val & 0xffffffff;
     __asm__ volatile("wrmsr" :: "a"(lo), "d"(hi), "c"(msr));
 }
 
-static inline size_t get_XCR(uint32_t xcr) {
+static inline size_t xgetbv(uint32_t xcr) {
     size_t hi, lo;
     __asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(xcr));
     return hi << 32 | lo;
 }
 
-static inline void set_XCR(uint32_t xcr, size_t val) {
+static inline void xsetbv(uint32_t xcr, size_t val) {
     uint32_t hi = val >> 32;
     uint32_t lo = val & 0xffffffff;
     __asm__ volatile("xsetbv" :: "a"(lo), "d"(hi), "c"(xcr));
 }
 
-static inline size_t TSC_read() {
+static inline size_t rdtsc() {
     size_t hi, lo;
     __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
     return hi << 32 | lo;
@@ -116,45 +116,45 @@ static inline int cpuid_raw(uint32_t* restrict eax, uint32_t* restrict ebx, uint
     return (*eax || *ebx || *ecx || *edx);
 }
 
-static inline void set_gdt(gdtr_t gdtr) {
+static inline void lgdt(gdtr_t gdtr) {
     __asm__ volatile("lgdt %0" :: "m"(gdtr));
 }
 
-static inline gdtr_t get_gdt() {
+static inline gdtr_t sgdt() {
     gdtr_t ret;
     __asm__ volatile("sgdt %0" : "=m"(ret));
     return ret;
 }
 
-static inline void set_idt(idtr_t idtr) {
+static inline void lidt(idtr_t idtr) {
     __asm__ volatile("lidt %0" :: "m"(idtr));
 }
 
-static inline idtr_t get_idt() {
+static inline idtr_t sidt() {
     idtr_t ret;
     __asm__ volatile("sidt %0" : "=m"(ret));
     return ret;
 }
 
-static inline void set_tss(uint16_t tss_segment) {
+static inline void ltr(uint16_t tss_segment) {
     __asm__ volatile("ltr %w0" :: "m"(tss_segment));
 }
 
-static inline uint16_t get_tss() {
+static inline uint16_t str() {
     uint16_t ret;
     __asm__ volatile("str %w0" : "=m"(ret));
     return ret;
 }
 
-static inline void write_fs_base(vaddr_t val) {
+static inline void wrfsbase(vaddr_t val) {
     __asm__ volatile("wrfsbase %0" :: "r"(val));
 }
 
-static inline void write_gs_base(vaddr_t val) {
+static inline void wrgsbase(vaddr_t val) {
     __asm__ volatile("wrgsbase %0" :: "r"(val));
 }
 
-static inline void write_kernel_gs_base(vaddr_t val) {
+static inline void wrgsbase_kernel(vaddr_t val) {
     __asm__ volatile(
         "swapgs;"
         "wrgsbase %0;"
@@ -193,7 +193,7 @@ static inline void cpu_load_state(pcb_t* pcb) {
     for_all_callee_saved_regs(pop_gp_reg);
 }
 
-static inline uint64_t kvm_vmcall(uint64_t rax, uint64_t rbx, uint64_t rcx, uint64_t rdx, uint64_t rsi) {
+static inline uint64_t vmcall(uint64_t rax, uint64_t rbx, uint64_t rcx, uint64_t rdx, uint64_t rsi) {
     __asm__ volatile(
         "vmcall"
         : "=a"(rax)

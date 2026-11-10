@@ -103,11 +103,11 @@ static inline void tl_cleanup(tl_lock_t* tl_lock) {
 #define TIME_UNIQUE(conversion, id) \
     CONCAT(outer, id): for (static thread_local size_t CONCAT(start, id), CONCAT(end, id);;) \
         if (1) { \
-            CONCAT(start, id) = TSC_read(); \
+            CONCAT(start, id) = rdtsc(); \
             goto CONCAT(body, id); \
         } else while (1) \
             if (1) { \
-                CONCAT(end, id) = TSC_read(); \
+                CONCAT(end, id) = rdtsc(); \
                 debug_log_printf("%d\n", conversion(CONCAT(end, id) - CONCAT(start, id))); \
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):
@@ -124,13 +124,13 @@ static inline void tl_cleanup(tl_lock_t* tl_lock) {
     if (likely(cond)) \
         CONCAT(outer, id): for (size_t CONCAT(timeout_TSC, id), CONCAT(i, id) = 0; CONCAT(i, id)++ < 1;) \
             if (1) { \
-                CONCAT(timeout_TSC, id) = TSC_read() + conversion(timeout); \
+                CONCAT(timeout_TSC, id) = rdtsc() + conversion(timeout); \
                 goto CONCAT(conds, id); \
             } else CONCAT(timed_out, id): \
                 if (0) \
                     spin_while (1) \
                         if (1) CONCAT(conds, id): { \
-                            if (TSC_read() >= CONCAT(timeout_TSC, id)) goto CONCAT(timed_out, id); \
+                            if (rdtsc() >= CONCAT(timeout_TSC, id)) goto CONCAT(timed_out, id); \
                             if (!(cond)) break CONCAT(outer, id); \
                             goto CONCAT(body, id); \
                         } else CONCAT(body, id):

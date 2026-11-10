@@ -56,7 +56,7 @@ int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size
         spin_while (kernel_task.task_ready);
         kernel_task = (kernel_task_t){.task_ready = 1, .function = task, .args = args, .args_size = args_size};
 #if QEMU
-        kvm_vmcall(KVM_HC_KICK_CPU, 0, next_ap, 0, 0);
+        vmcall(KVM_HC_KICK_CPU, 0, next_ap, 0, 0);
 #else
         ap_wakeup_vectors[next_ap] = 0;
 #endif

@@ -29,7 +29,7 @@ size_t bootloader_log_idx;
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     efi_set_control_registers();
 
-    TSC_base = TSC_read();
+    TSC_base = rdtsc();
     TSC_frequency = TSC_get_frequency();
 
     image_handle = i_handle;

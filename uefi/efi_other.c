@@ -22,18 +22,18 @@ void efi_set_control_registers() {
     set_reg(cr4, cr4.raw);
 
     efer_t efer = {.sce = 1, .lme = 1, .lma = 1, .nxe = 1};
-    set_MSR(MSR_IA32_EFER, efer.raw);
+    wrmsr(MSR_IA32_EFER, efer.raw);
 
     pat_msr_t pat_msr = {.pat0 = PAT_WB, .pat1 = PAT_WT, .pat2 = PAT_WC, .pat3 = PAT_UC, .pat4 = PAT_WB, .pat5 = PAT_WT, .pat6 = PAT_UCM, .pat7 = PAT_UC};
-    set_MSR(MSR_IA32_PAT, pat_msr.raw);
+    wrmsr(MSR_IA32_PAT, pat_msr.raw);
 
     xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
-    set_XCR(0, xcr0.raw);
+    xsetbv(0, xcr0.raw);
 }
 
 size_t TSC_get_frequency() {
 #if QEMU
-    size_t freq = get_MSR(MSR_HV_X64_TSC_FREQUENCY);
+    size_t freq = rdmsr(MSR_HV_X64_TSC_FREQUENCY);
 #else
     size_t freq = cpuid(CPUID_CLOCK_FREQUENCY, 0, eax) * 1000000;
 #endif
@@ -41,7 +41,7 @@ size_t TSC_get_frequency() {
 }
 
 void efi_disable_lapic_interrupts() {
-    set_MSR(MSR_LAPIC_BASE, get_MSR(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+    wrmsr(MSR_LAPIC_BASE, rdmsr(MSR_LAPIC_BASE) | X2APIC_ENABLED);
 
     x2apic_write(tpr, 0);
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));

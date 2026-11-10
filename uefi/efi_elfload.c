@@ -29,7 +29,7 @@ elf_phdr_t* elf_load_kernel_tls(void* kernelbuf) {
 
         void** tcb = load_addr + phdrs[i].memsz;
         *tcb = get_vaddr_kernel((paddr_t)tcb);
-        write_fs_base(*tcb);
+        wrfsbase(*tcb);
 
         return phdrs + i;
     }
