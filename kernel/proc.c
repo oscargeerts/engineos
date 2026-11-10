@@ -10,6 +10,7 @@
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
 #include "../arch/x86/gdt.h"
+#include "../arch/x86/msr.h"
 #include "../arch/x86/syscall.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
@@ -33,9 +34,9 @@ static pid_t next_free_pid = 1;
 void proc_initialise() {
     kernel_log("PROC: Initialising System Call MSRs and Kernel Process fields.");
 
-    MSR_write(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
-    MSR_write(MSR_IA32_LSTAR, (size_t)syscall_entry);
-    MSR_write(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
+    set_MSR(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
+    set_MSR(MSR_IA32_LSTAR, (size_t)syscall_entry);
+    set_MSR(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
 
     kernel_proc.xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
     memset(kernel_proc.xsaves_buf, 0, PAGE_SIZE_4KB);

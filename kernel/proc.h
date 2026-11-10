@@ -4,15 +4,6 @@
 
 #include "../arch/x86/vmm.h"
 
-#define MSR_IA32_EFER 0xc0000080
-#define MSR_IA32_STAR 0xc0000081
-#define MSR_IA32_LSTAR 0xc0000082
-#define MSR_IA32_CSTAR 0xc0000083
-#define MSR_IA32_SFMASK 0xc0000084
-
-#define MSR_GS_BASE 0xc0000101
-#define MSR_KERNEL_GS_BASE 0xc0000102
-
 #define PROC_CODE_BASE 0x200000ul
 #define PROC_STACK_BASE 0x7fc00000ul
 #define PROC_KERNEL_STACK_BASE 0xffffffff7ffff000ul

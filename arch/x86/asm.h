@@ -12,6 +12,9 @@
 #define MONITOR_ALIGNMENT 0x40
 
 #define fence() __asm__ volatile("" ::: "memory")
+
+#define disable_interrupts() __asm__ volatile("cli");
+#define enable_interrupts() __asm__ volatile("sti");
 #define pause() __asm__ volatile("pause" ::: "memory")
 #define sleep() __asm__ volatile("sti; hlt; nop"); // nop present so idle threads appear sleeping to GDB
 
@@ -72,13 +75,13 @@ static inline uint32_t ind(uint16_t port) {
     return ret;
 }
 
-static inline size_t MSR_read(uint32_t msr) {
+static inline size_t get_MSR(uint32_t msr) {
     size_t hi, lo;
     __asm__ volatile("rdmsr" : "=a"(lo), "=d"(hi) : "c"(msr));
     return hi << 32 | lo;
 }
 
-static inline void MSR_write(uint32_t msr, size_t val) {
+static inline void set_MSR(uint32_t msr, size_t val) {
     uint32_t hi = val >> 32;
     uint32_t lo = val & 0xffffffff;
     __asm__ volatile("wrmsr" :: "a"(lo), "d"(hi), "c"(msr));

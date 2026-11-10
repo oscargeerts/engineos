@@ -68,10 +68,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     void* kernel_entry = elf_load_kernel(boot_info->kernel, &boot_info->kernel_loaded_size);
 
-    __asm__ volatile(
-        "jmp rax;"
-        :: "D"(boot_info), "a"(kernel_entry)
-    );
+    __asm__ volatile("jmp %0" :: "a"(kernel_entry), "D"(boot_info));
 
     unreachable();
 }

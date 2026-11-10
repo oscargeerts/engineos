@@ -3,16 +3,14 @@
 #include <stdint.h>
 
 #include "asm.h"
+#include "msr.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/macros.h"
 
 #define MAX_LAPICS 64
 
-#define MSR_LAPIC_BASE 0x1b
 #define X2APIC_ENABLED 0x400
-
-#define MSR_X2APIC_BASE 0x800
 
 #define NO_DEASSERT 0b01
 #define DEASSERT 0b10
@@ -25,15 +23,15 @@
 
 #define X2APIC_REG_MSR(reg) (MSR_X2APIC_BASE + (offsetof(lapic_regs_t, reg) >> 4))
 
-#define x2apic_read(reg) MSR_read(X2APIC_REG_MSR(reg))
+#define x2apic_read(reg) get_MSR(X2APIC_REG_MSR(reg))
 
 #if X2APIC_TRACE
 #define x2apic_write(reg, val) do { \
     kernel_log("X2APIC: Writing %x to "#reg " (MSR %x)", val, X2APIC_REG_MSR(reg)); \
-    MSR_write(X2APIC_REG_MSR(reg), val); \
+    set_MSR(X2APIC_REG_MSR(reg), val); \
 } while (0)
 #else
-#define x2apic_write(reg, val) MSR_write(X2APIC_REG_MSR(reg), val)
+#define x2apic_write(reg, val) set_MSR(X2APIC_REG_MSR(reg), val)
 #endif
 
 typedef struct {

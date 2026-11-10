@@ -49,10 +49,10 @@ void __attribute__((noreturn)) ap_start() {
     set_reg(cr4, cr4.raw);
 
     efer_t efer = {.sce = 1, .lme = 1, .lma = 1, .nxe = 1};
-    MSR_write(MSR_IA32_EFER, efer.raw);
+    set_MSR(MSR_IA32_EFER, efer.raw);
 
     pat_msr_t pat_msr = {.pat0 = PAT_WB, .pat1 = PAT_WT, .pat2 = PAT_WC, .pat3 = PAT_UC, .pat4 = PAT_WB, .pat5 = PAT_WT, .pat6 = PAT_UCM, .pat7 = PAT_UC};
-    MSR_write(MSR_IA32_PAT, pat_msr.raw);
+    set_MSR(MSR_IA32_PAT, pat_msr.raw);
 
     xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
     set_XCR(0, xcr0.raw);
@@ -70,11 +70,11 @@ void __attribute__((noreturn)) ap_start() {
 
     GDT_initialise();
 
-    MSR_write(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
-    MSR_write(MSR_IA32_LSTAR, (size_t)syscall_entry);
-    MSR_write(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
+    set_MSR(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
+    set_MSR(MSR_IA32_LSTAR, (size_t)syscall_entry);
+    set_MSR(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
 
-    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+    set_MSR(MSR_LAPIC_BASE, get_MSR(MSR_LAPIC_BASE) | X2APIC_ENABLED);
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 
@@ -122,7 +122,7 @@ int lapics_initialise(uint8_t lapics[], size_t num_lapics) {
 
     ap_load_info(lapics, num_lapics);
 
-    MSR_write(MSR_LAPIC_BASE, MSR_read(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+    set_MSR(MSR_LAPIC_BASE, get_MSR(MSR_LAPIC_BASE) | X2APIC_ENABLED);
 
     x2apic_write(tpr, 0);
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));

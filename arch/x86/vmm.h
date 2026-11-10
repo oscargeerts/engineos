@@ -28,8 +28,6 @@
 #define PD_OFFSET_MASK 0x1fffff
 #define PT_OFFSET_MASK 0xfff
 
-#define MSR_IA32_PAT 0x277
-
 #define PAT_UC 0x0
 #define PAT_WC 0x1
 #define PAT_WT 0x4

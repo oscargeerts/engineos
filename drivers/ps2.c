@@ -168,7 +168,7 @@ static void PS2_send_device_command(uint8_t dev, uint8_t command, uint8_t resp_l
 }
 
 static void print_keyboard_state() {
-    __asm__ volatile("cli");
+    disable_interrupts();
 
     kp_printf("Keys: ");
     for (int i = 0; i < NUM_KEYS; i++) {
@@ -177,7 +177,7 @@ static void print_keyboard_state() {
     }
     kp_printf("\n");
 
-    __asm__ volatile("sti");
+    enable_interrupts();
 }
 
 static void update_keyboard_state(uint8_t key) {
