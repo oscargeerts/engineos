@@ -133,6 +133,8 @@ int lapics_initialise(uint8_t lapics[], size_t num_lapics) {
     x2apic_broadcast_init_ipi();
     x2apic_broadcast_sipi();
 
+    spin_while(no_aps_initialised());
+
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
     return 0;
 }
