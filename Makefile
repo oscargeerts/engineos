@@ -65,8 +65,7 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 
 KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -masm=intel -mno-red-zone -fno-omit-frame-pointer \
-		  -fstrict-volatile-bitfields -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 \
-		  -I../gnu-efi/inc/protocol $(WARNINGS)
+		  -fstrict-volatile-bitfields -I/usr/include/efi $(WARNINGS)
 
 KERNEL_LDFLAGS := -T $(KERNEL_LDSCRIPT) -nostdlib
 
@@ -74,8 +73,7 @@ KERNEL_ASMFLAGS := -f elf64 -g -F dwarf
 
 UEFI_CFLAGS := -O3 -march=native -ffreestanding -mno-stack-arg-probe -nostdlib \
 			   -fno-common -fshort-wchar -mno-red-zone -masm=intel \
-			   -I../gnu-efi/inc -I../gnu-efi/inc/x86_64 -I../gnu-efi/inc/protocol \
-			   $(WARNINGS) -Wno-redundant-decls
+			   -I/usr/include/efi $(WARNINGS)
 UEFI_LDFLAGS := -nostdlib -dll -shared --subsystem 10 -e efi_main
 
 LIBC_CFLAGS := -O2 -march=native -ggdb3 -masm=intel -mno-red-zone $(WARNINGS)

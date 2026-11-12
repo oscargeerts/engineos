@@ -45,12 +45,8 @@ void ulprintf(const CHAR16* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    size_t time = system_clock_ms();
-    size_t seconds = time / 1000;
-    CHAR16 ms_str[4] = {(time / 100 % 10) + L'0', (time / 10 % 10) + L'0', time % 10 + L'0', L'\0'};
-
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
-    int len = sprintf(buf, L"[T%d][%d.%s] ", lapic_id, seconds, ms_str);
+    int len = sprintf(buf, L"[T%d][%tm] ", lapic_id, system_clock_us());
     len += vsprintf(buf + len, fmt, args);
     buf[len] = L'\n';
     buf[len+1] = L'\0';
@@ -122,6 +118,21 @@ static int sprint_decimal(CHAR16* buf, uint64_t n) {
     return str16len(strbuf + idx + 1);
 }
 
+static int sprint_time(CHAR16* buf, size_t clock, size_t conversion) {
+    uint64_t seconds = clock / conversion;
+    CHAR16 decimals_str[32] = {};
+
+    size_t div = conversion / 10;
+    for (int i = 0; div; div /= 10, i++) {
+        decimals_str[i] = (clock / div % 10) + '0';
+    }
+
+    int len = sprint_decimal(buf, seconds);
+    len += sputc(buf + len, '.');
+    len += sputs(buf + len, decimals_str);
+    return len;
+}
+
 static int sprintf(CHAR16* buf, const CHAR16* fmt, ...) {
     va_list args;
     va_start(args, fmt);
@@ -143,6 +154,12 @@ static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
             case L'd': len += sprint_decimal(buf + len, va_arg(args, int64_t)); break;
             case L'x': len += sprint_hex(buf + len, va_arg(args, uint64_t)); break;
             case L's': len += sputs(buf + len, va_arg(args, const CHAR16*)); break;
+            case 't': switch (fmt[i + 2]) {
+                case L'm': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_MS); break;
+                case L'u': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_US); break;
+                case L'n': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_NS); break;
+            } i++; break;
+            case L'%': len += sputc(buf + len, L'%'); break;
         }
         i++;
     }

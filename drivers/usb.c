@@ -403,7 +403,7 @@ int xhc_initialise(void* pcie_base) {
 
     xhc_initialise_devices();
 
-    kernel_log("USB: xHC Initialisation incomplete. TODO.");
     xhc_is_initialised = true;
+    kernel_log("USB: xHC Initialisation incomplete. TODO.");
     return 0;
 }

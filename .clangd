@@ -9,9 +9,7 @@ CompileFlags:
     -Wno-excessive-regsave, -Wno-trigraphs,
     -isystem, /home/oscar/source/engineos/root/include,
     -isystem, /home/oscar/source/engineos/root/include/sys,
-    -I/home/oscar/source/gnu-efi/inc,
-    -I/home/oscar/source/gnu-efi/inc/x86_64,
-    -I/home/oscar/source/gnu-efi/inc/protocol
+    -I/usr/include/efi,
   ]
 Index:
   StandardLibrary: No

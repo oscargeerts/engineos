@@ -27,10 +27,10 @@ char* bootloader_log = (char*)MAX_KERNEL_SPACE_PADDR;
 size_t bootloader_log_idx;
 
 EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
-    efi_set_control_registers();
-
     TSC_base = rdtsc();
     TSC_frequency = TSC_get_frequency();
+
+    efi_set_control_registers();
 
     image_handle = i_handle;
     system_table = s_table;

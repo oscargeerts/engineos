@@ -335,10 +335,11 @@ int sh_main(void*) {
     kernel_log("Shell: Starting.");
 
 #if QEMU
-    spin_while(!PS2_is_initialised || !ext4_is_initialised || !xhc_is_initialised);
-#endif
-
+    spin_while(!PS2_is_initialised);
     PS2_request_input();
+
+    spin_while(!ext4_is_initialised || !xhc_is_initialised);
+#endif
 
     vterm_buf = VMM_alloc_pages(num_pages(VTERM_BUF_SIZE + VTERM_PADDING), PAGE_SIZE_4KB);
     memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);
@@ -347,10 +348,7 @@ int sh_main(void*) {
 
     sh_set_wd("/");
 
-    size_t boot_time = system_clock_ms();
-    size_t boot_seconds = boot_time / 1000;
-    char boot_ms_str[4] = {(boot_time / 100 % 10) + '0', (boot_time / 10 % 10) + '0', boot_time % 10 + '0', '\0'};
-    sh_printf_no_draw("Welcome. Booted in %d.%ss\n\n", boot_seconds, boot_ms_str);
+    sh_printf_no_draw("Welcome. Booted in %tms\n\n", system_clock_ms());
 
     while (!sh_terminated) {
         sh_printf_no_draw("system:%s# ", wd);

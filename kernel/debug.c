@@ -41,12 +41,8 @@ void debug_log_printf(const char* fmt, ...) {
 }
 
 static void debug_log_header() {
-    uint64_t time = system_clock_ms();
-    uint64_t seconds = time / 1000;
-    char ms_str[4] = {(time / 100 % 10) + '0', (time / 10 % 10) + '0', time % 10 + '0', '\0'};
-
-    char buf[32] = {};
-    sprintf(buf, "[T%d][%d.%s] ", cpu_info.lapic_id, seconds, ms_str);
+    static thread_local char buf[64];
+    sprintf(buf, "[T%d][%tm] ", cpu_info.lapic_id, system_clock_us());
 
     for (int i = 0; buf[i]; i++) {
         debug_log_output(buf[i]);

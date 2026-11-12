@@ -8,6 +8,8 @@
 #include "memory.h"
 #include "tty.h"
 
+#include "../arch/x86/time.h"
+
 static void kp_newline();
 static void kp_carriage_return();
 static void kp_backspace();
@@ -125,6 +127,21 @@ static int sprint_decimal(char* buf, uint64_t n) {
     return strlen(strbuf + idx + 1);
 }
 
+static int sprint_time(char* buf, size_t clock, size_t conversion) {
+    uint64_t seconds = clock / conversion;
+    char decimals_str[32] = {};
+
+    size_t div = conversion / 10;
+    for (int i = 0; div; div /= 10, i++) {
+        decimals_str[i] = (clock / div % 10) + '0';
+    }
+
+    int len = sprint_decimal(buf, seconds);
+    len += sputc(buf + len, '.');
+    len += sputs(buf + len, decimals_str);
+    return len;
+}
+
 int sprintf(char* buf, const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
@@ -149,7 +166,12 @@ int vsprintf(char* buf, const char* fmt, va_list args) {
             case 'd': len += sprint_decimal(buf + len, va_arg(args, int64_t)); break;
             case 'x': len += sprint_hex(buf + len, va_arg(args, uint64_t)); break;
             case 's': len += sputs(buf + len, va_arg(args, const char*)); break;
-            case '%': len += sputc(buf + len, '%');
+            case 't': switch (fmt[i + 2]) {
+                case 'm': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_MS); break;
+                case 'u': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_US); break;
+                case 'n': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_NS); break;
+            } i++; break;
+            case '%': len += sputc(buf + len, '%'); break;
         }
         i++;
     }
