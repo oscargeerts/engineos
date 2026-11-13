@@ -120,16 +120,13 @@ static int sprint_decimal(CHAR16* buf, uint64_t n) {
 
 static int sprint_time(CHAR16* buf, size_t clock, size_t conversion) {
     uint64_t seconds = clock / conversion;
-    CHAR16 decimals_str[32] = {};
-
-    size_t div = conversion / 10;
-    for (int i = 0; div; div /= 10, i++) {
-        decimals_str[i] = (clock / div % 10) + '0';
-    }
 
     int len = sprint_decimal(buf, seconds);
     len += sputc(buf + len, '.');
-    len += sputs(buf + len, decimals_str);
+
+    for (size_t div = conversion / 10; div; div /= 10) {
+        len += sputc(buf + len, (clock / div % 10) + '0');
+    }
     return len;
 }
 

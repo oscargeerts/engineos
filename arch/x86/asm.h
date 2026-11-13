@@ -40,8 +40,16 @@
 typedef union {
     uint64_t raw;
     struct {
-        uint64_t substate:4;
-        uint64_t state:4;
+        uint32_t eax;
+        uint32_t edx;
+    };
+} eax_edx_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint32_t substate:4;
+        uint32_t state:4;
     };
 } sleep_state_t;
 
@@ -76,33 +84,35 @@ static inline uint32_t ind(uint16_t port) {
 }
 
 static inline size_t rdmsr(uint32_t msr) {
-    size_t hi, lo;
-    __asm__ volatile("rdmsr" : "=a"(lo), "=d"(hi) : "c"(msr));
-    return hi << 32 | lo;
+    eax_edx_t ret;
+    __asm__ volatile("rdmsr" : "=a"(ret.eax), "=d"(ret.edx) : "c"(msr));
+    return ret.raw;
 }
 
 static inline void wrmsr(uint32_t msr, size_t val) {
-    uint32_t hi = val >> 32;
-    uint32_t lo = val & 0xffffffff;
-    __asm__ volatile("wrmsr" :: "a"(lo), "d"(hi), "c"(msr));
+    __asm__ volatile("wrmsr" :: "a"(((eax_edx_t)val).eax), "d"(((eax_edx_t)val).edx), "c"(msr));
 }
 
 static inline size_t xgetbv(uint32_t xcr) {
-    size_t hi, lo;
-    __asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(xcr));
-    return hi << 32 | lo;
+    eax_edx_t ret;
+    __asm__ volatile("xgetbv" : "=a"(ret.eax), "=d"(ret.edx) : "c"(xcr));
+    return ret.raw;
 }
 
 static inline void xsetbv(uint32_t xcr, size_t val) {
-    uint32_t hi = val >> 32;
-    uint32_t lo = val & 0xffffffff;
-    __asm__ volatile("xsetbv" :: "a"(lo), "d"(hi), "c"(xcr));
+    __asm__ volatile("xsetbv" :: "a"(((eax_edx_t)val).eax), "d"(((eax_edx_t)val).edx), "c"(xcr));
 }
 
 static inline size_t rdtsc() {
-    size_t hi, lo;
-    __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
-    return hi << 32 | lo;
+    eax_edx_t ret;
+    __asm__ volatile("rdtsc" : "=a"(ret.eax), "=d"(ret.edx));
+    return ret.raw;
+}
+
+static inline size_t rdpmc(size_t counter) {
+    eax_edx_t ret;
+    __asm__ volatile("rdpmc" : "=a"(ret.eax), "=d"(ret.edx) : "c"(counter));
+    return ret.raw;
 }
 
 static inline int cpuid_raw(uint32_t* restrict eax, uint32_t* restrict ebx, uint32_t* restrict ecx, uint32_t* restrict edx) {
