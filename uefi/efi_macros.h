@@ -6,7 +6,7 @@
 #define unreachable __builtin_unreachable
 
 #if ENABLE_LOGGING
-#define uefi_log(fmt, ...) ulprintf(L##fmt __VA_OPT__(,) __VA_ARGS__);
+#define uefi_log(fmt, ...) ulprintf(fmt __VA_OPT__(,) __VA_ARGS__);
 #else
 #define uefi_log(fmt, ...)
 #endif
@@ -16,7 +16,7 @@
     if (unlikely(exp)) { \
         uefi_log(fmt __VA_OPT__(,) __VA_ARGS__); \
         bootloader_log_flush(); \
-        uputs(L"Fatal error in UEFI bootloader."); \
+        uputs("Fatal error in UEFI bootloader."); \
         for(;;); \
     } \
 } while (0)
@@ -25,11 +25,11 @@
 #define TIME_UNIQUE(conversion, id) \
     CONCAT(outer, id): for (static size_t CONCAT(start, id), CONCAT(end, id);;) \
         if (1) { \
-            CONCAT(start, id) = TSC_read(); \
+            CONCAT(start, id) = rdtsc(); \
             goto CONCAT(body, id); \
         } else while (1) \
             if (1) { \
-                CONCAT(end, id) = TSC_read(); \
-                ulprintf(L"%d", conversion(CONCAT(end, id) - CONCAT(start, id))); \
+                CONCAT(end, id) = rdtsc(); \
+                ulprintf("%d", conversion(CONCAT(end, id) - CONCAT(start, id))); \
                 break CONCAT(outer, id); \
             } else CONCAT(body, id):

@@ -12,6 +12,7 @@
 #include "efi_print.h"
 
 #include "../kernel/boot_info.h"
+#include "../kernel/print.h"
 
 #include "../arch/x86/asm.h"
 

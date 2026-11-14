@@ -2,63 +2,72 @@
 
 #include <stdarg.h>
 
+#include "efi_print.h"
 #include "efi_macros.h"
 #include "efi_main.h"
 #include "efi_memory.h"
-#include "efi_print.h"
 
 #include "../arch/x86/time.h"
 
-static int str16len(const CHAR16* str);
+static int strlen(const char* str);
 
-static int sputc(CHAR16* buf, const CHAR16 chr);
-static int sputs(CHAR16* buf, const CHAR16* str);
+static int sputc(char* buf, const char chr);
+static int sputs(char* buf, const char* str);
 
-static int sprint_hex(CHAR16* buf, uint64_t n);
-static int sprint_decimal(CHAR16* buf, uint64_t n);
+static int sprint_hex(char* buf, uint64_t n);
+static int sprint_decimal(char* buf, uint64_t n);
+static int sprint_time(char* buf, size_t clock, size_t conversion);
 
-static int sprintf(CHAR16* buf, const CHAR16* fmt, ...);
+static int sprintf(char* buf, const char* fmt, ...);
 
-static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args);
+static int vsprintf(char* buf, const char* fmt, va_list args);
 
 extern EFI_SYSTEM_TABLE* system_table;
 
 extern char* bootloader_log;
 extern size_t bootloader_log_idx;
 
-static int str16len(const CHAR16* str) {
-    size_t i;
-    for (i = 0; str[i]; i++);
-    return i;
-}
+int uputs(const char* str) {
+    // OutputString only accepts CHAR16 string
+    CHAR16* char16buf = NULL;
+    size_t buf_pages = num_pages(strlen(str));
+    EFI_STATUS status = system_table->BootServices->AllocatePages(AllocateAnyPages, EfiLoaderData, buf_pages, (paddr_t*)&char16buf);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
 
-int uputs(const CHAR16* str) {
-    EFI_STATUS status = system_table->ConOut->OutputString(system_table->ConOut, (CHAR16*)str);
+    // Can't memcpy due to different character sizes
+    for (size_t i = 0; str[i]; i++) {
+        char16buf[i] = str[i];
+    }
+
+    status = system_table->ConOut->OutputString(system_table->ConOut, char16buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: OutputString failed with status = %x", status);
 
-    return str16len(str);
+    status = system_table->BootServices->FreePages((paddr_t)char16buf, buf_pages);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: FreePages failed with status = %x", status);
+
+    return strlen(str);
 }
 
-void ulprintf(const CHAR16* fmt, ...) {
-    static CHAR16 buf[MAX_UEFI_PRINTF_LEN];
+void ulprintf(const char* fmt, ...) {
+    static char buf[MAX_UEFI_PRINTF_LEN];
 
     va_list args;
     va_start(args, fmt);
 
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
-    int len = sprintf(buf, L"[T%d][%tm] ", lapic_id, system_clock_us());
+    int len = sprintf(buf, "[T%d][%tm] ", lapic_id, system_clock_us());
     len += vsprintf(buf + len, fmt, args);
-    buf[len] = L'\n';
-    buf[len+1] = L'\0';
+    buf[len] = '\n';
+    buf[len+1] = '\0';
 
 #if QEMU
     for (size_t i = 0; buf[i]; i++) {
         bootloader_log[bootloader_log_idx++] = buf[i];
     }
 #else
-    buf[len] = L'\r';
-    buf[len+1] = L'\n';
-    buf[len+2] = L'\0';
+    buf[len] = '\r';
+    buf[len+1] = '\n';
+    buf[len+2] = '\0';
     uputs(buf);
 #endif
 }
@@ -71,54 +80,54 @@ void bootloader_log_flush() {
 #endif
 }
 
-static int sputc(CHAR16* buf, const CHAR16 chr) {
+static int strlen(const char* str) {
+    size_t i;
+    for (i = 0; str[i]; i++);
+    return i;
+}
+
+static int sputc(char* buf, const char chr) {
     *buf = chr;
     return 1;
 }
 
-static int sputs(CHAR16* buf, const CHAR16* str) {
+static int sputs(char* buf, const char* str) {
     for (int i = 0; str[i]; i++) {
         buf[i] = str[i];
     }
-    return str16len(str);
+    return strlen(str);
 }
 
-static int sprint_hex(CHAR16* buf, uint64_t n) {
-    static const CHAR16* chr = (CHAR16*)L"0123456789abcdef";
+static int sprint_hex(char* buf, uint64_t n) {
+    static const char* chr = "0123456789abcdef";
 
-    CHAR16 strbuf[U64_MAX_HEX_DIGITS + 1];
-    memset(strbuf, 0, sizeof(strbuf));
-    strbuf[0] = L'0';
-    strbuf[1] = L'x';
-
-    for (size_t i = 0; i < U64_MAX_HEX_DIGITS - 2; i++) {
-        strbuf[i+2] = chr[n >> (4*(15-i)) & 0xf];
+    int len = sputs(buf, "0x");
+    for (int i = 0; i < U64_MAX_HEX_DIGITS; i++) {
+        len += sputc(buf + len, chr[n >> (4*(15-i)) & 0xf]);
     }
 
-    sputs(buf, strbuf);
-    return str16len(strbuf);
+    return len;
 }
 
-static int sprint_decimal(CHAR16* buf, uint64_t n) {
-    CHAR16 strbuf[U64_MAX_DECIMAL_DIGITS + 1] = {};
-
+static int sprint_decimal(char* buf, uint64_t n) {
     uint8_t is_negative = ((int64_t)n < 0);
-    size_t magnitude = is_negative ? (size_t)-n : (size_t)n;
+    uint64_t magnitude = is_negative ? (uint64_t)-n : (uint64_t)n;
 
-    uint8_t idx = U64_MAX_DECIMAL_DIGITS - 1;
-    do {
-        strbuf[idx] = L'0' + magnitude % 10;
-        magnitude /= 10;
-        idx--;
-    } while (magnitude);
+    int len = 0;
+    if (is_negative) len += sputc(buf, '-');
 
-    if (is_negative) strbuf[idx] = L'-';
+    size_t div = 1;
+    while (div * 10 < magnitude) div *= 10;
 
-    sputs(buf, strbuf + idx + 1);
-    return str16len(strbuf + idx + 1);
+    while (div) {
+        len += sputc(buf + len, ((magnitude / div) % 10) + '0');
+        div /= 10;
+    }
+
+    return len;
 }
 
-static int sprint_time(CHAR16* buf, size_t clock, size_t conversion) {
+static int sprint_time(char* buf, size_t clock, size_t conversion) {
     uint64_t seconds = clock / conversion;
 
     int len = sprint_decimal(buf, seconds);
@@ -130,38 +139,39 @@ static int sprint_time(CHAR16* buf, size_t clock, size_t conversion) {
     return len;
 }
 
-static int sprintf(CHAR16* buf, const CHAR16* fmt, ...) {
+static int sprintf(char* buf, const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
-    return vsprintf(buf, fmt, args);
+    int len = vsprintf(buf, fmt, args);
+
+    va_end(args);
+    return len;
 }
 
-static int vsprintf(CHAR16* buf, const CHAR16* fmt, va_list args) {
+static int vsprintf(char* buf, const char* fmt, va_list args) {
     if (fmt == NULL) return 0;
 
     int len = 0;
-    for (size_t i = 0; fmt[i] != L'\0'; i++) {
-        if (fmt[i] != L'%') {
+    for (int i = 0; fmt[i]; i++) {
+        if (fmt[i] != '%') {
             len += sputc(buf + len, fmt[i]);
             continue;
         }
 
         switch (fmt[i + 1]) {
-            case L'd': len += sprint_decimal(buf + len, va_arg(args, int64_t)); break;
-            case L'x': len += sprint_hex(buf + len, va_arg(args, uint64_t)); break;
-            case L's': len += sputs(buf + len, va_arg(args, const CHAR16*)); break;
+            case 'd': len += sprint_decimal(buf + len, va_arg(args, int64_t)); break;
+            case 'x': len += sprint_hex(buf + len, va_arg(args, uint64_t)); break;
+            case 's': len += sputs(buf + len, va_arg(args, const char*)); break;
             case 't': switch (fmt[i + 2]) {
-                case L'm': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_MS); break;
-                case L'u': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_US); break;
-                case L'n': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_NS); break;
+                case 'm': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_MS); break;
+                case 'u': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_US); break;
+                case 'n': len += sprint_time(buf + len, va_arg(args, size_t), S_TO_NS); break;
             } i++; break;
-            case L'%': len += sputc(buf + len, L'%'); break;
+            case '%': len += sputc(buf + len, '%'); break;
         }
         i++;
     }
-
-    va_end(args);
 
     return len;
 }

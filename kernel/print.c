@@ -16,6 +16,7 @@ static void kp_backspace();
 
 static int sprint_hex(char* buf, uint64_t n);
 static int sprint_decimal(char* buf, uint64_t n);
+static int sprint_time(char* buf, size_t clock, size_t conversion);
 
 static uint32_t kp_curr_x_pos = 0;
 static uint32_t kp_curr_y_pos = 0;
@@ -95,36 +96,31 @@ int sputs(char* buf, const char* str) {
 
 static int sprint_hex(char* buf, uint64_t n) {
     static const char* chr = "0123456789abcdef";
-    static thread_local char strbuf[U64_MAX_HEX_DIGITS + 1];
 
-    strbuf[0] = '0';
-    strbuf[1] = 'x';
-
-    for (int i = 0; i < U64_MAX_HEX_DIGITS - 2; i++) {
-        strbuf[i+2] = chr[n >> (4*(15-i)) & 0xf];
+    int len = sputs(buf, "0x");
+    for (int i = 0; i < U64_MAX_HEX_DIGITS; i++) {
+        len += sputc(buf + len, chr[n >> (4*(15-i)) & 0xf]);
     }
 
-    sputs(buf, strbuf);
-    return strlen(strbuf);
+    return len;
 }
 
 static int sprint_decimal(char* buf, uint64_t n) {
-    static thread_local char strbuf[U64_MAX_DECIMAL_DIGITS + 1];
-
     uint8_t is_negative = ((int64_t)n < 0);
     uint64_t magnitude = is_negative ? (uint64_t)-n : (uint64_t)n;
 
-    uint8_t idx = U64_MAX_DECIMAL_DIGITS - 1;
-    do {
-        strbuf[idx] = '0' + magnitude % 10;
-        magnitude /= 10;
-        idx--;
-    } while (magnitude);
+    int len = 0;
+    if (is_negative) len += sputc(buf, '-');
 
-    if (is_negative) strbuf[idx] = '-';
+    size_t div = 1;
+    while (div * 10 < magnitude) div *= 10;
 
-    sputs(buf, strbuf + idx + 1);
-    return strlen(strbuf + idx + 1);
+    while (div) {
+        len += sputc(buf + len, ((magnitude / div) % 10) + '0');
+        div /= 10;
+    }
+
+    return len;
 }
 
 static int sprint_time(char* buf, size_t clock, size_t conversion) {

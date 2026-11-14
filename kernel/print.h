@@ -4,8 +4,7 @@
 #include <stdint.h>
 #include <stdarg.h>
 
-#define U64_MAX_HEX_DIGITS 18
-#define U64_MAX_DECIMAL_DIGITS 20
+#define U64_MAX_HEX_DIGITS 16
 
 #define MAX_KERNEL_PRINTF_LEN 0x1000
 
