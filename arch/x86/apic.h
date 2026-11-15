@@ -37,6 +37,10 @@
 typedef struct {
     bool is_bsp;
     size_t lapic_id;
+
+#if !QEMU
+    char __attribute__((aligned(MONITOR_ALIGNMENT))) wakeup_vector[64];
+#endif
 } cpu_info_t;
 
 typedef enum {

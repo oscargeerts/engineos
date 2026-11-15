@@ -30,22 +30,22 @@ extern size_t bootloader_log_idx;
 int uputs(const char* str) {
     // OutputString only accepts CHAR16 string
     CHAR16* char16buf = NULL;
-    size_t buf_pages = num_pages(strlen(str));
-    EFI_STATUS status = system_table->BootServices->AllocatePages(AllocateAnyPages, EfiLoaderData, buf_pages, (paddr_t*)&char16buf);
+    size_t buf_len = strlen(str) + 3;
+    EFI_STATUS status = system_table->BootServices->AllocatePages(AllocateAnyPages, EfiLoaderData, num_pages(buf_len), (paddr_t*)&char16buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
 
     // Can't memcpy due to different character sizes
-    for (size_t i = 0; str[i]; i++) {
+    for (size_t i = 0; i < buf_len; i++) {
         char16buf[i] = str[i];
     }
 
     status = system_table->ConOut->OutputString(system_table->ConOut, char16buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: OutputString failed with status = %x", status);
 
-    status = system_table->BootServices->FreePages((paddr_t)char16buf, buf_pages);
+    status = system_table->BootServices->FreePages((paddr_t)char16buf, num_pages(buf_len));
     panicif(EFI_ERROR(status), "UEFI: Fatal: FreePages failed with status = %x", status);
 
-    return strlen(str);
+    return buf_len - 1;
 }
 
 void ulprintf(const char* fmt, ...) {
@@ -57,10 +57,10 @@ void ulprintf(const char* fmt, ...) {
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
     int len = sprintf(buf, "[T%d][%tm] ", lapic_id, system_clock_us());
     len += vsprintf(buf + len, fmt, args);
-    buf[len] = '\n';
-    buf[len+1] = '\0';
 
 #if QEMU
+    buf[len] = '\n';
+    buf[len+1] = '\0';
     for (size_t i = 0; buf[i]; i++) {
         bootloader_log[bootloader_log_idx++] = buf[i];
     }

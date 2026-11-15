@@ -63,7 +63,9 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     boot_info->memory_map = efi_handoff();
 
-    //efi_update_virtual_address_map(&boot_info->memory_map);
+#if !QEMU
+    efi_update_virtual_address_map(&boot_info->memory_map);
+#endif
 
     efi_map_high_2gb();
 

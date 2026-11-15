@@ -2,6 +2,7 @@
 
 #include "gdt.h"
 #include "apic.h"
+#include "time.h"
 #include "vmm.h"
 
 #include "../../kernel/macros.h"

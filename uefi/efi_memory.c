@@ -79,11 +79,9 @@ efi_mmap_t efi_handoff() {
     status = system_table->BootServices->GetMemoryMap(&mmap_size, mmap_entries, &map_key, &descriptor_size, &descriptor_version);
     panicif(EFI_ERROR(status), "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
 
-    //status = system_table->BootServices->ExitBootServices(system_table, map_key);
-    //panicif(EFI_ERROR(status), "UEFI: Fatal: ExitBootServices failed with status = %x", status);
-
-#if QEMU
-    //uefi_log("UEFI: Exited boot services.");
+#if !QEMU
+    status = system_table->BootServices->ExitBootServices(system_table, map_key);
+    panicif(EFI_ERROR(status), "UEFI: Fatal: ExitBootServices failed with status = %x", status);
 #endif
 
     return (efi_mmap_t){
