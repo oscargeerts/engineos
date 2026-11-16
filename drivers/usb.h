@@ -6,7 +6,11 @@
 
 #include "../arch/x86/pmm.h"
 
+#if QEMU
 #define XHC_BAR_SIZE 0x4000
+#else
+#define XHC_BAR_SIZE 0x10000
+#endif
 
 #define XHC_MAX_PORTS 256
 

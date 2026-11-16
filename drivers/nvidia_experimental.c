@@ -15,9 +15,11 @@ int nv_initialise(void* pcie_base) {
     kernel_log("NVIDIA: Initialising.");
 
     pci_bar_info_t nv_base_bars[PCI_MAX_BARS];
-    nv_base_bars[1].is_64bit = 1;
-    nv_base_bars[3].is_64bit = 1;
-    PCI_map_device_bars(pcie_base, nv_base_bars, 6);
+    nv_base_bars[0] = (pci_bar_info_t){.is_64bit = 0, .size = TU102_BAR0_SIZE};
+    nv_base_bars[1] = (pci_bar_info_t){.is_64bit = 1, .size = TU102_BAR12_SIZE};
+    nv_base_bars[3] = (pci_bar_info_t){.is_64bit = 1, .size = TU102_BAR34_SIZE};
+    PCI_map_device_bars(pcie_base, nv_base_bars, 5);
+
     void* base = get_vaddr_mmio(nv_base_bars[0].base);
 
     nv_bar0_addr = base;

@@ -185,7 +185,12 @@ static int xhc_parse_ext_caps() {
 
     kernel_log("USB: Parsing xHC extended capabilities...");
 
-    xhc_ext_cap_t* curr = (void*)xhc_base_addr + xhc_cap_regs->hccparams1.xecp * sizeof(uint32_t);
+    if (xhc_cap_regs->hccparams1.xecp == 0) {
+        kernel_log("USB: No extended capabilities found.");
+        return 0;
+    }
+
+    volatile xhc_ext_cap_t* curr = (void*)xhc_base_addr + xhc_cap_regs->hccparams1.xecp * sizeof(uint32_t);
     while (curr) {
         switch (curr->capability_id) {
             case XHC_EXT_CAP_SUPPORTED_PROTOCOL:
@@ -372,6 +377,8 @@ static int xhc_initialise_devices() {
 }
 
 int xhc_initialise(void* pcie_base) {
+    if (xhc_is_initialised) return 0;
+
     kernel_log("USB: Initialising xHC.");
 
     pci_bar_info_t xhc_base_bar = {.size = XHC_BAR_SIZE, .is_64bit = 1};

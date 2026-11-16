@@ -113,7 +113,7 @@ static int sprint_decimal(char* buf, uint64_t n) {
     if (is_negative) len += sputc(buf, '-');
 
     size_t div = 1;
-    while (div * 10 < magnitude) div *= 10;
+    while (div * 10 <= magnitude) div *= 10;
 
     while (div) {
         len += sputc(buf + len, ((magnitude / div) % 10) + '0');

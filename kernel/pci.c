@@ -61,13 +61,24 @@ static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t 
 }
 
 uint64_t PCI_read_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
+#if QEMU
     uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     return *addr;
+#else
+    uint64_t low = PCI_read_at_offset(bus, dev, func, offset);
+    uint64_t high = PCI_read_at_offset(bus, dev, func, offset + 4);
+    return high << 32 | low;
+#endif
 }
 
 static void PCI_write_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint64_t val) {
+#if QEMU
     volatile uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     *addr = val;
+#else
+    PCI_write_at_offset(bus, dev, func, offset, val & 0xffffffff);
+    PCI_write_at_offset(bus, dev, func, offset + 4, val >> 32);
+#endif
 }
 
 static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev) {

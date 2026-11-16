@@ -116,7 +116,7 @@ static int nvme_identify_controller() {
     int status = nvme_send_command(&admin_submq, &admin_compq, NVME_IDENTIFY_OPCODE, 0, data, cmd_specific);
     errorif(status, return -1, "NVMe: Failed to load controller info.");
 
-    kernel_log("NVMe: Loaded controller info.");
+    kernel_log("NVMe: Identified controller as %s.", controller_info.mn);
     return status;
 }
 
@@ -221,6 +221,8 @@ int nvme_write(void* buf, size_t lba, size_t sectors) {
 }
 
 int nvme_initialise(void* pcie_base) {
+    if (nvme_is_initialised) return 0;
+
     kernel_log("NVMe: Initialising.");
 
     pci_bar_info_t nvme_base_bar = {.size = NVME_BAR_SIZE, .is_64bit = 1};
