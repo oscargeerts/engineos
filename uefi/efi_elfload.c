@@ -5,6 +5,8 @@
 #include "efi_memory.h"
 #include "efi_print.h"
 
+#include "../kernel/config.h"
+
 #include "../arch/x86/asm.h"
 
 extern EFI_SYSTEM_TABLE* system_table;
@@ -55,7 +57,7 @@ void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_size) {
         memcpy(load_addr, file_addr, phdrs[i].filesz);
     }
 
-#if QEMU
+#if SERIAL_LOGGING
     uefi_log("UEFI: Loaded kernel at %x (entry point at %x).", VMM_KERNEL_BASE_ADDR, hdr->pentry_offset);
 #endif
 

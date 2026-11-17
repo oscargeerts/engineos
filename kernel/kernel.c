@@ -2,14 +2,11 @@
 
 #include "kernel.h"
 #include "boot_info.h"
+#include "config.h"
 #include "debug.h"
-#include "elf.h"
-#include "device.h"
 #include "display.h"
-#include "memory.h"
 #include "panic.h"
 #include "pci.h"
-#include "print.h"
 #include "proc.h"
 #include "sched.h"
 #include "tty.h"
@@ -20,18 +17,14 @@
 #include "../arch/x86/gdt.h"
 #include "../arch/x86/idt.h"
 #include "../arch/x86/ioapic.h"
-#include "../arch/x86/syscall.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
-#include "../drivers/nvme.h"
 #include "../drivers/ps2.h"
-#include "../drivers/usb.h"
 
 #include "../fs/ext4.h"
 
 #include "../shell/shell.h"
-#include "../shell/shutils.h"
 
 boot_info_t* boot_info;
 EFI_SYSTEM_TABLE* efi_system_table;
@@ -45,7 +38,14 @@ __attribute__ ((noreturn)) void die() {
 __attribute__ ((noreturn)) void reboot() {
     kernel_log("SYSTEM: Rebooting.");
 
+#if ENABLE_EXITBOOTSERVICES
     efi_system_table->RuntimeServices->ResetSystem(EfiResetCold, EFI_SUCCESS, 0, NULL);
+#else
+    // Triple fault
+    idtr_t null_idt = (idtr_t){.limit = 0};
+    lidt(null_idt);
+    __asm__ volatile("int 0x8");
+#endif
 
     die();
 }
@@ -92,7 +92,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 
     sched_queue_kernel_task(ioapic_initialise, NULL, 0);
 
-#if QEMU
+#if PS2
     sched_queue_kernel_task(PS2_initialise, NULL, 0);
 #endif
 

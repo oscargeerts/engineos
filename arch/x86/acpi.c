@@ -8,7 +8,7 @@
 #include "time.h"
 #include "vmm.h"
 
-#include "../../kernel/debug.h"
+#include "../../kernel/config.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/pci.h"
@@ -32,7 +32,7 @@ static sdt_hdr_t* ssdt = NULL;
 static int ACPI_get_RSDP() {
     kernel_log("ACPI: Locating Root System Descriptor Pointer.");
 
-#if QEMU
+#if !ENABLE_EXITBOOTSERVICES
     efi_system_table->ConfigurationTable = get_vaddr((paddr_t)efi_system_table->ConfigurationTable);
 #endif
 

@@ -2,7 +2,7 @@
 
 #include "nvme.h"
 
-#include "../kernel/debug.h"
+#include "../kernel/config.h"
 #include "../kernel/macros.h"
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
@@ -116,7 +116,9 @@ static int nvme_identify_controller() {
     int status = nvme_send_command(&admin_submq, &admin_compq, NVME_IDENTIFY_OPCODE, 0, data, cmd_specific);
     errorif(status, return -1, "NVMe: Failed to load controller info.");
 
-    kernel_log("NVMe: Identified controller as %s.", controller_info.mn);
+    char nvme_name[41] = {};
+    memcpy(nvme_name, controller_info.mn, 40);
+    kernel_log("NVMe: Identified controller as %s.", nvme_name);
     return status;
 }
 

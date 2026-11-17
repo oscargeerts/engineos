@@ -4,8 +4,9 @@
 
 #include "efi_print.h"
 #include "efi_macros.h"
-#include "efi_main.h"
 #include "efi_memory.h"
+
+#include "../kernel/config.h"
 
 #include "../arch/x86/time.h"
 
@@ -58,7 +59,7 @@ void ulprintf(const char* fmt, ...) {
     int len = sprintf(buf, "[T%d][%tm] ", lapic_id, system_clock_us());
     len += vsprintf(buf + len, fmt, args);
 
-#if QEMU
+#if SERIAL_LOGGING
     buf[len] = '\n';
     buf[len+1] = '\0';
     for (size_t i = 0; buf[i]; i++) {
@@ -73,9 +74,9 @@ void ulprintf(const char* fmt, ...) {
 }
 
 void bootloader_log_flush() {
-#if QEMU
+#if SERIAL_LOGGING
     for (size_t i = 0; i < bootloader_log_idx; i++) {
-        outb(QEMU_STDOUT_PORT, bootloader_log[i]);
+        outb(QEMU_DEBUGCON_PORT, bootloader_log[i]);
     }
 #endif
 }

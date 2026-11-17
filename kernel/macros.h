@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config.h"
 #include "debug.h"
 
 #define CONCAT(a, b) a##b
@@ -26,7 +27,7 @@ static inline void __void_args(...) {return;}
 
 #define bsp_log(fmt, ...) do { \
     if (cpu_info.is_bsp) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
-} while (0);
+} while (0)
 
 #define errorif(exp, action, fmt, ...) do { \
     if (unlikely(exp)) { \

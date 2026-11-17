@@ -5,6 +5,8 @@
 #include "efi_macros.h"
 #include "efi_print.h"
 
+#include "../kernel/config.h"
+
 #include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
@@ -50,8 +52,8 @@ void efi_map_high_2gb() {
     static __attribute__((aligned(FRAME_SIZE))) pt_entry_t pml4t[PT_ENTRIES];
     static __attribute__((aligned(FRAME_SIZE))) pt_entry_t high_mem_pdpt[PT_ENTRIES];
 
-    high_mem_pdpt[PT_ENTRIES - 2] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = (0) >> 12};
-    high_mem_pdpt[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = (PAGE_SIZE_1GB) >> 12};
+    high_mem_pdpt[PT_ENTRIES - 2] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = 0};
+    high_mem_pdpt[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .ps = 1, .addr = PAGE_SIZE_1GB >> 12};
 
     pt_entry_t* uefi_pml4t = (void*)get_reg(cr3);
 
@@ -79,7 +81,7 @@ efi_mmap_t efi_handoff() {
     status = system_table->BootServices->GetMemoryMap(&mmap_size, mmap_entries, &map_key, &descriptor_size, &descriptor_version);
     panicif(EFI_ERROR(status), "UEFI: Fatal: GetMemoryMap failed with status = %x", status);
 
-#if !QEMU
+#if ENABLE_EXITBOOTSERVICES
     status = system_table->BootServices->ExitBootServices(system_table, map_key);
     panicif(EFI_ERROR(status), "UEFI: Fatal: ExitBootServices failed with status = %x", status);
 #endif
@@ -112,9 +114,9 @@ void efi_update_virtual_address_map(efi_mmap_t* mmap) {
         mmap->descriptor_version,
         mmap->entries
     );
-    panicif(EFI_ERROR(status), "VMM: Error: SetVirtualAddressMap failed with status %x", status);
+    panicif(EFI_ERROR(status), "UEFI: Error: SetVirtualAddressMap failed with status %x", status);
 
-#if QEMU
+#if ENABLE_SERIAL_LOGGING
     uefi_log("UEFI: Updated virtual address map.");
 #endif
 }

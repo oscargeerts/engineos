@@ -1,25 +1,23 @@
 #include <stdbool.h>
-#include <stdint.h>
 #include <stdarg.h>
 
 #include "debug.h"
-#include "kernel.h"
+#include "boot_info.h"
+#include "config.h"
 #include "macros.h"
-#include "memory.h"
 #include "print.h"
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
 #include "../arch/x86/registers.h"
 #include "../arch/x86/time.h"
-#include "../arch/x86/vmm.h"
 
 static void debug_log_header();
 static void debug_log_output(char chr);
 
 static volatile bool log_lock = 0;
 
-#if QEMU
+#if SERIAL_LOGGING
 static __attribute__((noinit)) char debug_log_buf[PAGE_SIZE_2MB];
 static size_t debug_log_buf_idx = 0;
 #endif
@@ -50,7 +48,7 @@ static void debug_log_header() {
 }
 
 static void debug_log_output(char chr) {
-#if QEMU
+#if SERIAL_LOGGING
     debug_log_buf[debug_log_buf_idx++] = chr;
 #else
     kp_putc(chr);
@@ -58,15 +56,15 @@ static void debug_log_output(char chr) {
 }
 
 void debug_log_flush() {
-#if QEMU
+#if SERIAL_LOGGING
     thread_locked (log_lock, __ATOMIC_RELAXED) {
         char* boot_log = get_vaddr_kernel((paddr_t)boot_info->bootloader_log);
         for (size_t i = 0; boot_log[i]; i++) {
-            outb(QEMU_STDOUT_PORT, boot_log[i]);
+            outb(QEMU_DEBUGCON_PORT, boot_log[i]);
         }
 
         for (size_t i = 0; i < debug_log_buf_idx; i++) {
-            outb(QEMU_STDOUT_PORT, debug_log_buf[i]);
+            outb(QEMU_DEBUGCON_PORT, debug_log_buf[i]);
         }
     }
 #endif

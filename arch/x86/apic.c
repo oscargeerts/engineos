@@ -9,6 +9,7 @@
 #include "time.h"
 #include "vmm.h"
 
+#include "../../kernel/config.h"
 #include "../../kernel/elf.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
@@ -87,8 +88,7 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
         ap_bitfield |= 1 << lapics[i];
     }
 
-    bsp_lapic_id = cpu_info.lapic_id;
-    ap_initialised_bitfield |= (1 << bsp_lapic_id);
+    ap_initialised_bitfield |= (1 << cpu_info.lapic_id);
 
     kernel_cr3 = get_reg(cr3);
     kernel_idtr = sidt();
@@ -97,7 +97,7 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
 }
 
 static void x2apic_broadcast_init_ipi() {
-#if QEMU
+#if KVM
     lapic_icr_t init_ipi = {.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
     vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info.lapic_id), 0, 0, init_ipi.raw);
 #else
@@ -108,7 +108,7 @@ static void x2apic_broadcast_init_ipi() {
 
 static void x2apic_broadcast_sipi() {
     paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
-#if QEMU
+#if KVM
     lapic_icr_t sipi = {.vector = vector, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
     vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info.lapic_id), 0, 0, sipi.raw);
 #else
@@ -140,7 +140,7 @@ int lapics_initialise(uint8_t lapics[], size_t num_lapics) {
 }
 
 void x2apic_send_ipi(size_t lapic_id, uint8_t vector) {
-#if QEMU
+#if KVM
     lapic_icr_t icr = {.vector = vector, .init_deassert = NO_DEASSERT};
     vmcall(KVM_HC_SEND_IPI, 1 << lapic_id, 0, 0, icr.raw);
 #else

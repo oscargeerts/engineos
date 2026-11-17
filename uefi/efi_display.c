@@ -4,10 +4,12 @@
 #include "efi_macros.h"
 #include "efi_print.h"
 
+#include "../kernel/config.h"
+
 extern EFI_SYSTEM_TABLE* system_table;
 
 edid_t* efi_get_display_edid(size_t* edid_size) {
-#if !QEMU
+#if DISPLAY_EDID
     EFI_STATUS status;
 
     EFI_HANDLE* gop_handles;

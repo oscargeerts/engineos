@@ -6,6 +6,7 @@
 #include "idt.h"
 #include "time.h"
 
+#include "../../kernel/config.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/macros.h"
 #include "../../kernel/memory.h"

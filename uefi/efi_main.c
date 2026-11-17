@@ -12,6 +12,7 @@
 #include "efi_print.h"
 
 #include "../kernel/boot_info.h"
+#include "../kernel/config.h"
 #include "../kernel/print.h"
 
 #include "../arch/x86/asm.h"
@@ -37,9 +38,11 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
     system_table = s_table;
 
     EFI_STATUS status;
+
+#if SERIAL_LOGGING
     status = system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, 1, (paddr_t*)&bootloader_log);
     panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
-    memset(bootloader_log, 0, PAGE_SIZE_4KB);
+#endif
 
     status = system_table->BootServices->AllocatePages(AllocateMaxAddress, EfiRuntimeServicesData, num_pages(sizeof(boot_info_t)), (paddr_t*)&boot_info);
     panicif(EFI_ERROR(status), "UEFI: Fatal: AllocatePages failed with status = %x", status);
@@ -63,7 +66,7 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     boot_info->memory_map = efi_handoff();
 
-#if !QEMU
+#if ENABLE_EXITBOOTSERVICES
     efi_update_virtual_address_map(&boot_info->memory_map);
 #endif
 

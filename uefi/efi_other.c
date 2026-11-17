@@ -6,7 +6,7 @@
 #include "efi_macros.h"
 #include "efi_print.h"
 
-#include "../kernel/proc.h"
+#include "../kernel/config.h"
 
 #include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
@@ -32,7 +32,7 @@ void efi_set_control_registers() {
 }
 
 size_t TSC_get_frequency() {
-#if QEMU
+#if KVM
     size_t freq = rdmsr(MSR_HV_X64_TSC_FREQUENCY);
 #else
     size_t freq = cpuid(CPUID_CLOCK_FREQUENCY, 0, eax) * 1000000;

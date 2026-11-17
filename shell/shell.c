@@ -5,6 +5,7 @@
 #include "shell.h"
 #include "shutils.h"
 
+#include "../kernel/config.h"
 #include "../kernel/display.h"
 #include "../kernel/kernel.h"
 #include "../kernel/macros.h"
@@ -289,11 +290,8 @@ static int sh_execute_command(char* cmd, int argc, char** argv) {
     char path_buf[MAX_CMD_LEN];
     strcpy(path_buf, "/bin/");
     strcat(path_buf, cmd);
-#if QEMU
+
     return sys_exec(path_buf, argc, argv);
-#else
-    return SH_NOT_FOUND;
-#endif
 }
 
 static void sh_process_command(char* cmd) {
@@ -334,12 +332,12 @@ static void sh_process_command(char* cmd) {
 int sh_main(void*) {
     kernel_log("Shell: Starting.");
 
-#if QEMU
+#if PS2
     spin_while(!PS2_is_initialised);
     PS2_request_input();
+#endif
 
     spin_while(!ext4_is_initialised || !xhc_is_initialised);
-#endif
 
     vterm_buf = VMM_alloc_pages(num_pages(VTERM_BUF_SIZE + VTERM_PADDING), PAGE_SIZE_4KB);
     memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);

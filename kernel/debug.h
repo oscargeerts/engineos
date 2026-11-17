@@ -4,15 +4,7 @@
 
 #include "../arch/x86/registers.h"
 
-#define ENABLE_LOGGING 1
-
-#define QEMU 1
-
-#define PMM_TRACE 0
-#define VMM_TRACE 0
-#define X2APIC_TRACE 0
-
-#define QEMU_STDOUT_PORT 0xe9
+#define QEMU_DEBUGCON_PORT 0xe9
 
 typedef struct stack_frame stack_frame_t;
 struct stack_frame {

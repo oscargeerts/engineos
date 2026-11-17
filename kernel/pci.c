@@ -1,14 +1,11 @@
 #include <stdint.h>
 
 #include "pci.h"
-#include "debug.h"
-#include "kernel.h"
+#include "config.h"
 #include "memory.h"
 #include "sched.h"
 
 #include "../arch/x86/acpi.h"
-#include "../arch/x86/apic.h"
-#include "../arch/x86/asm.h"
 #include "../arch/x86/pmm.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
@@ -61,23 +58,23 @@ static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t 
 }
 
 uint64_t PCI_read_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
-#if QEMU
-    uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
-    return *addr;
-#else
+#if PCI_STRICT_IO_WIDTH
     uint64_t low = PCI_read_at_offset(bus, dev, func, offset);
     uint64_t high = PCI_read_at_offset(bus, dev, func, offset + 4);
     return high << 32 | low;
+#else
+    uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    return *addr;
 #endif
 }
 
 static void PCI_write_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint64_t val) {
-#if QEMU
-    volatile uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
-    *addr = val;
-#else
+#if PCI_STRICT_IO_WIDTH
     PCI_write_at_offset(bus, dev, func, offset, val & 0xffffffff);
     PCI_write_at_offset(bus, dev, func, offset + 4, val >> 32);
+#else
+    volatile uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    *addr = val;
 #endif
 }
 
@@ -206,7 +203,7 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
                 break;
             case PCI_DEVICE_VGA:
                 kernel_log("PCI: Found VGA capable graphics device at bus = %d, device = %d", bus, dev);
-#if !QEMU
+#if NVIDIA_TU102
                 sched_queue_kernel_task(nv_initialise, device_base, 0);
 #endif
                 break;
@@ -226,7 +223,7 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
                 sched_queue_kernel_task(xhc_initialise, device_base, 0);
                 break;
             case PCI_DEVICE_NONE:
-#if QEMU // QEMU assigns PCI devices sequentially; not so on real hardware
+#if QEMU // QEMU packs devices into the busses; we can safely return if there are none left.  Not so on real hardware.
                 kernel_log("PCI: Found all available devices on bus %d.", bus);
                 return;
 #else
@@ -239,9 +236,7 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
         }
     }
 
-#if !QEMU
     kernel_log("PCI: Found all available devices on bus %d.", bus);
-#endif
 }
 
 int PCI_probe_devices(void*) {
