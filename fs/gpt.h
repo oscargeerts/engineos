@@ -4,10 +4,10 @@
 
 #include "../kernel/macros.h"
 
+#include "../drivers/nvme.h"
+
 #define GPT_HEADER_LBA 1
 
-//#define GPT_PARTITION_TYPE_ESP {0x11d2f81fc12a7328, 0x3bc93ec9a0004bba}
-//#define GPT_PARTITION_TYPE_EXT4 {0x477284830fc63daf, 0xe47d47d8693d798e}
 #define GPT_PARTITION_TYPE_ESP 0x3bc93ec9a0004bba11d2f81fc12a7328uwb
 #define GPT_PARTITION_TYPE_EXT4 0xe47d47d8693d798e477284830fc63dafuwb
 
@@ -45,4 +45,4 @@ typedef struct {
     char name[72];
 } gpt_partition_t;
 
-int gpt_parse_partitions();
+int gpt_parse_partitions(dev_nvme_t* drive);

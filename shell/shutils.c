@@ -137,15 +137,18 @@ uint8_t sh_sleep(int argc, char** argv) {
 }
 
 uint8_t sh_read(int argc, char** argv) {
-    if (argc < 3) return -1;
+    if (argc < 4) return -1;
 
-    uint64_t lba = atoi(argv[1]);
-    uint64_t blocks = atoi(argv[2]);
+    uint64_t drive_id = atoi(argv[1]);
+    uint64_t lba = atoi(argv[2]);
+    uint64_t blocks = atoi(argv[3]);
 
-    uint8_t __attribute__((aligned(NVME_PAGE_SIZE))) buf[blocks*NVME_SECTOR_SIZE] = {};
-    nvme_read(buf, lba, blocks);
+    void* buf = VMM_alloc_pages_kernelmode(num_pages(blocks*NVME_SECTOR_SIZE), PAGE_SIZE_4KB);
+    nvme_read(nvme_drives[drive_id], buf, lba, blocks);
 
     sh_x_parsed((uint64_t*)buf, 64*blocks, 4, SH_X_NO_PRINT_ADDRESSES);
+
+    VMM_free_pages_kernelmode(buf, num_pages(blocks*NVME_SECTOR_SIZE));
 
     return 0;
 }

@@ -30,19 +30,21 @@ static FILE* ext4_read_inode(int inode);
 
 bool ext4_is_initialised = false;
 
+static dev_nvme_t* drive;
 static size_t partition_lba;
 
-static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t ext4_info_buf[sizeof(ext4_superblock_t) + sizeof(ext4_block_group_descriptor_t)];
+static __attribute__((aligned(NVME_PAGE_SIZE))) uint8_t ext4_info_buf[EXT4_INFO_SIZE];
 
 static ext4_superblock_t* superblock = (void*)ext4_info_buf;
 static ext4_block_group_descriptor_t* bg_desc = ((void*)ext4_info_buf) + sizeof(ext4_superblock_t);
 static ext4_inode_t* inode_table = NULL;
 
-int ext4_initialise(size_t partition_start_lba) {
-    kernel_log("EXT4: Setting active partition to LBA %d", partition_start_lba);
+int ext4_initialise(dev_nvme_t* root_drive, size_t partition_start_lba) {
+    drive = root_drive;
+    kernel_log("EXT4: Initialising... (Partition at drive %d LBA %d)", drive->id, partition_start_lba);
 
     kernel_log("EXT4: Reading Ext4 superblock and Block Group Descriptor 0 to %x", partition_start_lba, &superblock);
-    errorif(nvme_read(ext4_info_buf, partition_start_lba + 2, 3) == -1, return -1,
+    errorif(nvme_read(drive, ext4_info_buf, partition_start_lba + 2, 3) == -1, return -1,
             "EXT4: Error: cannot read Ext4 info at LBA %d.", partition_start_lba);
 
     errorif(superblock->magic != EXT4_MAGIC, return -1, "EXT4: Error: not an Ext4 partition.");
@@ -66,7 +68,7 @@ static int ext4_load_inode_table() {
     size_t lba = ext4_lba_from_block(bg_desc->inode_table_addr_low);
     size_t sectors = (superblock->inode_size * superblock->num_inodes_per_group) / NVME_SECTOR_SIZE;
 
-    errorif(nvme_read((void*)inode_table, lba, sectors) == -1, return -1, "EXT4: Failed to read inode table.");
+    errorif(nvme_read(drive, (void*)inode_table, lba, sectors) == -1, return -1, "EXT4: Failed to read inode table.");
 
     kernel_log("EXT4: Loaded inode table at %x", inode_table);
     return 0;
@@ -136,7 +138,7 @@ static size_t ext4_inode_from_path(const char* path) {
         size_t curr_directory_lba = ext4_lba_from_inode(curr_inode);
         errorif(curr_directory_lba == -1ULL, return -1, "EXT4: Failed to resolve LBA of inode %d", curr_inode);
 
-        errorif(nvme_read(directory_buf, curr_directory_lba, 8) == -1, return -1,
+        errorif(nvme_read(drive, directory_buf, curr_directory_lba, 8) == -1, return -1,
                 "EXT4: Failed to read directory contents at LBA %d.", curr_directory_lba);
 
         ext4_file_t* next_file = ext4_find_file_in_directory(directory_buf, path_split[i]);
@@ -190,12 +192,12 @@ static FILE* ext4_read_inode(int inode) {
             curr_buf_ptr += sparse_bytes;
         }
 
-        read_recipts[i] = nvme_read_async(curr_buf_ptr, lba, sectors);
+        read_recipts[i] = nvme_read_async(drive, curr_buf_ptr, lba, sectors);
 
         curr_buf_ptr += sectors * NVME_SECTOR_SIZE;
     }
 
-    errorif(nvme_accept_reads(read_recipts, extent_header->entries) == -1, return NULL, "EXT4: Failed to read inode %d", inode);
+    errorif(nvme_accept_reads(drive, read_recipts, extent_header->entries) == -1, return NULL, "EXT4: Failed to read inode %d", inode);
     VMM_free_pages_kernelmode(read_recipts, 1);
 
     FILE* file = VMM_alloc_pages(num_pages(sizeof(FILE)), PAGE_SIZE_4KB);

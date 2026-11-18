@@ -30,7 +30,7 @@ static int ef_set_partition(uint64_t partition_lba) {
     kernel_log("ExFAT: Setting active partition to LBA %x", partition_lba);
 
     memset(&ef_headers, 0, sizeof(ef_headers_t));
-    errorif(nvme_read(&ef_headers, partition_lba, 1) == -1, return -1,
+    errorif(nvme_read(NULL, &ef_headers, partition_lba, 1) == -1, return -1,
             "ExFAT: Failed to read header partition %x", partition_lba);
     errorif(ef_headers.filesystem_name != EXFAT_FILESYSTEM_LABEL, return -1,
             "ExFAT: LBA %x does not contain ExFAT partition.", partition_lba);
@@ -95,7 +95,7 @@ static int ef_list_directory_contents(ef_file_t* directory) {
     ef_file_entry_t directory_contents[EXFAT_FILE_ENTRIES_PER_CLUSTER];
 
     uint64_t lba = ef_lba_from_cluster(directory->info.start_cluster);
-    errorif(nvme_read(directory_contents, lba, 1<<ef_headers.sector_to_cluster_shift) == -1, return -1,
+    errorif(nvme_read(NULL, directory_contents, lba, 1<<ef_headers.sector_to_cluster_shift) == -1, return -1,
             "ExFAT: Failed to read directory contents at LBA %x.", lba);
 
     for (int i = 0; i < EXFAT_FILE_ENTRIES_PER_CLUSTER; i++) {
@@ -144,7 +144,7 @@ static int ef_get_file(ef_file_t* filebuf, const char* path) {
     uint64_t curr_directory_lba = ef_lba_from_cluster(ef_headers.root_dir_cluster);
     int file_idx = 0;
     for (int i = 0; path_split[i] && i < EXFAT_MAX_FILE_DEPTH; i++) {
-        errorif(nvme_read(directory_buf, curr_directory_lba, 1<<ef_headers.sector_to_cluster_shift) == -1, return -1,
+        errorif(nvme_read(NULL, directory_buf, curr_directory_lba, 1<<ef_headers.sector_to_cluster_shift) == -1, return -1,
                 "ExFAT: Failed to read directory contents at LBA %x.", curr_directory_lba);
 
         char* next_file = path_split[i];
@@ -180,7 +180,7 @@ static int ef_read_file(uint8_t* buf, const char* path) {
     uint64_t file_size = file.info.file_size;
     uint64_t file_blocks = file_size / EXFAT_SECTOR_SIZE + 1;
 
-    errorif(nvme_read(buf, start_lba, file_blocks) == -1, return -1, "ExFAT: Failed to read %s", path);
+    errorif(nvme_read(NULL, buf, start_lba, file_blocks) == -1, return -1, "ExFAT: Failed to read %s", path);
 
     kernel_log("ExFAT: Read file %s to %x", path, buf);
     return 0;

@@ -3,7 +3,11 @@
 #include <stdint.h>
 
 #include "../kernel/macros.h"
+
 #include "../arch/x86/pmm.h"
+#include "../arch/x86/vmm.h"
+
+#define NVME_MAX_DRIVES 8
 
 #define NVME_DB_OFFSET 0x1000
 
@@ -287,12 +291,33 @@ typedef struct {
     size_t num_recipts;
 } nvme_read_recipt_t;
 
+typedef struct {
+    size_t id;
+
+    void* pcie_base;
+
+    volatile nvme_regs_t* nvme_regs;
+    volatile nvme_doorbell_t* nvme_doorbells;
+    nvme_identify_controller_t nvme_info;
+
+    size_t max_transfer_sectors;
+
+    __attribute__((aligned(NVME_PAGE_SIZE))) nvme_submq_entry_t admin_submq_buf[NVME_QUEUE_SIZE];
+    __attribute__((aligned(NVME_PAGE_SIZE))) nvme_compq_entry_t admin_compq_buf[NVME_QUEUE_SIZE];
+    nvme_submq_t admin_submq;
+    nvme_compq_t admin_compq;
+
+    nvme_submq_t* io_submq;
+    nvme_compq_t* io_compq;
+} dev_nvme_t;
+
 extern bool nvme_is_initialised;
+extern dev_nvme_t* nvme_drives[NVME_MAX_DRIVES];
 
-nvme_read_recipt_t nvme_read_async(void* buf, size_t lba, size_t sectors);
-int nvme_accept_reads(nvme_read_recipt_t* read_recipts, size_t n);
-int nvme_read(void* buf, size_t lba, size_t sectors);
+nvme_read_recipt_t nvme_read_async(dev_nvme_t* drive, void* buf, size_t lba, size_t sectors);
+int nvme_accept_reads(dev_nvme_t* drive, nvme_read_recipt_t* read_recipts, size_t n);
+int nvme_read(dev_nvme_t* drive, void* buf, size_t lba, size_t sectors);
 
-int nvme_write(void* buf, size_t lba, size_t sectors);
+int nvme_write(dev_nvme_t* drive, void* buf, size_t lba, size_t sectors);
 
-int nvme_initialise(void* base);
+int nvme_initialise(void* pcie_base);

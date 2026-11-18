@@ -155,6 +155,6 @@ static inline void tl_cleanup(tl_lock_t* tl_lock) {
 //     ...
 // } error_if_timeout(...);
 #define error_if_timeout(action, fmt, ...) else do { \
-    debug_log_printf(fmt __VA_OPT__(,) __VA_ARGS__); \
+    debug_log_printf(fmt"\n" __VA_OPT__(,) __VA_ARGS__); \
     action; \
 } while (0)

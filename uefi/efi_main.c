@@ -13,7 +13,6 @@
 
 #include "../kernel/boot_info.h"
 #include "../kernel/config.h"
-#include "../kernel/print.h"
 
 #include "../arch/x86/asm.h"
 

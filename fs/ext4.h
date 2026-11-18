@@ -7,9 +7,13 @@
 
 #include "../kernel/macros.h"
 
+#include "../drivers/nvme.h"
+
 #define ROOTFS_PARTITION_LBA 0x20800
 
 #define EXT4_MAGIC 0xef53
+
+#define EXT4_INFO_SIZE (NVME_SECTOR_SIZE*num_sectors(sizeof(ext4_superblock_t) + sizeof(ext4_block_group_descriptor_t)))
 
 #define EXT4_EXTENTS_FLAG 0x80000
 
@@ -251,7 +255,7 @@ typedef struct __attribute__((packed)) {
 
 extern bool ext4_is_initialised;
 
-int ext4_initialise(size_t partition_start_lba);
+int ext4_initialise(dev_nvme_t* root_drive, size_t partition_start_lba);
 
 int ext4_is_directory(const char* path);
 
