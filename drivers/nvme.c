@@ -110,8 +110,6 @@ static int nvme_identify_controller(dev_nvme_t* drive) {
 }
 
 static int nvme_create_io_queue_pair(dev_nvme_t* drive, nvme_submq_t** subm, nvme_compq_t** comp) {
-    static uint32_t queue_id = 1;
-
     void* subm_addr = VMM_alloc_pages_kernelmode(num_pages(NVME_PAGE_SIZE), PAGE_SIZE_4KB);
     void* comp_addr = VMM_alloc_pages_kernelmode(num_pages(NVME_PAGE_SIZE), PAGE_SIZE_4KB);
     memset(subm_addr, 0, PAGE_SIZE_4KB);
@@ -123,9 +121,9 @@ static int nvme_create_io_queue_pair(dev_nvme_t* drive, nvme_submq_t** subm, nvm
 
     uint32_t irq_vector = 0, flags = NVME_QUEUE_CONTIGUOUS;
     nvme_cmd_data_t subm_cmd_data = {.prp1 = get_paddr(subm_addr)};
-    nvme_cmd_specific_t subm_cmd_specific = {.dword10 = (NVME_QUEUE_SIZE - 1) << 16 | queue_id, .dword11 = queue_id << 16 | flags};
+    nvme_cmd_specific_t subm_cmd_specific = {.dword10 = (NVME_QUEUE_SIZE - 1) << 16 | drive->queue_id, .dword11 = drive->queue_id << 16 | flags};
     nvme_cmd_data_t comp_cmd_data = {.prp1 = get_paddr(comp_addr)};
-    nvme_cmd_specific_t comp_cmd_specific = {.dword10 = (NVME_QUEUE_SIZE - 1) << 16 | queue_id, .dword11 = irq_vector << 16 | flags};
+    nvme_cmd_specific_t comp_cmd_specific = {.dword10 = (NVME_QUEUE_SIZE - 1) << 16 | drive->queue_id, .dword11 = irq_vector << 16 | flags};
 
     nvme_cmd_recipt_t comp_recipt = nvme_submit_async(
             drive, &drive->admin_submq, &drive->admin_compq, NVME_CREATE_COMP_QUEUE_OPCODE, 0, comp_cmd_data, comp_cmd_specific
@@ -139,8 +137,8 @@ static int nvme_create_io_queue_pair(dev_nvme_t* drive, nvme_submq_t** subm, nvm
 
     errorif(subm_status || comp_status, return -1, "NVMe: Failed to create IO queue pair.  Statuses: SQ: %d, CQ: %d.", subm_status, comp_status);
 
-    kernel_log("NVMe: IO queue pair created.  SUBM %d at %x, COMP %d at %x.", queue_id, subm_addr, queue_id, comp_addr);
-    queue_id++;
+    kernel_log("NVMe: IO queue pair created.  SUBM %d at %x, COMP %d at %x.", drive->queue_id, subm_addr, drive->queue_id, comp_addr);
+    drive->queue_id++;
     return 0;
 }
 
@@ -233,6 +231,7 @@ int nvme_initialise(void* pcie_base) {
     drive->nvme_regs = get_vaddr_mmio(nvme_base_bar.base);
     drive->nvme_doorbells = (void*)drive->nvme_regs + NVME_DB_OFFSET;
 
+    drive->queue_id = 1;
     drive->admin_submq = (nvme_submq_t){.addr = drive->admin_submq_buf, .size = NVME_QUEUE_SIZE - 1};
     drive->admin_compq = (nvme_compq_t){.addr = drive->admin_compq_buf, .size = NVME_QUEUE_SIZE - 1};
 

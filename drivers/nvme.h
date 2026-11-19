@@ -307,6 +307,7 @@ typedef struct {
     nvme_submq_t admin_submq;
     nvme_compq_t admin_compq;
 
+    size_t queue_id;
     nvme_submq_t* io_submq;
     nvme_compq_t* io_compq;
 } dev_nvme_t;

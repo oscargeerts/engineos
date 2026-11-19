@@ -49,9 +49,13 @@ int ext4_initialise(dev_nvme_t* root_drive, size_t partition_start_lba) {
 
     errorif(superblock->magic != EXT4_MAGIC, return -1, "EXT4: Error: not an Ext4 partition.");
 
-    size_t num_block_groups1 = superblock->num_blocks / superblock->num_blocks_per_group;
-    size_t num_block_groups2 = superblock->num_inodes / superblock->num_inodes_per_group;
-    errorif(num_block_groups1 != num_block_groups2, return -1, "EXT4: Error: Inconsistant block group count.");
+    size_t num_block_groups1 = uint_div_ceil(superblock->num_blocks, superblock->num_blocks_per_group);
+    size_t num_block_groups2 = uint_div_ceil(superblock->num_inodes, superblock->num_inodes_per_group);
+    errorif(num_block_groups1 != num_block_groups2, return -1,
+        "EXT4: Error: Inconsistant block group count (%d/%d = %d != %d = %d/%d).",
+        superblock->num_blocks, superblock->num_blocks_per_group, num_block_groups1,
+        num_block_groups2, superblock->num_inodes, superblock->num_inodes_per_group
+    );
 
     kernel_log("EXT4: Set active partition to LBA %d", partition_start_lba);
     partition_lba = partition_start_lba;

@@ -130,10 +130,12 @@ int lapics_initialise(uint8_t lapics[], size_t num_lapics) {
     x2apic_write(lvt_lint1, ((lapic_lvt_lint_t){.mask = 1}.raw));
     x2apic_write(lvt_timer, ((lapic_lvt_timer_t){.mask = 1}.raw));
 
+#if ENABLE_ALL_CORES
     x2apic_broadcast_init_ipi();
     x2apic_broadcast_sipi();
 
     spin_while(no_aps_initialised());
+#endif
 
     kernel_log("APIC: Initialised all %d Local APICs.", num_lapics);
     return 0;

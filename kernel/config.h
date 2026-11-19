@@ -13,6 +13,8 @@
 
 #define SERIAL_LOGGING 1
 
+#define ENABLE_ALL_CORES 1
+
 #define PS2 1
 #else
 #define ENABLE_EXITBOOTSERVICES 1
