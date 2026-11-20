@@ -57,6 +57,17 @@
 #define XHC_PACKET_SIZE_SUPER_SPEED 512
 #define XHC_PACKET_SIZE_SUPER_SPEED_PLUS 512
 
+#define portsc_rwm_mask (~(((xhc_portsc_t) \
+    {.ped = 1, .rsvdz = 1, .pr = 1, .lws = 1, .csc = 1, .pec = 1, .wrc = 1, .occ = 1, .prc = 1, .plc = 1, .cec = 1, .cas = 1, . rsvdz2 = 3, .wpr = 1} \
+).raw))
+
+#define portsc_write(port, ...) do { \
+    xhc_portsc_t __portsc = xhc_port_regs[port].portsc; \
+    __portsc.raw &= portsc_rwm_mask; \
+    __portsc.raw |= (xhc_portsc_t){__VA_ARGS__}.raw; \
+    xhc_port_regs[port].portsc = __portsc; \
+} while (0)
+
 typedef union {
     uint32_t raw;
     struct {
@@ -282,7 +293,7 @@ typedef union {
     struct {
         uint32_t ccs:1;
         uint32_t ped:1;
-        uint32_t:1;
+        uint32_t rsvdz:1;
         uint32_t oca:1;
         uint32_t pr:1;
         uint32_t pls:4;
@@ -301,7 +312,7 @@ typedef union {
         uint32_t wce:1;
         uint32_t wde:1;
         uint32_t woe:1;
-        uint32_t:2;
+        uint32_t rsvdz2:2;
         uint32_t dr:1;
         uint32_t wpr:1;
     };

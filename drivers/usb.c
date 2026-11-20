@@ -210,30 +210,30 @@ static int xhc_parse_ext_caps() {
 static int xhc_reset_port(size_t port) {
     // If necessary, power on port
     if (xhc_port_regs[port].portsc.pp == 0) {
-        xhc_port_regs[port].portsc.pp = 1;
+        portsc_write(port, .pp = 1);
         kernel_log("USB: Powering on port %d.", port);
         spin_while_timeout_ms (xhc_port_regs[port].portsc.pp == 0, 100);
         error_if_timeout(return -1, "USB: Could not power on port %d", port);
     }
 
     // Clear any lingering status bits
-    xhc_port_regs[port].portsc.raw |= (xhc_portsc_t){.csc = 1, .pec = 1, .prc = 1, .wrc = 1}.raw;
+    portsc_write(port, .csc = 1, .pec = 1, .prc = 1, .wrc = 1);
 
     // Reset port.  If USB3 port, use warn reset procedure
     if (port_info[port].major_version == 3) {
-        xhc_port_regs[port].portsc.wpr = 1;
+        portsc_write(port, .wpr = 1);
         kernel_log("USB: Warm resetting port %d.", port);
         spin_while_timeout_ms (xhc_port_regs[port].portsc.wrc == 0, 100);
         error_if_timeout(return -1, "USB: Could not warm reset port %d.", port);
     } else {
-        xhc_port_regs[port].portsc.pr = 1;
+        portsc_write(port, .pr = 1);
+        kernel_log("USB: Resetting port %d.", port);
         spin_while_timeout_ms (xhc_port_regs[port].portsc.prc == 0, 100);
         error_if_timeout(return -1, "USB: Could not reset port %d.", port);
     }
 
     // Clear status
-    xhc_port_regs[port].portsc.raw |= (xhc_portsc_t){.csc = 1, .pec = 1, .prc = 1, .wrc = 1}.raw;
-    xhc_port_regs[port].portsc.ped = 0;
+    portsc_write(port, .csc = 1, .pec = 1, .prc = 1, .wrc = 1);
 
     kernel_log("USB: Port %d reset.", port);
     return 0;
