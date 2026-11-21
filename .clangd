@@ -6,7 +6,7 @@ CompileFlags:
     -std=c2y,
     -Xclang, -fnamed-loops,
     -nostdinc,
-    -Wno-excessive-regsave, -Wno-trigraphs,
+    -Wno-excessive-regsave, -Wno-trigraphs, -Wno-dangling-else,
     -isystem, /home/oscar/source/engineos/root/include,
     -isystem, /home/oscar/source/engineos/root/include/sys,
     -I/usr/include/efi,

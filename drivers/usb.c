@@ -158,6 +158,19 @@ static void xhc_initialise_event_ring() {
     kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
 }
 
+static int xhc_legacy_handoff(xhc_usb_legacy_support_capability_t* curr) {
+    if (curr->capability.hc_bios_owned_semaphore) {
+        curr->capability.hc_os_owned_semaphore = 1;
+    }
+
+    spin_while_timeout_ms(curr->capability.hc_bios_owned_semaphore, 100);
+    error_if_timeout(return -1, "USB: OS handoff timed out.");
+
+    kernel_log("USB: OS handoff completed.");
+    sleep_ms(2000);
+    return 0;
+}
+
 static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr) {
     size_t start = curr->compatible_port_offset - 1;
     size_t end = start + curr->compatible_port_count - 1;
@@ -181,8 +194,6 @@ static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr) {
 }
 
 static int xhc_parse_ext_caps() {
-    errorif(!xhc_cap_regs->hccparams1.xecp, return -1, "USB: xHC extended capabilities not found.");
-
     kernel_log("USB: Parsing xHC extended capabilities...");
 
     if (xhc_cap_regs->hccparams1.xecp == 0) {
@@ -193,6 +204,9 @@ static int xhc_parse_ext_caps() {
     volatile xhc_ext_cap_t* curr = (void*)xhc_base_addr + xhc_cap_regs->hccparams1.xecp * sizeof(uint32_t);
     while (curr) {
         switch (curr->capability_id) {
+            case XHC_EXT_CAP_USB_LEGACY:
+                xhc_legacy_handoff((void*)curr);
+                break;
             case XHC_EXT_CAP_SUPPORTED_PROTOCOL:
                 xhc_parse_supported_protocal_cabability((volatile void*)curr);
                 break;
@@ -244,6 +258,35 @@ static void xhc_eoi(uint16_t vector) {
     xhc_runtime_regs->irs[vector].iman.ip = 0;
 }
 
+static void xhc_advance_ring_tail(xhc_trb_ring_t* ring) {
+    if (++ring->tail == ring->size) {
+        ring->tail = 0;
+        ring->rcs ^= 1;
+    }
+
+    xhc_runtime_regs->irs[ring->ir].erdp = (xhc_erdp_t) {
+        .event_ring_dequeue_pointer = get_paddr(&ring->buf[ring->tail]) >> 4,
+        .ehb = 1,
+    };
+}
+
+static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb* ret) {
+    spin_timeout_ms (100) {
+        xhc_trb_t* curr = &ring->buf[ring->tail];
+        if (curr->control.c != ring->rcs) continue;
+
+        if (curr->control.trb_type == XHC_TRB_ID_COMMAND_COMPLETION_EVENT) {
+            ret->raw = *curr;
+            xhc_advance_ring_tail(ring);
+            return 0;
+        }
+
+        xhc_advance_ring_tail(ring);
+    }
+
+    return -1;
+}
+
 static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* trb) {
     trb->control.c = cmd_ring.rcs;
 
@@ -252,17 +295,16 @@ static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* t
     xhc_doorbells[XHC_CMD_RING_DB] = (xhc_db_t){};
 
     kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
-    spin_while_timeout_ms (event_ring_buf[event_ring.tail].control.trb_type != XHC_TRB_ID_COMMAND_COMPLETION_EVENT, 20) {
-        if (event_ring_buf[event_ring.tail].control.trb_type != 0) event_ring.tail++;
-    } error_if_timeout(return (xhc_command_completion_event_trb){}, "USB: Command failed due to timeout.");
 
-    xhc_command_completion_event_trb* completion = (xhc_command_completion_event_trb*)event_ring_buf + event_ring.tail;
-    if (completion->completion_code != XHC_EVENT_CC_SUCCESS) {
-        kernel_log("USB: xHC command failed with completion code %d", completion->completion_code);
-        return (xhc_command_completion_event_trb){};
-    }
-
-    event_ring.tail++;
+    xhc_command_completion_event_trb completion;
+    errorif(xhc_poll_completion_event(&event_ring, &completion) == -1,
+        return (xhc_command_completion_event_trb){},
+        "USB: Command failed due to timeout."
+    );
+    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS,
+        return (xhc_command_completion_event_trb){},
+        "USB: xHC command failed with completion code %d", completion.completion_code
+    );
 
     if (cmd_ring.tail == XHC_CMD_RING_SIZE - 1) {
         cmd_ring.rcs ^= 1;
@@ -271,7 +313,7 @@ static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* t
         cmd_ring.tail = 0;
     }
 
-    return *completion;
+    return completion;
 }
 
 static int xhc_enable_slot(size_t port) {
@@ -351,10 +393,14 @@ static int xhc_allocate_input_context(size_t port) {
     };
     input_ctx->ep_ctxs[0].dcs = 1;
 
+    size_t context_size = xhc_cap_regs->hccparams1.csz ? 64 : 32;
+    size_t device_context_size = context_size * XHC_NUM_CTXS;
+    paddr_t output_ctx_paddr = PMM_alloc_frames(num_pages(device_context_size));
+    void* output_ctx = get_vaddr(output_ctx_paddr);
+    memset(output_ctx, 0, device_context_size);
+    xhc_dcbaa[port_info[port].slot] = output_ctx_paddr;
+
     xhc_address_device(port, input_ctx_paddr);
-
-    xhc_dcbaa[port_info[port].slot] = input_ctx_paddr;
-
     return 0;
 }
 

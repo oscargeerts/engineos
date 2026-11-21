@@ -269,6 +269,43 @@ typedef union {
     };
 } xhc_psi_t;
 
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t capability_id:8;
+        uint32_t next:8;
+        uint32_t hc_bios_owned_semaphore:1;
+        uint32_t:7;
+        uint32_t hc_os_owned_semaphore:1;
+        uint32_t:7;
+    };
+} xhc_ulegsup_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t usb_smi_enable:1;
+        uint32_t:3;
+        uint32_t smi_on_host_system_error_enable:1;
+        uint32_t:8;
+        uint32_t smi_on_os_ownership_enable:1;
+        uint32_t smi_on_pci_command_enable:1;
+        uint32_t smi_on_bar_enable:1;
+        uint32_t smi_on_event_interrupt_enable:1;
+        uint32_t:3;
+        uint32_t smi_on_host_system_error:1;
+        uint32_t:8;
+        uint32_t smi_on_os_ownership_change:1;
+        uint32_t smi_on_pci_command:1;
+        uint32_t smi_on_bar:1;
+    };
+} xhc_ulegctlsts_t;
+
+typedef struct {
+    xhc_ulegsup_t capability;
+    xhc_ulegctlsts_t ctlsts;
+} xhc_usb_legacy_support_capability_t;
+
 typedef struct {
     uint32_t capability_id:8;
     uint32_t next:8;
@@ -674,6 +711,8 @@ typedef struct {
         uint32_t rcs:1;
         uint32_t avl:31;
     };
+
+    uint32_t ir;
 } xhc_trb_ring_t;
 
 typedef struct {
