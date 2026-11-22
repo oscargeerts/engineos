@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "../kernel/config.h"
 #include "../kernel/macros.h"
 
 #include "../arch/x86/pmm.h"
@@ -208,14 +209,15 @@ typedef union {
 } xhc_dnctrl_t;
 
 typedef union {
-    paddr_t raw;
+    uint32_t raw[2];
     struct {
-        uint64_t rcs:1;
-        uint64_t cs:1;
-        uint64_t ca:1;
-        uint64_t crr:1;
-        uint64_t:2;
-        uint64_t cmd_ring_ptr:58;
+        uint32_t rcs:1;
+        uint32_t cs:1;
+        uint32_t ca:1;
+        uint32_t crr:1;
+        uint32_t:2;
+        uint32_t cmd_ring_ptr_lo:26;
+        uint32_t cmd_ring_ptr_hi:32;
     };
 } xhc_crcr_t;
 
@@ -243,7 +245,10 @@ typedef struct {
 
     pad_bytes(0x10);
 
-    paddr_t dcbaap;
+    struct {
+        uint32_t dcbaap_lo:32;
+        uint32_t dcbaap_hi:32;
+    };
     xhc_config_t config;
 } xhc_opp_regs_t;
 
@@ -465,7 +470,11 @@ typedef struct {
 } xhc_db_t;
 
 typedef union {
+#if XHCI_64_BYTE_CTXS
+    uint32_t raw[16];
+#else
     uint32_t raw[8];
+#endif
     struct {
         uint32_t drop_ctx_flags;
         uint32_t add_ctx_flags;
@@ -476,11 +485,19 @@ typedef union {
         uint32_t interface_number:8;
         uint32_t alternate_setting:8;
         uint32_t:8;
+
+#if XHCI_64_BYTE_CTXS
+        pad_bytes(32);
+#endif
     };
 } xhc_input_control_ctx_t;
 
 typedef union {
+#if XHCI_64_BYTE_CTXS
+    uint32_t raw[16];
+#else
     uint32_t raw[8];
+#endif
     struct {
         uint32_t route_string:20;
         uint32_t speed:4;
@@ -504,11 +521,18 @@ typedef union {
         uint32_t slot_state:5;
 
         pad_bytes(0x10);
+#if XHCI_64_BYTE_CTXS
+        pad_bytes(32);
+#endif
     };
 } xhc_slot_ctx_t;
 
 typedef union {
+#if XHCI_64_BYTE_CTXS
+    uint32_t raw[16];
+#else
     uint32_t raw[8];
+#endif
     struct {
         uint32_t ep_state:3;
         uint32_t:5;
@@ -531,7 +555,7 @@ typedef union {
             struct {
                 uint64_t dcs:1;
                 uint64_t:3;
-                uint64_t tr_dequeue_ptr_hi:60;
+                uint64_t tr_dequeue_paddr_hi:60;
             };
         };
 
@@ -539,6 +563,9 @@ typedef union {
         uint32_t max_esit_payload_lo:16;
 
         pad_bytes(0xc);
+#if XHCI_64_BYTE_CTXS
+        pad_bytes(32);
+#endif
     };
 } xhc_endpoint_ctx_t;
 
@@ -550,7 +577,7 @@ typedef struct {
 typedef struct {
     xhc_input_control_ctx_t input_ctrl_ctx;
     xhc_slot_ctx_t slot_ctx;
-    xhc_endpoint_ctx_t ep_ctxs[XHC_NUM_CTXS - 1];
+    xhc_endpoint_ctx_t ep_ctxs[XHC_NUM_CTXS - 2];
 } xhc_input_ctx_t;
 
 typedef struct {

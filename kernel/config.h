@@ -23,6 +23,8 @@
 
 #define PCI_STRICT_IO_WIDTH 1
 
+#define XHCI_64_BYTE_CTXS 1
+
 #define NVIDIA_TU102 1
 #define DISPLAY_EDID 1
 #endif

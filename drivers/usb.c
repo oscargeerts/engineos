@@ -47,10 +47,10 @@ static paddr_t* xhc_dcbaa = NULL;
 static __attribute__((aligned(PAGE_SIZE_4KB))) xhc_erst_entry_t xhc_erst;
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_SIZE];
-static xhc_trb_ring_t cmd_ring = {(void*)cmd_ring_buf, XHC_CMD_RING_SIZE, .rcs = 1};
+static xhc_trb_ring_t cmd_ring = {NULL, XHC_CMD_RING_SIZE, .rcs = 1};
 
 static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_SIZE];
-static xhc_trb_ring_t event_ring = {(void*)event_ring_buf, XHC_EVENT_RING_SIZE, .rcs = 1};
+static xhc_trb_ring_t event_ring = {NULL, XHC_EVENT_RING_SIZE, .rcs = 1};
 
 static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
@@ -92,14 +92,14 @@ static void xhc_initialise_opp_regs() {
 }
 
 static int xhc_initialise_dcbaa() {
-    paddr_t xhc_dcbaa_paddr = PMM_alloc_frames(1);
-    xhc_dcbaa = get_vaddr(xhc_dcbaa_paddr);
+    xhc_dcbaa = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
+    paddr_t xhc_dcbaa_paddr = get_paddr_mmio(xhc_dcbaa);
 
     size_t xhc_scratchpad_bufs = (xhc_cap_regs->hcsparams2.max_scratchpad_bufs_hi << 5) + xhc_cap_regs->hcsparams2.max_scratchpad_bufs_lo;
 
     if (xhc_scratchpad_bufs) {
-        paddr_t xhc_scratchpad_array_frame = PMM_alloc_frames(1);
-        paddr_t* xhc_scratchpad_array = get_vaddr(xhc_scratchpad_array_frame);
+        paddr_t* xhc_scratchpad_array = VMM_alloc_pages_mmio(num_pages(xhc_scratchpad_bufs*sizeof(paddr_t)), PAGE_SIZE_4KB);
+        paddr_t xhc_scratchpad_array_frame = get_paddr_mmio(xhc_scratchpad_array);
 
         for (size_t i = 0; i < xhc_scratchpad_bufs; i++) {
             xhc_scratchpad_array[i] = PMM_alloc_frames(1);
@@ -108,7 +108,8 @@ static int xhc_initialise_dcbaa() {
         xhc_dcbaa[0] = xhc_scratchpad_array_frame;
     }
 
-    xhc_opp_regs->dcbaap = xhc_dcbaa_paddr;
+    xhc_opp_regs->dcbaap_lo = xhc_dcbaa_paddr & 0xffffffff;
+    xhc_opp_regs->dcbaap_hi = xhc_dcbaa_paddr >> 32;
 
     kernel_log("USB: Initialised DCBAA at %x", xhc_dcbaa);
     return 0;
@@ -116,6 +117,8 @@ static int xhc_initialise_dcbaa() {
 
 static void xhc_initialise_cmd_ring() {
     paddr_t cmd_ring_paddr = get_paddr_kernel((void*)cmd_ring_buf);
+    VMM_map_region(cmd_ring_paddr, sizeof(cmd_ring_buf), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
+    cmd_ring.buf = get_vaddr_mmio(cmd_ring_paddr);
 
     // Set final slot in command ring to Link TRB pointing to start of command ring
     cmd_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
@@ -125,8 +128,14 @@ static void xhc_initialise_cmd_ring() {
         .tc = 1,
     }.raw;
 
-    xhc_opp_regs->crcr.raw = cmd_ring_paddr;
-    xhc_opp_regs->crcr.rcs = cmd_ring.rcs;
+    xhc_crcr_t crcr = (xhc_crcr_t){
+        .rcs = cmd_ring.rcs,
+        .cmd_ring_ptr_lo = cmd_ring_paddr >> 6,
+        .cmd_ring_ptr_hi = cmd_ring_paddr >> 32
+    };
+
+    xhc_opp_regs->crcr.raw[0] = crcr.raw[0];
+    xhc_opp_regs->crcr.raw[1] = crcr.raw[1];
 
     kernel_log("USB: Initialised new command ring at %x", cmd_ring_buf);
 }
@@ -136,8 +145,6 @@ static void xhc_initialise_interrupts() {
 
     // Clear all pending interrupts from BIOS
     for (int i = 0; i < xhc_cap_regs->hcsparams1.maxintrs; i++) {
-        if (xhc_runtime_regs->irs[i].iman.ip == 0) continue;
-
         xhc_runtime_regs->irs[i].iman.ip = 0;
     }
 
@@ -148,6 +155,10 @@ static void xhc_initialise_interrupts() {
 }
 
 static void xhc_initialise_event_ring() {
+    paddr_t event_ring_paddr = get_paddr_kernel((void*)event_ring_buf);
+    VMM_map_region(event_ring_paddr, sizeof(event_ring_buf), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
+    event_ring.buf = get_vaddr_mmio(event_ring_paddr);
+
     xhc_erst = (xhc_erst_entry_t){.segment_base_address = get_paddr_kernel(event_ring.buf), .ring_segment_size = XHC_EVENT_RING_SIZE};
 
     // Order matters here; cannot initialise via designator
@@ -167,7 +178,6 @@ static int xhc_legacy_handoff(xhc_usb_legacy_support_capability_t* curr) {
     error_if_timeout(return -1, "USB: OS handoff timed out.");
 
     kernel_log("USB: OS handoff completed.");
-    sleep_ms(2000);
     return 0;
 }
 
@@ -280,10 +290,16 @@ static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completio
             xhc_advance_ring_tail(ring);
             return 0;
         }
-
         xhc_advance_ring_tail(ring);
     }
 
+    kernel_log(
+        "%x %x %x %x %x %x %x %x",
+        xhc_opp_regs->usbcmd, xhc_opp_regs->usbsts, xhc_opp_regs->crcr,
+        xhc_runtime_regs->irs[0].erstsz, xhc_runtime_regs->irs[0].erdp, xhc_runtime_regs->irs[0].erstba,
+        xhc_runtime_regs->irs[0].iman, xhc_cap_regs->hccparams1
+    );
+    //for(;;);
     return -1;
 }
 
@@ -331,7 +347,7 @@ static int xhc_enable_slot(size_t port) {
 }
 
 static void xhc_allocate_transfer_ring(size_t port) {
-    xhc_trb_t* transfer_ring_buf = VMM_alloc_pages_kernelmode(num_pages(sizeof(cmd_ring_buf)), PAGE_SIZE_4KB);
+    xhc_trb_t* transfer_ring_buf = VMM_alloc_pages_mmio(num_pages(sizeof(cmd_ring_buf)), PAGE_SIZE_4KB);
     port_info[port].transfer_ring = (xhc_trb_ring_t){(void*)transfer_ring_buf, XHC_TRANSFER_RING_SIZE, .rcs = 1};
 
     // Set final slot in ring to Link TRB pointing to start of ring
@@ -371,15 +387,15 @@ static int xhc_address_device(size_t port, paddr_t input_ctx_paddr) {
 }
 
 static int xhc_allocate_input_context(size_t port) {
-    paddr_t input_ctx_paddr = PMM_alloc_frames(num_pages(sizeof(xhc_input_ctx_t)));
-    xhc_input_ctx_t* input_ctx = get_vaddr(input_ctx_paddr);
+    xhc_input_ctx_t* input_ctx = VMM_alloc_pages_mmio(num_pages(sizeof(xhc_input_ctx_t)), PAGE_SIZE_4KB);
+    paddr_t input_ctx_paddr = get_paddr_mmio(input_ctx);
     memset(input_ctx, 0, sizeof(xhc_input_ctx_t));
 
     input_ctx->input_ctrl_ctx.add_ctx_flags = 0x3;
     input_ctx->slot_ctx = (xhc_slot_ctx_t){
         .speed = xhc_port_regs[port].portsc.port_speed,
         .ctx_entries = 1,
-        .number_of_ports = 1,
+        .number_of_ports = 0,
         .root_hub_port_number = port + 1,
     };
     input_ctx->ep_ctxs[0] = (xhc_endpoint_ctx_t){
@@ -388,16 +404,14 @@ static int xhc_allocate_input_context(size_t port) {
         .ep_type = 4,
         .max_packet_size = xhci_speed_to_packet_size(input_ctx->slot_ctx.speed),
         .max_burst_size = 0,
-        .tr_dequeue_paddr = get_paddr_direct(&port_info[port].transfer_ring),
+        .dcs = 1,
+        .tr_dequeue_paddr_hi = get_paddr_direct(port_info[port].transfer_ring.buf) >> 4,
         .average_trb_length = sizeof(xhc_trb_t),
     };
-    input_ctx->ep_ctxs[0].dcs = 1;
 
-    size_t context_size = xhc_cap_regs->hccparams1.csz ? 64 : 32;
-    size_t device_context_size = context_size * XHC_NUM_CTXS;
-    paddr_t output_ctx_paddr = PMM_alloc_frames(num_pages(device_context_size));
-    void* output_ctx = get_vaddr(output_ctx_paddr);
-    memset(output_ctx, 0, device_context_size);
+    xhc_input_ctx_t* output_ctx = VMM_alloc_pages_mmio(num_pages(sizeof(xhc_input_ctx_t)), PAGE_SIZE_4KB);
+    paddr_t output_ctx_paddr = get_paddr_mmio(output_ctx);
+    memset(output_ctx, 0, sizeof(xhc_input_ctx_t));
     xhc_dcbaa[port_info[port].slot] = output_ctx_paddr;
 
     xhc_address_device(port, input_ctx_paddr);

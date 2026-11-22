@@ -347,3 +347,16 @@ void VMM_free_pages_usermode(vaddr_t base, size_t n) {
     PMM_free_frames(base_paddr, n);
     VMM_unmap_region(base, n * FRAME_SIZE);
 }
+
+__attribute__((alloc_size(1, 2), alloc_align(2)))
+void* VMM_alloc_pages_mmio(size_t n, page_size_t size) {
+    paddr_t paddr = PMM_alloc_frames_aligned(num_frames(n*size), size);
+    VMM_map_region(paddr, n*size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
+    return get_vaddr_mmio(paddr);
+}
+
+void VMM_free_pages_mmio(vaddr_t base, size_t n) {
+    paddr_t paddr = get_paddr_mmio(base);
+    VMM_unmap_region(base, n*PAGE_SIZE_4KB);
+    PMM_free_frames(paddr, n);
+}

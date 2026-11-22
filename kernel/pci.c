@@ -39,7 +39,7 @@ int PCIe_load_mmio_regions(acpi_mcfg_t* mcfg) {
         size_t num_buses = mmio_regions[i].bus_end - mmio_regions[i].bus_start + 1;
         size_t size = num_buses * PCI_DEV_PER_BUS * PCI_FUNC_PER_DEV * PAGE_SIZE_4KB;
 
-        VMM_map_region(base, size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+        VMM_map_region(base, size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
     }
 
     PCIe_mmio_base = get_vaddr_mmio(mmio_regions[0].base);
@@ -125,7 +125,7 @@ void PCI_map_device_bars(void* base, pci_bar_info_t* bars, size_t num_bars) {
 
         if (!bars[i].size) bars[i].size = PCI_get_BAR_size(bars[i].base, addr.bus, addr.dev, bar_offset);
 
-        VMM_map_region(bars[i].base, bars[i].size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+        VMM_map_region(bars[i].base, bars[i].size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
 
         if (bars[i].is_64bit) i++; // 64 bit BAR; don't re-read the high 32 bits
     }
