@@ -293,13 +293,6 @@ static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completio
         xhc_advance_ring_tail(ring);
     }
 
-    kernel_log(
-        "%x %x %x %x %x %x %x %x",
-        xhc_opp_regs->usbcmd, xhc_opp_regs->usbsts, xhc_opp_regs->crcr,
-        xhc_runtime_regs->irs[0].erstsz, xhc_runtime_regs->irs[0].erdp, xhc_runtime_regs->irs[0].erstba,
-        xhc_runtime_regs->irs[0].iman, xhc_cap_regs->hccparams1
-    );
-    //for(;;);
     return -1;
 }
 
@@ -313,13 +306,17 @@ static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* t
     kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
 
     xhc_command_completion_event_trb completion;
+    void* trb_addr = trb;
+    void* comp_addr = &completion;
     errorif(xhc_poll_completion_event(&event_ring, &completion) == -1,
         return (xhc_command_completion_event_trb){},
-        "USB: Command failed due to timeout."
+        "USB: Command failed due to timeout.\nUSB: Command TRB: %x %x",
+        *(uint64_t*)trb_addr, *((uint64_t*)trb_addr + 1)
     );
     errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS,
-        return (xhc_command_completion_event_trb){},
-        "USB: xHC command failed with completion code %d", completion.completion_code
+        for(;;);return (xhc_command_completion_event_trb){},
+        "USB: xHC command failed with completion code %d.\nUSB: Command TRB: %x %x\nUSB: Completion Event TRB: %x %x",
+        completion.completion_code, *(uint64_t*)trb_addr, *((uint64_t*)trb_addr + 1),*(uint64_t*)comp_addr, *((uint64_t*)comp_addr + 1)
     );
 
     if (cmd_ring.tail == XHC_CMD_RING_SIZE - 1) {
@@ -350,9 +347,11 @@ static void xhc_allocate_transfer_ring(size_t port) {
     xhc_trb_t* transfer_ring_buf = VMM_alloc_pages_mmio(num_pages(sizeof(cmd_ring_buf)), PAGE_SIZE_4KB);
     port_info[port].transfer_ring = (xhc_trb_ring_t){(void*)transfer_ring_buf, XHC_TRANSFER_RING_SIZE, .rcs = 1};
 
+    transfer_ring_buf[0] = (xhc_trb_t){.control.c = 1};
+
     // Set final slot in ring to Link TRB pointing to start of ring
     transfer_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
-        .ring_segment_pointer = get_paddr(transfer_ring_buf),
+        .ring_segment_pointer = get_paddr_mmio(transfer_ring_buf),
         .trb_type = XHC_TRB_ID_LINK,
         .c = 1,
         .tc = 1,
@@ -374,7 +373,7 @@ static inline uint16_t xhci_speed_to_packet_size(uint8_t speed) {
 static int xhc_address_device(size_t port, paddr_t input_ctx_paddr) {
     xhc_address_device_trb_t trb = {
         .input_ctx_ptr = input_ctx_paddr,
-        .bsr = 1,
+        .bsr = 0,
         .trb_type = XHC_TRB_ID_ADDRESS_DEVICE,
         .slot = port_info[port].slot
     };
@@ -405,7 +404,7 @@ static int xhc_allocate_input_context(size_t port) {
         .max_packet_size = xhci_speed_to_packet_size(input_ctx->slot_ctx.speed),
         .max_burst_size = 0,
         .dcs = 1,
-        .tr_dequeue_paddr_hi = get_paddr_direct(port_info[port].transfer_ring.buf) >> 4,
+        .tr_dequeue_paddr_hi = get_paddr_mmio(port_info[port].transfer_ring.buf) >> 4,
         .average_trb_length = sizeof(xhc_trb_t),
     };
 
