@@ -33,14 +33,19 @@
 #define XHC_EXT_CAP_USB_DEBUG_CAPABILITY 10
 #define XHC_EXT_CAP_EXT_MSG_INTERRUPT 17
 
-#define XHC_TRB_ID_NONE 0
-#define XHC_TRB_ID_LINK 6
-#define XHC_TRB_ID_NOP 8
-#define XHC_TRB_ID_ENABLE_SLOT 9
-#define XHC_TRB_ID_DISABLE_SLOT 10
-#define XHC_TRB_ID_ADDRESS_DEVICE 11
-#define XHC_TRB_ID_CONFIGURE_ENDPOINT 12
-#define XHC_TRB_ID_COMMAND_COMPLETION_EVENT 33
+#define XHC_TRB_TYPE_NONE 0
+#define XHC_TRB_TYPE_NORMAL 1
+#define XHC_TRB_TYPE_SETUP_STAGE 2
+#define XHC_TRB_TYPE_DATA_STAGE 3
+#define XHC_TRB_TYPE_STATUS_STAGE 4
+#define XHC_TRB_TYPE_LINK 6
+#define XHC_TRB_TYPE_NOP 8
+#define XHC_TRB_TYPE_ENABLE_SLOT 9
+#define XHC_TRB_TYPE_DISABLE_SLOT 10
+#define XHC_TRB_TYPE_ADDRESS_DEVICE 11
+#define XHC_TRB_TYPE_CONFIGURE_ENDPOINT 12
+#define XHC_TRB_TYPE_TRANSFER_EVENT 32
+#define XHC_TRB_TYPE_COMMAND_COMPLETION_EVENT 33
 
 #define XHC_EVENT_CC_SUCCESS 1
 
@@ -570,15 +575,15 @@ typedef union {
 } xhc_endpoint_ctx_t;
 
 typedef struct {
-    xhc_slot_ctx_t slot_ctx;
-    xhc_endpoint_ctx_t ep_ctxs[];
-} xhc_dev_ctx_t;
-
-typedef struct {
     xhc_input_control_ctx_t input_ctrl_ctx;
     xhc_slot_ctx_t slot_ctx;
     xhc_endpoint_ctx_t ep_ctxs[XHC_NUM_CTXS - 2];
 } xhc_input_ctx_t;
+
+typedef struct {
+    xhc_slot_ctx_t slot_ctx;
+    xhc_endpoint_ctx_t ep_ctxs[XHC_NUM_CTXS - 1];
+} xhc_output_ctx_t;
 
 typedef struct {
     uint64_t parameter;
@@ -594,6 +599,74 @@ typedef struct {
         };
     } control;
 } xhc_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
+        uint32_t bm_request_type:8;
+        uint32_t b_request:8;
+        uint32_t w_value:16;
+
+        uint32_t w_index:16;
+        uint32_t w_length:16;
+
+        uint32_t trb_transfer_length:17;
+        uint32_t:5;
+        uint32_t interrupter_target:10;
+
+        uint32_t c:1;
+        uint32_t:4;
+        uint32_t ioc:1;
+        uint32_t idt:1;
+        uint32_t:3;
+        uint32_t trb_type:6;
+        uint32_t transfer_type:2;
+        uint32_t:0;
+    };
+} xhc_setup_stage_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
+        paddr_t data_buffer;
+
+        uint32_t trb_transfer_length:17;
+        uint32_t td_size:5;
+        uint32_t interrupter_target:10;
+
+        uint32_t c:1;
+        uint32_t ent:1;
+        uint32_t isp:1;
+        uint32_t ns:1;
+        uint32_t ch:1;
+        uint32_t ioc:1;
+        uint32_t immediate_data:1;
+        uint32_t:3;
+        uint32_t trb_type:6;
+        uint32_t dir:1;
+        uint32_t:0;
+    };
+} xhc_data_stage_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
+        pad_bytes(8);
+
+        uint32_t:22;
+        uint32_t interrupter_target:10;
+
+        uint32_t c:1;
+        uint32_t ent:1;
+        uint32_t:2;
+        uint32_t ch:1;
+        uint32_t ioc:1;
+        uint32_t:4;
+        uint32_t trb_type:6;
+        uint32_t dir:1;
+        uint32_t:0;
+    };
+} xhc_status_stage_trb_t;
 
 typedef union {
     xhc_trb_t raw;
@@ -647,6 +720,25 @@ typedef union {
 typedef union {
     xhc_trb_t raw;
     struct {
+        paddr_t trb_pointer;
+
+        uint32_t trb_transfer_length:24;
+        uint32_t completion_code:8;
+
+        uint32_t c:1;
+        uint32_t:1;
+        uint32_t ed:1;
+        uint32_t:7;
+        uint32_t trb_type:6;
+        uint32_t endpoint_it:4;
+        uint32_t:4;
+        uint32_t slot_id:8;
+    };
+} xhc_transfer_event_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
         paddr_t command_trb_pointer;
 
         uint32_t command_completion_parameter:24;
@@ -658,75 +750,7 @@ typedef union {
         uint32_t vf_id:8;
         uint32_t slot_id:8;
     };
-} xhc_command_completion_event_trb;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        uint32_t bm_request_type:8;
-        uint32_t b_request:8;
-        uint32_t w_value:16;
-
-        uint32_t w_index:16;
-        uint32_t w_length:16;
-
-        uint32_t trb_transfer_length:17;
-        uint32_t:5;
-        uint32_t interrupter_target:10;
-
-        uint32_t c:1;
-        uint32_t:4;
-        uint32_t ioc:1;
-        uint32_t idt:1;
-        uint32_t:3;
-        uint32_t trb_type:6;
-        uint32_t transfer_type:2;
-        uint32_t:0;
-    };
-} xhc_setup_stage_trb;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        paddr_t data_buffer;
-
-        uint32_t trb_transfer_length:17;
-        uint32_t td_size:5;
-        uint32_t interrupter_target:10;
-
-        uint32_t c:1;
-        uint32_t ent:1;
-        uint32_t isp:1;
-        uint32_t ns:1;
-        uint32_t ch:1;
-        uint32_t ioc:1;
-        uint32_t immediate_data:1;
-        uint32_t:3;
-        uint32_t trb_type:6;
-        uint32_t dir:1;
-        uint32_t:0;
-    };
-} xhc_data_stage_trb;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        pad_bytes(8);
-
-        uint32_t:22;
-        uint32_t interrupter_target:10;
-
-        uint32_t c:1;
-        uint32_t ent:1;
-        uint32_t:2;
-        uint32_t ch:1;
-        uint32_t ioc:1;
-        uint32_t:4;
-        uint32_t trb_type:6;
-        uint32_t dir:1;
-        uint32_t:0;
-    };
-} xhc_status_stage_trb;
+} xhc_command_completion_event_trb_t;
 
 typedef struct {
     xhc_trb_t* buf;
@@ -742,15 +766,52 @@ typedef struct {
     uint32_t ir;
 } xhc_trb_ring_t;
 
+typedef union {
+    uint8_t raw[18];
+    struct {
+        uint8_t b_length;
+        uint8_t b_descriptor_type;
+        uint16_t bcd_usb;
+        uint8_t b_device_class;
+        uint8_t b_device_subclass;
+        uint8_t b_device_protocol;
+        uint8_t b_max_packet_size_0;
+        uint16_t id_vector;
+        uint16_t id_product;
+        uint16_t bcd_device;
+        uint8_t i_manufacturer;
+        uint8_t i_product;
+        uint8_t i_serial_number;
+        uint8_t b_num_configurations;
+    };
+} xhc_device_descriptor_t;
+
+typedef union {
+    uint8_t raw[9];
+    struct {
+        uint8_t b_length;
+        uint8_t b_descriptor_type;
+        uint16_t w_total_length;
+        uint8_t b_num_interfaces;
+        uint8_t b_configuration_value;
+        uint8_t i_configuration;
+        uint8_t bm_attributes;
+        uint8_t b_max_power;
+    };
+} xhc_configuration_descriptor_t;
+
 typedef struct {
     uint8_t major_version;
     uint8_t minor_version;
     uint8_t slot_type;
     uint8_t slot;
 
-    xhc_input_ctx_t* dev_ctx;
-
     xhc_trb_ring_t transfer_ring;
+
+    xhc_output_ctx_t* dev_ctx;
+
+    xhc_device_descriptor_t descriptor;
+    xhc_configuration_descriptor_t config_descriptor;
 } xhc_port_info_t;
 
 extern bool xhc_is_initialised;

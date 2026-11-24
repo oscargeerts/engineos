@@ -24,13 +24,17 @@ static xhc_ext_cap_t* xhc_ext_cap_next(volatile xhc_ext_cap_t* curr);
 static int xhc_parse_ext_caps();
 
 static int xhc_reset_port(size_t port);
-static void xhc_allocate_transfer_ring(size_t port);
-static int xhc_allocate_input_context(size_t port);
+static int xhc_allocate_transfer_ring(size_t port);
+static int xhc_get_device_context(size_t port);
+static int xhc_get_device_descriptor(int port);
+static int xhc_get_interface_descriptors(int port);
 static int xhc_initialise_devices();
 
 static void xhc_eoi(uint16_t vector);
 
-static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* trb);
+static void xhc_advance_ring_tail(xhc_trb_ring_t* ring);
+static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret);
+static xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb);
 static int xhc_enable_slot(size_t port);
 static int xhc_address_device(size_t port, paddr_t input_ctx_paddr);
 
@@ -123,7 +127,7 @@ static void xhc_initialise_cmd_ring() {
     // Set final slot in command ring to Link TRB pointing to start of command ring
     cmd_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
         .ring_segment_pointer = cmd_ring_paddr,
-        .trb_type = XHC_TRB_ID_LINK,
+        .trb_type = XHC_TRB_TYPE_LINK,
         .c = 1,
         .tc = 1,
     }.raw;
@@ -280,23 +284,29 @@ static void xhc_advance_ring_tail(xhc_trb_ring_t* ring) {
     };
 }
 
-static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb* ret) {
+static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret) {
     spin_timeout_ms (100) {
         xhc_trb_t* curr = &ring->buf[ring->tail];
         if (curr->control.c != ring->rcs) continue;
 
-        if (curr->control.trb_type == XHC_TRB_ID_COMMAND_COMPLETION_EVENT) {
-            ret->raw = *curr;
-            xhc_advance_ring_tail(ring);
-            return 0;
-        }
         xhc_advance_ring_tail(ring);
+
+        switch (curr->control.trb_type) {
+            case XHC_TRB_TYPE_TRANSFER_EVENT:
+                ret->raw = *curr;
+                return 0;
+            case XHC_TRB_TYPE_COMMAND_COMPLETION_EVENT:
+                ret->raw = *curr;
+                return 0;
+            default:
+                kernel_log("USB: Ignoring unhandled event of type %d.", curr->control.trb_type);
+        }
     }
 
     return -1;
 }
 
-static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* trb) {
+static xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb) {
     trb->control.c = cmd_ring.rcs;
 
     cmd_ring_buf[cmd_ring.tail++] = *trb;
@@ -305,16 +315,16 @@ static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* t
 
     kernel_log("USB: Sending xHC command (Opcode %d)", trb->control.trb_type);
 
-    xhc_command_completion_event_trb completion;
+    xhc_command_completion_event_trb_t completion;
     void* trb_addr = trb;
     void* comp_addr = &completion;
     errorif(xhc_poll_completion_event(&event_ring, &completion) == -1,
-        return (xhc_command_completion_event_trb){},
+        return (xhc_command_completion_event_trb_t){},
         "USB: Command failed due to timeout.\nUSB: Command TRB: %x %x",
         *(uint64_t*)trb_addr, *((uint64_t*)trb_addr + 1)
     );
     errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS,
-        for(;;);return (xhc_command_completion_event_trb){},
+        return (xhc_command_completion_event_trb_t){},
         "USB: xHC command failed with completion code %d.\nUSB: Command TRB: %x %x\nUSB: Completion Event TRB: %x %x",
         completion.completion_code, *(uint64_t*)trb_addr, *((uint64_t*)trb_addr + 1),*(uint64_t*)comp_addr, *((uint64_t*)comp_addr + 1)
     );
@@ -331,11 +341,11 @@ static xhc_command_completion_event_trb xhc_send_controller_command(xhc_trb_t* t
 
 static int xhc_enable_slot(size_t port) {
     xhc_enable_slot_command_trb_t trb = {
-        .trb_type = XHC_TRB_ID_ENABLE_SLOT,
+        .trb_type = XHC_TRB_TYPE_ENABLE_SLOT,
         .slot_type = port_info[port].slot_type
     };
 
-    xhc_command_completion_event_trb completion = xhc_send_controller_command((void*)&trb);
+    xhc_command_completion_event_trb_t completion = xhc_send_controller_command((void*)&trb);
     errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Could not assign port %d.", port);
     port_info[port].slot = completion.slot_id;
 
@@ -343,8 +353,9 @@ static int xhc_enable_slot(size_t port) {
     return 0;
 }
 
-static void xhc_allocate_transfer_ring(size_t port) {
+static int xhc_allocate_transfer_ring(size_t port) {
     xhc_trb_t* transfer_ring_buf = VMM_alloc_pages_mmio(num_pages(sizeof(cmd_ring_buf)), PAGE_SIZE_4KB);
+    memset(transfer_ring_buf, 0, sizeof(cmd_ring_buf));
     port_info[port].transfer_ring = (xhc_trb_ring_t){(void*)transfer_ring_buf, XHC_TRANSFER_RING_SIZE, .rcs = 1};
 
     transfer_ring_buf[0] = (xhc_trb_t){.control.c = 1};
@@ -352,10 +363,12 @@ static void xhc_allocate_transfer_ring(size_t port) {
     // Set final slot in ring to Link TRB pointing to start of ring
     transfer_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
         .ring_segment_pointer = get_paddr_mmio(transfer_ring_buf),
-        .trb_type = XHC_TRB_ID_LINK,
+        .trb_type = XHC_TRB_TYPE_LINK,
         .c = 1,
         .tc = 1,
     }.raw;
+
+    return 0;
 }
 
 static inline uint16_t xhci_speed_to_packet_size(uint8_t speed) {
@@ -374,18 +387,18 @@ static int xhc_address_device(size_t port, paddr_t input_ctx_paddr) {
     xhc_address_device_trb_t trb = {
         .input_ctx_ptr = input_ctx_paddr,
         .bsr = 0,
-        .trb_type = XHC_TRB_ID_ADDRESS_DEVICE,
+        .trb_type = XHC_TRB_TYPE_ADDRESS_DEVICE,
         .slot = port_info[port].slot
     };
 
-    xhc_command_completion_event_trb completion = xhc_send_controller_command((void*)&trb);
+    xhc_command_completion_event_trb_t completion = xhc_send_controller_command((void*)&trb);
     errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Could not address port %d.", port);
 
     kernel_log("USB: Addressed device on port %d", port);
     return 0;
 }
 
-static int xhc_allocate_input_context(size_t port) {
+static int xhc_get_device_context(size_t port) {
     xhc_input_ctx_t* input_ctx = VMM_alloc_pages_mmio(num_pages(sizeof(xhc_input_ctx_t)), PAGE_SIZE_4KB);
     paddr_t input_ctx_paddr = get_paddr_mmio(input_ctx);
     memset(input_ctx, 0, sizeof(xhc_input_ctx_t));
@@ -408,12 +421,91 @@ static int xhc_allocate_input_context(size_t port) {
         .average_trb_length = sizeof(xhc_trb_t),
     };
 
-    xhc_input_ctx_t* output_ctx = VMM_alloc_pages_mmio(num_pages(sizeof(xhc_input_ctx_t)), PAGE_SIZE_4KB);
+    xhc_output_ctx_t* output_ctx = VMM_alloc_pages_mmio(num_pages(sizeof(xhc_output_ctx_t)), PAGE_SIZE_4KB);
     paddr_t output_ctx_paddr = get_paddr_mmio(output_ctx);
-    memset(output_ctx, 0, sizeof(xhc_input_ctx_t));
+    memset(output_ctx, 0, sizeof(xhc_output_ctx_t));
     xhc_dcbaa[port_info[port].slot] = output_ctx_paddr;
+    port_info[port].dev_ctx = output_ctx;
 
     xhc_address_device(port, input_ctx_paddr);
+    return 0;
+}
+
+static int xhc_get_device_descriptor(int port) {
+    xhc_trb_ring_t* ep0_ring = &port_info[port].transfer_ring;
+
+    ep0_ring->buf[ep0_ring->tail++] = (xhc_setup_stage_trb_t){
+        .trb_type = XHC_TRB_TYPE_SETUP_STAGE,
+        .transfer_type = 2,
+        .trb_transfer_length = 8,
+        .idt = 1,
+        .bm_request_type = 0x80,
+        .b_request = 6,
+        .w_value = 0x100,
+        .w_length = 8,
+        .c = 1,
+    }.raw;
+    ep0_ring->buf[ep0_ring->tail++] = (xhc_data_stage_trb_t){
+        .trb_type = XHC_TRB_TYPE_DATA_STAGE,
+        .dir = 1,
+        .ent = 0,
+        .trb_transfer_length = 8,
+        .data_buffer = get_paddr(&port_info[port].descriptor),
+        .c = 1,
+    }.raw;
+    ep0_ring->buf[ep0_ring->tail++] = (xhc_status_stage_trb_t){
+        .trb_type = XHC_TRB_TYPE_STATUS_STAGE,
+        .ioc = 1,
+        .c = 1,
+    }.raw;
+
+    xhc_doorbells[port_info[port].slot].db_target = 1;
+    xhc_transfer_event_trb_t event;
+    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting device descriptor.");
+    errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting device descriptor failed with code %d", event.completion_code);
+
+    kernel_log("USB: Device descriptor loaded for port %d.", port);
+    return 0;
+}
+
+static int xhc_get_interface_descriptors(int port) {
+    xhc_trb_ring_t* ep0_ring = &port_info[port].transfer_ring;
+
+    xhc_setup_stage_trb_t setup = {
+        .trb_type = XHC_TRB_TYPE_SETUP_STAGE,
+        .transfer_type = 2,
+        .trb_transfer_length = 8,
+        .idt = 1,
+        .bm_request_type = 0x80,
+        .b_request = 6,
+        .w_value = 0x200,
+        .w_length = 8,
+        .c = 1,
+    };
+    xhc_data_stage_trb_t data = {
+        .trb_type = XHC_TRB_TYPE_DATA_STAGE,
+        .dir = 1,
+        .ent = 0,
+        .trb_transfer_length = 8,
+        .data_buffer = get_paddr(&port_info[port].config_descriptor),
+        .c = 1,
+    };
+    xhc_status_stage_trb_t status = {
+        .trb_type = XHC_TRB_TYPE_STATUS_STAGE,
+        .ioc = 1,
+        .c = 1,
+    };
+
+    ep0_ring->buf[ep0_ring->tail++] = setup.raw;
+    ep0_ring->buf[ep0_ring->tail++] = data.raw;
+    ep0_ring->buf[ep0_ring->tail++] = status.raw;
+
+    xhc_doorbells[port_info[port].slot].db_target = 1;
+    xhc_transfer_event_trb_t event;
+    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting configuration descriptor.");
+    errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting configuration descriptor failed with code %d", event.completion_code);
+
+    kernel_log("USB: %d interface(s) found on port %d.", port_info[port].config_descriptor.b_num_interfaces, port);
     return 0;
 }
 
@@ -426,9 +518,11 @@ static int xhc_initialise_devices() {
         kernel_log("USB: USB %d.%d device found on port %d.", port_info[i].major_version, port_info[i].minor_version, i);
 
         if (xhc_reset_port(i) == -1) continue;
-        xhc_enable_slot(i);
-        xhc_allocate_transfer_ring(i);
-        xhc_allocate_input_context(i);
+        if (xhc_enable_slot(i) == -1) continue;
+        if (xhc_allocate_transfer_ring(i) == -1) continue;
+        if (xhc_get_device_context(i) == -1) continue;
+        if (xhc_get_device_descriptor(i) == -1) continue;
+        if (xhc_get_interface_descriptors(i) == -1) continue;
     }
 
     kernel_log("USB: Found all connected devices.");
