@@ -27,7 +27,7 @@ static int xhc_reset_port(size_t port);
 static int xhc_allocate_transfer_ring(size_t port);
 static int xhc_get_device_context(size_t port);
 static int xhc_get_device_descriptor(int port);
-static int xhc_get_interface_descriptors(int port);
+static int xhc_get_configuration_descriptors(int port);
 static int xhc_initialise_devices();
 
 static void xhc_eoi(uint16_t vector);
@@ -163,11 +163,11 @@ static void xhc_initialise_event_ring() {
     VMM_map_region(event_ring_paddr, sizeof(event_ring_buf), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
     event_ring.buf = get_vaddr_mmio(event_ring_paddr);
 
-    xhc_erst = (xhc_erst_entry_t){.segment_base_address = get_paddr_kernel(event_ring.buf), .ring_segment_size = XHC_EVENT_RING_SIZE};
+    xhc_erst = (xhc_erst_entry_t){.segment_base_address = get_paddr_kernel((void*)event_ring.buf), .ring_segment_size = XHC_EVENT_RING_SIZE};
 
     // Order matters here; cannot initialise via designator
     xhc_runtime_regs->irs[0].erstsz = 1;
-    xhc_runtime_regs->irs[0].erdp.raw = get_paddr_kernel(event_ring.buf);
+    xhc_runtime_regs->irs[0].erdp.raw = get_paddr_kernel((void*)event_ring.buf);
     xhc_runtime_regs->irs[0].erstba = get_paddr_kernel((void*)&xhc_erst);
 
     kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
@@ -279,14 +279,14 @@ static void xhc_advance_ring_tail(xhc_trb_ring_t* ring) {
     }
 
     xhc_runtime_regs->irs[ring->ir].erdp = (xhc_erdp_t) {
-        .event_ring_dequeue_pointer = get_paddr(&ring->buf[ring->tail]) >> 4,
+        .event_ring_dequeue_pointer = get_paddr((void*)&ring->buf[ring->tail]) >> 4,
         .ehb = 1,
     };
 }
 
 static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret) {
     spin_timeout_ms (100) {
-        xhc_trb_t* curr = &ring->buf[ring->tail];
+        volatile xhc_trb_t* curr = &ring->buf[ring->tail];
         if (curr->control.c != ring->rcs) continue;
 
         xhc_advance_ring_tail(ring);
@@ -405,20 +405,11 @@ static int xhc_get_device_context(size_t port) {
 
     input_ctx->input_ctrl_ctx.add_ctx_flags = 0x3;
     input_ctx->slot_ctx = (xhc_slot_ctx_t){
-        .speed = xhc_port_regs[port].portsc.port_speed,
-        .ctx_entries = 1,
-        .number_of_ports = 0,
-        .root_hub_port_number = port + 1,
+        .speed = xhc_port_regs[port].portsc.port_speed, .ctx_entries = 1, .number_of_ports = 0, .root_hub_port_number = port + 1,
     };
     input_ctx->ep_ctxs[0] = (xhc_endpoint_ctx_t){
-        .ep_state = 0,
-        .error_count = 3,
-        .ep_type = 4,
-        .max_packet_size = xhci_speed_to_packet_size(input_ctx->slot_ctx.speed),
-        .max_burst_size = 0,
-        .dcs = 1,
-        .tr_dequeue_paddr_hi = get_paddr_mmio(port_info[port].transfer_ring.buf) >> 4,
-        .average_trb_length = sizeof(xhc_trb_t),
+        .ep_state = 0, .error_count = 3, .ep_type = 4, .max_packet_size = xhci_speed_to_packet_size(input_ctx->slot_ctx.speed), .max_burst_size = 0,
+        .dcs = 1, .tr_dequeue_paddr_hi = get_paddr_mmio((void*)port_info[port].transfer_ring.buf) >> 4, .average_trb_length = sizeof(xhc_trb_t),
     };
 
     xhc_output_ctx_t* output_ctx = VMM_alloc_pages_mmio(num_pages(sizeof(xhc_output_ctx_t)), PAGE_SIZE_4KB);
@@ -435,29 +426,13 @@ static int xhc_get_device_descriptor(int port) {
     xhc_trb_ring_t* ep0_ring = &port_info[port].transfer_ring;
 
     ep0_ring->buf[ep0_ring->tail++] = (xhc_setup_stage_trb_t){
-        .trb_type = XHC_TRB_TYPE_SETUP_STAGE,
-        .transfer_type = 2,
-        .trb_transfer_length = 8,
-        .idt = 1,
-        .bm_request_type = 0x80,
-        .b_request = 6,
-        .w_value = 0x100,
-        .w_length = 8,
-        .c = 1,
+        .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .transfer_type = 2, .trb_transfer_length = 8, .idt = 1, .bm_request_type = 0x80, .b_request = 6,
+        .w_value = 0x100, .w_length = 18, .c = 1,
     }.raw;
     ep0_ring->buf[ep0_ring->tail++] = (xhc_data_stage_trb_t){
-        .trb_type = XHC_TRB_TYPE_DATA_STAGE,
-        .dir = 1,
-        .ent = 0,
-        .trb_transfer_length = 8,
-        .data_buffer = get_paddr(&port_info[port].descriptor),
-        .c = 1,
+        .trb_type = XHC_TRB_TYPE_DATA_STAGE, .dir = 1, .trb_transfer_length = 18, .data_buffer = get_paddr(&port_info[port].descriptor), .c = 1,
     }.raw;
-    ep0_ring->buf[ep0_ring->tail++] = (xhc_status_stage_trb_t){
-        .trb_type = XHC_TRB_TYPE_STATUS_STAGE,
-        .ioc = 1,
-        .c = 1,
-    }.raw;
+    ep0_ring->buf[ep0_ring->tail++] = (xhc_status_stage_trb_t){.trb_type = XHC_TRB_TYPE_STATUS_STAGE, .ioc = 1, .c = 1}.raw;
 
     xhc_doorbells[port_info[port].slot].db_target = 1;
     xhc_transfer_event_trb_t event;
@@ -468,44 +443,46 @@ static int xhc_get_device_descriptor(int port) {
     return 0;
 }
 
-static int xhc_get_interface_descriptors(int port) {
+static int xhc_get_configuration_descriptors(int port) {
     xhc_trb_ring_t* ep0_ring = &port_info[port].transfer_ring;
 
+    xhc_configuration_descriptor_t* buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
+
     xhc_setup_stage_trb_t setup = {
-        .trb_type = XHC_TRB_TYPE_SETUP_STAGE,
-        .transfer_type = 2,
-        .trb_transfer_length = 8,
-        .idt = 1,
-        .bm_request_type = 0x80,
-        .b_request = 6,
-        .w_value = 0x200,
-        .w_length = 8,
-        .c = 1,
+        .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .transfer_type = 2, .trb_transfer_length = 8, .idt = 1, .bm_request_type = 0x80, .b_request = 6,
+        .w_value = 0x200, .w_length = 9, .c = 1,
     };
-    xhc_data_stage_trb_t data = {
-        .trb_type = XHC_TRB_TYPE_DATA_STAGE,
-        .dir = 1,
-        .ent = 0,
-        .trb_transfer_length = 8,
-        .data_buffer = get_paddr(&port_info[port].config_descriptor),
-        .c = 1,
-    };
-    xhc_status_stage_trb_t status = {
-        .trb_type = XHC_TRB_TYPE_STATUS_STAGE,
-        .ioc = 1,
-        .c = 1,
-    };
+    xhc_data_stage_trb_t data = {.trb_type = XHC_TRB_TYPE_DATA_STAGE, .dir = 1, .trb_transfer_length = 9, .data_buffer = get_paddr(buf), .c = 1};
+    xhc_status_stage_trb_t status = {.trb_type = XHC_TRB_TYPE_STATUS_STAGE, .ioc = 1, .c = 1};
+
+    ep0_ring->buf[ep0_ring->tail++] = setup.raw;
+    ep0_ring->buf[ep0_ring->tail++] = data.raw;
+    ep0_ring->buf[ep0_ring->tail++] = status.raw;
+
+    xhc_transfer_event_trb_t event;
+    xhc_doorbells[port_info[port].slot].db_target = 1;
+    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting configuration descriptor.");
+    errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting configuration descriptor failed with code %d", event.completion_code);
+
+    setup.w_length = buf->w_total_length;
+    data.trb_transfer_length = buf->w_total_length;
 
     ep0_ring->buf[ep0_ring->tail++] = setup.raw;
     ep0_ring->buf[ep0_ring->tail++] = data.raw;
     ep0_ring->buf[ep0_ring->tail++] = status.raw;
 
     xhc_doorbells[port_info[port].slot].db_target = 1;
-    xhc_transfer_event_trb_t event;
-    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting configuration descriptor.");
-    errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting configuration descriptor failed with code %d", event.completion_code);
+    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting configuration descriptors.");
+    errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting configuration descriptors failed with code %d", event.completion_code);
 
-    kernel_log("USB: %d interface(s) found on port %d.", port_info[port].config_descriptor.b_num_interfaces, port);
+    xhc_configuration_descriptor_t* curr;
+    for (int i = 0; i < buf->w_total_length; i += curr->b_length) {
+        curr = (void*)buf + i;
+        kernel_log("%d %d", curr->b_descriptor_type, curr->b_length);
+    }
+
+    port_info[port].config_descriptor = buf;
+    kernel_log("USB: %d interface(s) found on port %d.", buf->b_num_interfaces, port);
     return 0;
 }
 
@@ -522,7 +499,7 @@ static int xhc_initialise_devices() {
         if (xhc_allocate_transfer_ring(i) == -1) continue;
         if (xhc_get_device_context(i) == -1) continue;
         if (xhc_get_device_descriptor(i) == -1) continue;
-        if (xhc_get_interface_descriptors(i) == -1) continue;
+        if (xhc_get_configuration_descriptors(i) == -1) continue;
     }
 
     kernel_log("USB: Found all connected devices.");

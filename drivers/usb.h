@@ -753,7 +753,7 @@ typedef union {
 } xhc_command_completion_event_trb_t;
 
 typedef struct {
-    xhc_trb_t* buf;
+    volatile xhc_trb_t* buf;
 
     uint32_t size;
     uint32_t tail;
@@ -800,6 +800,33 @@ typedef union {
     };
 } xhc_configuration_descriptor_t;
 
+typedef union {
+    uint8_t raw[9];
+    struct {
+        uint8_t b_length;
+        uint8_t b_descriptor_type;
+        uint8_t b_interface_number;
+        uint8_t b_alternate_setting;
+        uint8_t b_num_endpoints;
+        uint8_t b_interface_class;
+        uint8_t b_interface_subclass;
+        uint8_t b_interface_protocol;
+        uint8_t i_interface;
+    };
+} xhc_interface_descriptor_t;
+
+typedef union {
+    uint8_t raw[7];
+    struct {
+        uint8_t b_length;
+        uint8_t b_descriptor_type;
+        uint8_t b_endpoint_address;
+        uint8_t bm_attributes;
+        uint16_t w_max_packet_size;
+        uint8_t b_interval;
+    };
+} xhc_endpoint_descriptor_t;
+
 typedef struct {
     uint8_t major_version;
     uint8_t minor_version;
@@ -811,7 +838,7 @@ typedef struct {
     xhc_output_ctx_t* dev_ctx;
 
     xhc_device_descriptor_t descriptor;
-    xhc_configuration_descriptor_t config_descriptor;
+    xhc_configuration_descriptor_t* config_descriptor;
 } xhc_port_info_t;
 
 extern bool xhc_is_initialised;
