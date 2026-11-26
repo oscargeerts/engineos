@@ -63,6 +63,15 @@
 #define XHC_PACKET_SIZE_SUPER_SPEED 512
 #define XHC_PACKET_SIZE_SUPER_SPEED_PLUS 512
 
+#define USB_DESC_TYPE_DEVICE 1
+#define USB_DESC_TYPE_CONFIGURATION 2
+#define USB_DESC_TYPE_INTERFACE 4
+#define USB_DESC_TYPE_ENDPOINT 5
+#define USB_DESC_TYPE_HID 0x21
+#define USB_DESC_TYPE_USB2_HUB 0x29
+#define USB_DESC_TYPE_USB3_HUB 0x2a
+#define USB_DESC_TYPE_SS_EP 0x30
+
 #define portsc_rwm_mask (~(((xhc_portsc_t) \
     {.ped = 1, .rsvdz = 1, .pr = 1, .lws = 1, .csc = 1, .pec = 1, .wrc = 1, .occ = 1, .prc = 1, .plc = 1, .cec = 1, .cas = 1, . rsvdz2 = 3, .wpr = 1} \
 ).raw))
@@ -784,7 +793,17 @@ typedef union {
         uint8_t i_serial_number;
         uint8_t b_num_configurations;
     };
-} xhc_device_descriptor_t;
+} usb_device_descriptor_t;
+
+typedef union {
+    uint8_t raw;
+    struct {
+        uint8_t:5;
+        uint8_t remote_wakeup:1;
+        uint8_t self_powered:1;
+        uint8_t:1;
+    };
+} usb_configuration_descriptor_attr_t;
 
 typedef union {
     uint8_t raw[9];
@@ -795,10 +814,10 @@ typedef union {
         uint8_t b_num_interfaces;
         uint8_t b_configuration_value;
         uint8_t i_configuration;
-        uint8_t bm_attributes;
+        usb_configuration_descriptor_attr_t bm_attributes;
         uint8_t b_max_power;
     };
-} xhc_configuration_descriptor_t;
+} usb_configuration_descriptor_t;
 
 typedef union {
     uint8_t raw[9];
@@ -813,19 +832,82 @@ typedef union {
         uint8_t b_interface_protocol;
         uint8_t i_interface;
     };
-} xhc_interface_descriptor_t;
+} usb_interface_descriptor_t;
+
+typedef union {
+    uint8_t raw;
+    struct {
+        uint8_t transfer_type:2;
+        uint8_t synchronisation_type:2;
+        uint8_t usage_type:2;
+        uint8_t:2;
+    };
+} usb_endpoint_descriptor_attr_t;
+
+typedef union {
+    uint8_t raw;
+    struct {
+        uint8_t endpoint_number:4;
+        uint8_t:3;
+        uint8_t direction:1;
+    };
+} usb_endpoint_descriptor_addr_t;
 
 typedef union {
     uint8_t raw[7];
     struct {
         uint8_t b_length;
         uint8_t b_descriptor_type;
-        uint8_t b_endpoint_address;
-        uint8_t bm_attributes;
+        usb_endpoint_descriptor_addr_t b_endpoint_address;
+        usb_endpoint_descriptor_attr_t bm_attributes;
         uint16_t w_max_packet_size;
         uint8_t b_interval;
     };
-} xhc_endpoint_descriptor_t;
+} usb_endpoint_descriptor_t;
+
+typedef union {
+    uint8_t raw[2];
+    struct {
+        uint8_t b_descriptor_type;
+        uint16_t w_descriptor_length;
+    };
+} usb_hid_sub_descriptor_t;
+
+typedef union {
+    uint8_t raw[7];
+    struct {
+        uint8_t b_length;
+        uint8_t b_descriptor_type;
+        uint8_t bcd_hid;
+        uint8_t b_country_code;
+        uint8_t b_num_descriptors;
+        usb_hid_sub_descriptor_t sub_descs[];
+    };
+} usb_hid_descriptor_t;
+
+typedef union {
+    uint8_t raw;
+    struct {
+        uint8_t max_streams:5;
+        uint8_t:3;
+    };
+    struct {
+        uint8_t mult:2;
+        uint8_t:5;
+        uint8_t ssp_iec:2;
+    };
+} usb_ss_ep_descriptor_attr_t;
+
+typedef union {
+    uint8_t raw[6];
+    struct {
+        uint8_t b_length;
+        uint8_t b_descriptor_type;
+        uint8_t b_max_burst;
+        uint8_t bm_attributes;
+        uint16_t w_bytes_per_interval;
+    };
+} usb_ss_ep_descriptor_t;
 
 typedef struct {
     uint8_t major_version;
@@ -837,8 +919,8 @@ typedef struct {
 
     xhc_output_ctx_t* dev_ctx;
 
-    xhc_device_descriptor_t descriptor;
-    xhc_configuration_descriptor_t* config_descriptor;
+    usb_device_descriptor_t* descriptor;
+    usb_configuration_descriptor_t* config_descriptor;
 } xhc_port_info_t;
 
 extern bool xhc_is_initialised;

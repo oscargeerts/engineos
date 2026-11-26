@@ -98,6 +98,7 @@ QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=split \
 			 -display sdl -device VGA,vgamem_mb=1024,edid=on,xres=$(XRES),yres=$(YRES) \
 			 -device qemu-xhci \
 			 -device usb-storage,drive=usbdrive \
+			 -device usb-kbd \
 			 -device usb-mouse \
 			 -audiodev pa,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0 \
 			 -full-screen \
