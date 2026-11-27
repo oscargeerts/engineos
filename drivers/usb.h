@@ -47,6 +47,8 @@
 #define XHC_TRB_TYPE_TRANSFER_EVENT 32
 #define XHC_TRB_TYPE_COMMAND_COMPLETION_EVENT 33
 
+#define XHC_EP_TYPE_INTERRUPT_IN 7
+
 #define XHC_EVENT_CC_SUCCESS 1
 
 #define XHC_CMD_RING_DB 0
@@ -729,6 +731,22 @@ typedef union {
 typedef union {
     xhc_trb_t raw;
     struct {
+        paddr_t input_ctx_ptr;
+
+        pad_bytes(4);
+
+        uint32_t c:1;
+        uint32_t:8;
+        uint32_t decnofigure:1;
+        uint32_t trb_type:6;
+        uint32_t:8;
+        uint32_t slot_id:8;
+    };
+} xhc_configure_endpoint_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
         paddr_t trb_pointer;
 
         uint32_t trb_transfer_length:24;
@@ -774,6 +792,14 @@ typedef struct {
 
     uint32_t ir;
 } xhc_trb_ring_t;
+
+typedef union {
+    uint8_t raw[2];
+    struct {
+        uint8_t b_length;
+        uint8_t b_descriptor_type;
+    };
+} usb_descriptor_hdr_t;
 
 typedef union {
     uint8_t raw[18];
@@ -917,6 +943,7 @@ typedef struct {
 
     xhc_trb_ring_t transfer_ring;
 
+    xhc_input_ctx_t* input_ctx;
     xhc_output_ctx_t* dev_ctx;
 
     usb_device_descriptor_t* descriptor;

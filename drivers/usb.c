@@ -23,12 +23,12 @@ static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_proto
 static int xhc_parse_ext_caps();
 
 static int xhc_reset_port(size_t port);
-static int xhc_allocate_transfer_ring(size_t port);
+static int xhc_allocate_transfer_ring(xhc_trb_ring_t* ret);
 static int xhc_get_device_context(size_t port);
 static int usb_get_device_descriptor(int port);
 static int usb_get_configuration_descriptors(int port);
 static int usb_parse_device_descriptors(int port);
-static int usb_initialise_keyboard(int port);
+static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr);
 static int xhc_initialise_devices();
 
 static void xhc_eoi(uint16_t vector);
@@ -350,10 +350,9 @@ static int xhc_enable_slot(size_t port) {
     return 0;
 }
 
-static int xhc_allocate_transfer_ring(size_t port) {
+static int xhc_allocate_transfer_ring(xhc_trb_ring_t* ret) {
     xhc_trb_t* transfer_ring_buf = VMM_alloc_pages_mmio(num_pages(sizeof(cmd_ring_buf)), PAGE_SIZE_4KB);
     memset(transfer_ring_buf, 0, sizeof(cmd_ring_buf));
-    port_info[port].transfer_ring = (xhc_trb_ring_t){(void*)transfer_ring_buf, XHC_TRANSFER_RING_SIZE, .rcs = 1};
 
     transfer_ring_buf[0] = (xhc_trb_t){.control.c = 1};
 
@@ -365,6 +364,7 @@ static int xhc_allocate_transfer_ring(size_t port) {
         .tc = 1,
     }.raw;
 
+    *ret = (xhc_trb_ring_t){(void*)transfer_ring_buf, XHC_TRANSFER_RING_SIZE, .rcs = 1};
     return 0;
 }
 
@@ -413,6 +413,8 @@ static int xhc_get_device_context(size_t port) {
     paddr_t output_ctx_paddr = get_paddr_mmio(output_ctx);
     memset(output_ctx, 0, sizeof(xhc_output_ctx_t));
     xhc_dcbaa[port_info[port].slot] = output_ctx_paddr;
+
+    port_info[port].input_ctx = input_ctx;
     port_info[port].dev_ctx = output_ctx;
 
     xhc_address_device(port, input_ctx_paddr);
@@ -480,7 +482,7 @@ static int usb_get_configuration_descriptors(int port) {
 }
 
 static int usb_parse_device_descriptors(int port) {
-    usb_configuration_descriptor_t* curr;
+    usb_descriptor_hdr_t* curr;
     for (int i = 0; i < port_info[port].config_descriptor->w_total_length; i += curr->b_length) {
         curr = (void*)port_info[port].config_descriptor + i;
         switch (curr->b_descriptor_type) {
@@ -493,7 +495,7 @@ static int usb_parse_device_descriptors(int port) {
                 usb_interface_descriptor_t* curr_intr = (void*)curr;
                 kernel_log("interface %d %d %d", curr_intr->b_interface_class, curr_intr->b_interface_subclass, curr_intr->b_interface_protocol);
                 if (curr_intr->b_interface_class == 3 && curr_intr->b_interface_subclass == 1 && curr_intr->b_interface_protocol == 1) {
-                    usb_initialise_keyboard(port);
+                    usb_initialise_keyboard(port, curr_intr);
                 }
                 break;
             case USB_DESC_TYPE_ENDPOINT:
@@ -517,8 +519,57 @@ static int usb_parse_device_descriptors(int port) {
     return 0;
 }
 
-static int usb_initialise_keyboard(int port) {
+static int xhc_configure_endpoint(size_t port, paddr_t input_ctx_paddr) {
+    xhc_configure_endpoint_trb_t trb = {
+        .input_ctx_ptr = input_ctx_paddr,
+        .trb_type = XHC_TRB_TYPE_CONFIGURE_ENDPOINT,
+        .slot_id = port_info[port].slot,
+    };
+
+    xhc_command_completion_event_trb_t completion = xhc_send_controller_command((void*)&trb);
+    errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Could not configure endpoint on port %d.", port);
+
+    kernel_log("USB: Configured endpoint on port %d", port);
+    return 0;
+}
+
+static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr) {
     kernel_log("USB: Keyboard found on port %d.", port);
+
+    usb_endpoint_descriptor_t* kb_endp = NULL;
+
+    usb_descriptor_hdr_t* curr = (void*)kb_intr;
+    for (int i = 0; kb_endp == NULL; i += curr->b_length) {
+        curr = (void*)kb_intr + i;
+        if (curr->b_descriptor_type != USB_DESC_TYPE_ENDPOINT) continue;
+
+        // After keyboard interface is found, the next endpoint descriptor must match with it
+        kb_endp = (void*)curr;
+    }
+
+    xhc_trb_ring_t kb_tr;
+    xhc_allocate_transfer_ring(&kb_tr);
+    size_t ep_id = kb_endp->b_endpoint_address.endpoint_number;
+    size_t dci = 2*ep_id + 1;
+
+    xhc_input_ctx_t* input_ctx = port_info[port].input_ctx;
+    input_ctx->input_ctrl_ctx.add_ctx_flags = 1 | (1 << dci);
+    input_ctx->input_ctrl_ctx.drop_ctx_flags = 0;
+
+    input_ctx->slot_ctx = port_info[port].dev_ctx->slot_ctx;
+    input_ctx->slot_ctx.ctx_entries = dci;
+
+    input_ctx->ep_ctxs[dci - 1] = (xhc_endpoint_ctx_t) {
+        .ep_type = XHC_EP_TYPE_INTERRUPT_IN,
+        .max_packet_size = kb_endp->w_max_packet_size,
+        .tr_dequeue_paddr_hi = get_paddr((void*)kb_tr.buf) >> 4,
+        .dcs = kb_tr.rcs,
+        .average_trb_length = 8,
+        .interval = kb_endp->b_interval - 1,
+        .error_count = 3,
+    };
+
+    xhc_configure_endpoint(port, get_paddr(input_ctx));
     return 0;
 }
 
@@ -532,7 +583,7 @@ static int xhc_initialise_devices() {
 
         if (xhc_reset_port(i) == -1) continue;
         if (xhc_enable_slot(i) == -1) continue;
-        if (xhc_allocate_transfer_ring(i) == -1) continue;
+        if (xhc_allocate_transfer_ring(&port_info[i].transfer_ring) == -1) continue;
         if (xhc_get_device_context(i) == -1) continue;
         if (usb_get_device_descriptor(i) == -1) continue;
         if (usb_get_configuration_descriptors(i) == -1) continue;
