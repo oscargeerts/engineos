@@ -426,8 +426,8 @@ static int usb_get_device_descriptor(int port) {
     void* buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
 
     ep0_ring->buf[ep0_ring->tail++] = (xhc_setup_stage_trb_t){
-        .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .transfer_type = 2, .trb_transfer_length = 8, .idt = 1, .bm_request_type = 0x80, .b_request = 6,
-        .w_value = 0x100, .w_length = 18, .c = 1,
+        .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .transfer_type = 2, .trb_transfer_length = 8, .idt = 1, .bm_request_type = 0x80,
+        .b_request = USB_REQ_GET_DESCRIPTOR, .w_value = 0x100, .w_length = 18, .c = 1,
     }.raw;
     ep0_ring->buf[ep0_ring->tail++] = (xhc_data_stage_trb_t){
         .trb_type = XHC_TRB_TYPE_DATA_STAGE, .dir = 1, .trb_transfer_length = 18, .data_buffer = get_paddr(buf), .c = 1,
@@ -450,8 +450,8 @@ static int usb_get_configuration_descriptors(int port) {
     usb_configuration_descriptor_t* buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
 
     xhc_setup_stage_trb_t setup = {
-        .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .transfer_type = 2, .trb_transfer_length = 8, .idt = 1, .bm_request_type = 0x80, .b_request = 6,
-        .w_value = 0x200, .w_length = 9, .c = 1,
+        .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .transfer_type = 2, .trb_transfer_length = 8, .idt = 1, .bm_request_type = 0x80,
+        .b_request = USB_REQ_GET_DESCRIPTOR, .w_value = 0x200, .w_length = 9, .c = 1,
     };
     xhc_data_stage_trb_t data = {.trb_type = XHC_TRB_TYPE_DATA_STAGE, .dir = 1, .trb_transfer_length = 9, .data_buffer = get_paddr(buf), .c = 1};
     xhc_status_stage_trb_t status = {.trb_type = XHC_TRB_TYPE_STATUS_STAGE, .ioc = 1, .c = 1};
@@ -550,7 +550,7 @@ static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr
     xhc_trb_ring_t kb_tr;
     xhc_allocate_transfer_ring(&kb_tr);
     size_t ep_id = kb_endp->b_endpoint_address.endpoint_number;
-    size_t dci = 2*ep_id + 1;
+    size_t dci = 2 * ep_id + 1;
 
     xhc_input_ctx_t* input_ctx = port_info[port].input_ctx;
     input_ctx->input_ctrl_ctx.add_ctx_flags = 1 | (1 << dci);
@@ -570,6 +570,34 @@ static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr
     };
 
     xhc_configure_endpoint(port, get_paddr(input_ctx));
+
+    xhc_setup_stage_trb_t setup = {
+        .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .trb_transfer_length = 8, .idt = 1,
+        .b_request = USB_REQ_SET_CONFIGURATION, .w_value = 1, .c = 1,
+    };
+    xhc_status_stage_trb_t status = {.trb_type = XHC_TRB_TYPE_STATUS_STAGE, .ioc = 1, .c = 1, .dir = 1};
+
+    xhc_trb_ring_t* ep0_ring = &port_info[port].transfer_ring;
+    ep0_ring->buf[ep0_ring->tail++] = setup.raw;
+    ep0_ring->buf[ep0_ring->tail++] = status.raw;
+
+    xhc_transfer_event_trb_t event;
+    xhc_doorbells[port_info[port].slot].db_target = 1;
+    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when setting configuration.");
+    errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Setting configuration failed with code %d", event.completion_code);
+
+    uint64_t* buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
+    xhc_normal_trb_t normal = {
+        .trb_type = XHC_TRB_TYPE_NORMAL, .data_buffer_paddr = get_paddr(buf), .trb_transfer_length = 8, .ioc = 1, .isp = 1, .c = 1
+    };
+    kb_tr.buf[kb_tr.tail++] = normal.raw;
+
+    xhc_doorbells[port_info[port].slot].db_target = dci;
+    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting keyboard event.");
+    errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting keyboard event failed with code %d", event.completion_code);
+
+    kernel_log("%x", *buf);
+
     return 0;
 }
 

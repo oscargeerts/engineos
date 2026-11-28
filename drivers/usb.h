@@ -74,6 +74,18 @@
 #define USB_DESC_TYPE_USB3_HUB 0x2a
 #define USB_DESC_TYPE_SS_EP 0x30
 
+#define USB_REQ_GET_STATUS 0
+#define USB_REQ_CLEAR_FEATURE 1
+#define USB_REQ_SET_FEATURE 3
+#define USB_REQ_SET_ADDRESS 5
+#define USB_REQ_GET_DESCRIPTOR 6
+#define USB_REQ_SET_DESCRIPTOR 7
+#define USB_REQ_GET_CONFIGURATION 8
+#define USB_REQ_SET_CONFIGURATION 9
+#define USB_REQ_GET_INTERFACE 10
+#define USB_REQ_SET_INTERFACE 11
+#define USB_REQ_SYNCH_FRAME 12
+
 #define portsc_rwm_mask (~(((xhc_portsc_t) \
     {.ped = 1, .rsvdz = 1, .pr = 1, .lws = 1, .csc = 1, .pec = 1, .wrc = 1, .occ = 1, .prc = 1, .plc = 1, .cec = 1, .cas = 1, . rsvdz2 = 3, .wpr = 1} \
 ).raw))
@@ -610,6 +622,29 @@ typedef struct {
         };
     } control;
 } xhc_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
+        paddr_t data_buffer_paddr;
+
+        uint32_t trb_transfer_length:17;
+        uint32_t td_size:5;
+        uint32_t interrupter_target:10;
+
+        uint32_t c:1;
+        uint32_t ent:1;
+        uint32_t isp:1;
+        uint32_t ns:1;
+        uint32_t ch:1;
+        uint32_t ioc:1;
+        uint32_t immediate_data:1;
+        uint32_t:2;
+        uint32_t bei:1;
+        uint32_t trb_type:6;
+        uint32_t:0;
+    };
+} xhc_normal_trb_t;
 
 typedef union {
     xhc_trb_t raw;
