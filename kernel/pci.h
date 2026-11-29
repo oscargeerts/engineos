@@ -48,15 +48,6 @@
 #define PCI_DEVICE_BRIDGE PCI_DEVICE_TYPE(0x6, 0x4, 0)
 #define PCI_DEVICE_XHCI PCI_DEVICE_TYPE(0xc, 0x3, 0x30)
 
-typedef int (*pci_device_init_func)(void*);
-
-typedef struct {
-    pci_device_init_func init_func;
-    size_t num_bars;
-    uint8_t bus;
-    uint8_t dev;
-} pci_device_init_args_t;
-
 typedef union {
     void* raw;
     struct {
@@ -93,6 +84,15 @@ typedef struct {
 } pci_bar_info_t;
 
 typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t id:8;
+        uint32_t next:8;
+        uint32_t:0;
+    };
+} pci_cap_hdr_t;
+
+typedef union {
     uint16_t raw;
     struct {
         uint16_t table_size:11;
@@ -101,6 +101,22 @@ typedef union {
         uint16_t enable:1;
     };
 } msi_x_msg_ctrl_t;
+
+typedef union {
+    uint32_t raw[3];
+    struct {
+        uint8_t cap_id;
+        uint8_t next;
+
+        msi_x_msg_ctrl_t msg_ctrl;
+
+        uint32_t bir:3;
+        uint32_t table_offset:29;
+
+        uint32_t pending_bit_bir:3;
+        uint32_t pending_bit_offset:29;
+    };
+} msi_x_cap_t;
 
 typedef union {
     uint32_t raw;
@@ -126,19 +142,6 @@ typedef union {
     };
 } msi_x_msg_data_t;
 
-typedef struct __attribute__((packed)) {
-    uint8_t cap_id;
-    uint8_t next;
-
-    msi_x_msg_ctrl_t msg_ctrl;
-
-    uint32_t bir:3;
-    uint32_t table_offset:29;
-
-    uint32_t pending_bit_bir:3;
-    uint32_t pending_bit_offset:29;
-} msi_x_cap_t;
-
 typedef union {
     uint32_t raw;
     struct {
@@ -147,13 +150,17 @@ typedef union {
     };
 } msi_x_vector_ctrl_t;
 
-typedef struct __attribute__((packed)) {
-    void* msg_addr;
-    uint32_t msg_data;
-    msi_x_vector_ctrl_t vector_ctrl;
+typedef union {
+    uint64_t raw[2];
+    struct {
+        void* msg_addr;
+        uint32_t msg_data;
+        msi_x_vector_ctrl_t vector_ctrl;
+    };
 } msi_x_table_entry_t;
 
 typedef struct {
+    pci_addr_t base;
     pci_bar_info_t bars[PCI_MAX_BARS];
 } pci_dev_info_t;
 
@@ -177,6 +184,6 @@ void PCI_map_device_bars(void* base, pci_bar_info_t* bars, size_t num_bars);
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass);
 uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id);
 
-void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func);
+void* PCI_get_MSI_table(pci_addr_t base, pci_bar_info_t* bars);
 
 int PCI_probe_devices(void*);

@@ -5,6 +5,7 @@
 #include "../kernel/config.h"
 #include "../kernel/macros.h"
 
+#include "../arch/x86/idt.h"
 #include "../arch/x86/pmm.h"
 
 #if QEMU
@@ -986,5 +987,7 @@ typedef struct {
 } xhc_port_info_t;
 
 extern bool xhc_is_initialised;
+
+void xhc_interrupt_handler(isr_stack_frame_t stack_frame);
 
 int xhc_initialise(void* base);

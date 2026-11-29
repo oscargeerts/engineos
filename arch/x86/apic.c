@@ -13,6 +13,7 @@
 #include "../../kernel/elf.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
+#include "../../kernel/pci.h"
 #include "../../kernel/sched.h"
 
 extern void ap_trampoline();
@@ -154,6 +155,13 @@ void x2apic_send_ipi(size_t lapic_id, uint8_t vector) {
 void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest) {
     lapic_icr_t ipi = {.vector = vector, .dest_type = dest, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, ipi.raw);
+}
+
+void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t vector) {
+    uint64_t lapic_base = rdmsr(MSR_LAPIC_BASE) & ~0xfff;
+    entry->msg_addr = (void*)(lapic_base | cpu_info.lapic_id);
+    entry->msg_data = vector;
+    entry->vector_ctrl.masked = 0;
 }
 
 void x2apic_send_eoi() {

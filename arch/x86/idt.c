@@ -12,6 +12,7 @@
 #include "../../kernel/sched.h"
 
 #include "../../drivers/ps2.h"
+#include "../../drivers/usb.h"
 
 static __attribute__((aligned(IDT_ALIGNMENT))) idt_entry_t idt[IDT_MAX_INTERRUPTS];
 
@@ -181,6 +182,7 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {IRQ_ISR_stub13}, // FPU / Coprocessor / Inter-processor
     {IRQ_ISR_stub14}, // Primary ATA Hard Disk
     {IRQ_ISR_stub15}, // Secondary ATA Hard Disk
+    [XHC_VECTOR] = {xhc_interrupt_handler},
     [SCHED_WAKEUP_VECTOR] = {sched_wakeup},
     [AP_DIE_VECTOR] = {AP_die},
     [SPURIOUS_VECTOR] = {ignore_spurious}

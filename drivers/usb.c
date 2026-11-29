@@ -6,6 +6,7 @@
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
 
+#include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
@@ -31,7 +32,7 @@ static int usb_parse_device_descriptors(int port);
 static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr);
 static int xhc_initialise_devices();
 
-static void xhc_eoi(uint16_t vector);
+static void xhc_eoi(uint16_t interrupter);
 
 static void xhc_advance_ring_tail(xhc_trb_ring_t* ring);
 static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret);
@@ -58,6 +59,14 @@ static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf
 static xhc_trb_ring_t event_ring = {NULL, XHC_EVENT_RING_SIZE, .rcs = 1};
 
 static xhc_port_info_t port_info[XHC_MAX_PORTS];
+
+void xhc_interrupt_handler(isr_stack_frame_t stack_frame) {
+    kernel_log("xhc interrupt");
+    x2apic_send_eoi();
+    xhc_eoi(0);
+    shutdown();
+    (void)stack_frame;
+}
 
 static int xhc_reset_controller() {
     xhc_opp_regs->usbcmd.rs = 0;
@@ -150,13 +159,10 @@ static void xhc_initialise_interrupts() {
 
     // Clear all pending interrupts from BIOS
     for (int i = 0; i < xhc_cap_regs->hcsparams1.maxintrs; i++) {
-        xhc_runtime_regs->irs[i].iman.ip = 0;
+        xhc_runtime_regs->irs[i].iman.ip = 1; // Write to clear
     }
 
-    // Enable IRQs for interrupter 0
-    xhc_runtime_regs->irs[0].iman.ie = 1;
-
-    kernel_log("USB: xHC interrupter 0 enabled.");
+    kernel_log("USB: Pending xHC interrupts cleared.");
 }
 
 static void xhc_initialise_event_ring() {
@@ -164,11 +170,11 @@ static void xhc_initialise_event_ring() {
     VMM_map_region(event_ring_paddr, sizeof(event_ring_buf), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
     event_ring.buf = get_vaddr_mmio(event_ring_paddr);
 
-    xhc_erst = (xhc_erst_entry_t){.segment_base_address = get_paddr_kernel((void*)event_ring.buf), .ring_segment_size = XHC_EVENT_RING_SIZE};
+    xhc_erst = (xhc_erst_entry_t){.segment_base_address = event_ring_paddr, .ring_segment_size = XHC_EVENT_RING_SIZE};
 
     // Order matters here; cannot initialise via designator
     xhc_runtime_regs->irs[0].erstsz = 1;
-    xhc_runtime_regs->irs[0].erdp.raw = get_paddr_kernel((void*)event_ring.buf);
+    xhc_runtime_regs->irs[0].erdp.raw = event_ring_paddr;
     xhc_runtime_regs->irs[0].erstba = get_paddr_kernel((void*)&xhc_erst);
 
     kernel_log("USB: xHC event ring initialised at %x", event_ring.buf);
@@ -264,9 +270,9 @@ static int xhc_reset_port(size_t port) {
     return 0;
 }
 
-static void xhc_eoi(uint16_t vector) {
+static void xhc_eoi(uint16_t interrupter) {
     xhc_opp_regs->usbsts.eint = 1;
-    xhc_runtime_regs->irs[vector].iman.ip = 0;
+    xhc_runtime_regs->irs[interrupter].iman.ip = 0;
 }
 
 static void xhc_advance_ring_tail(xhc_trb_ring_t* ring) {
@@ -488,29 +494,24 @@ static int usb_parse_device_descriptors(int port) {
         switch (curr->b_descriptor_type) {
             case USB_DESC_TYPE_CONFIGURATION:
                 usb_configuration_descriptor_t* curr_config = (void*)curr;
-                kernel_log("configuration");
                 (void)curr_config;
                 break;
             case USB_DESC_TYPE_INTERFACE:
                 usb_interface_descriptor_t* curr_intr = (void*)curr;
-                kernel_log("interface %d %d %d", curr_intr->b_interface_class, curr_intr->b_interface_subclass, curr_intr->b_interface_protocol);
                 if (curr_intr->b_interface_class == 3 && curr_intr->b_interface_subclass == 1 && curr_intr->b_interface_protocol == 1) {
                     usb_initialise_keyboard(port, curr_intr);
                 }
                 break;
             case USB_DESC_TYPE_ENDPOINT:
                 usb_endpoint_descriptor_t* curr_endp = (void*)curr;
-                kernel_log("endpoint %x %d", curr_endp->bm_attributes, curr_endp->b_endpoint_address.endpoint_number);
                 (void)curr_endp;
                 break;
             case USB_DESC_TYPE_HID:
                 usb_hid_descriptor_t* curr_hid = (void*)curr;
-                kernel_log("hid %d", curr_hid->b_num_descriptors);
                 (void)curr_hid;
                 break;
             case USB_DESC_TYPE_SS_EP:
                 usb_ss_ep_descriptor_t* curr_ss_ep = (void*)curr;
-                kernel_log("superspeed endpoint");
                 (void)curr_ss_ep;
                 break;
         }
@@ -590,13 +591,15 @@ static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr
     xhc_normal_trb_t normal = {
         .trb_type = XHC_TRB_TYPE_NORMAL, .data_buffer_paddr = get_paddr(buf), .trb_transfer_length = 8, .ioc = 1, .isp = 1, .c = 1
     };
-    kb_tr.buf[kb_tr.tail++] = normal.raw;
+    for (int i = 0; i < 10; i++) kb_tr.buf[kb_tr.tail++] = normal.raw;
 
+    xhc_runtime_regs->irs[0].iman.ip = 1;
+    kernel_log("%d", xhc_runtime_regs->irs[0].iman.ip);
     xhc_doorbells[port_info[port].slot].db_target = dci;
     errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting keyboard event.");
     errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting keyboard event failed with code %d", event.completion_code);
-
-    kernel_log("%x", *buf);
+    kernel_log("%x %x %x", xhc_runtime_regs->irs[0].iman.raw, xhc_opp_regs->usbcmd.raw, xhc_opp_regs->usbsts.raw);
+    kernel_log("%x %x %x %x", x2apic_read(sivr), x2apic_read(tpr), rdmsr(0x811), rdmsr(0x821));
 
     return 0;
 }
@@ -654,10 +657,24 @@ int xhc_initialise(void* pcie_base) {
 
     errorif(xhc_start_controller() == -1, return -1, "USB: Initialisation falied.");
 
+    pci_addr_t pci_base = {pcie_base};
+    msi_x_table_entry_t* msi_table = PCI_get_MSI_table(pci_base, &xhc_base_bar);
+
+    uint64_t lapic_base = rdmsr(MSR_LAPIC_BASE) & ~0xfff;
+    msi_table[0].msg_addr = (void*)(lapic_base | cpu_info.lapic_id << 12);
+    msi_table[0].msg_data = XHC_VECTOR;
+    msi_table[0].vector_ctrl.raw = 0;
+    kernel_log("%x %x", msi_table[0].raw[0], msi_table[0].raw[1]);
+    *(uint32_t*)(pcie_base + 0x4) |= (1 << 10);
+    kernel_log("%x", *(uint32_t*)(pcie_base + 0x4));
+    xhc_runtime_regs->irs[0].iman.ie = 1;
+    kernel_log("%d", xhc_runtime_regs->irs[0].iman.ip);
+    __asm__ volatile("sti");
+
     xhc_initialise_devices();
+    shutdown();
 
     xhc_is_initialised = true;
-    shutdown();
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
     return 0;
 }

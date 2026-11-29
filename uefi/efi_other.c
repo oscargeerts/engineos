@@ -12,6 +12,9 @@
 #include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
+#undef x2apic_write
+#define x2apic_write(reg, val) wrmsr(X2APIC_REG_MSR(reg), val)
+
 void efi_set_control_registers() {
     disable_interrupts();
 

@@ -102,6 +102,7 @@ QEMUFLAGS := -machine type=q35,accel=kvm,kernel_irqchip=split \
 			 -device usb-mouse \
 			 -audiodev pa,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0 \
 			 -full-screen \
+			 -d trace:usb_xhci_* \
 			 -s
 
 

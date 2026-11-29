@@ -144,41 +144,47 @@ uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t clas
         return f;
     }
 
-    kernel_log("PCI: ERROR: Not found.");
+    kernel_log("PCI: Could not find device function with class %d subclass %d.", class, subclass);
     return -1;
 }
 
 uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id) {
-    uint32_t cap_ptr = PCI_read_at_offset(bus, dev, func, PCI_CAP_OFFSET);
+    kernel_log("PCI: Searching for device capability with ID %d...", id);
 
-    kernel_log("PCI: Searching for device capacity with ID %d...", id);
-
+    uint8_t cap_ptr = PCI_read_at_offset(bus, dev, func, PCI_CAP_OFFSET);
     while (cap_ptr) {
-        uint32_t cap = PCI_read_at_offset(bus, dev, func, cap_ptr);
-        if ((cap & 0xff) == id) {
-            kernel_log("PCI: Device Capacity with ID %d found at %x", id, cap_ptr);
+        pci_cap_hdr_t cap = {PCI_read_at_offset(bus, dev, func, cap_ptr)};
+
+        if (cap.id == id) {
+            kernel_log("PCI: Device capability with ID %d found at %x", id, cap_ptr);
             return cap_ptr;
         }
-        cap_ptr = cap >> 8 & 0xff;
+
+        cap_ptr = cap.next;
     }
 
-    kernel_log("PCI: ERROR Not found.");
+    kernel_log("PCI: Could not find device capability with ID %d", id);
     return -1;
 }
 
-void* PCI_get_MSI_table(uint8_t bus, uint8_t dev, uint8_t func) {
+void* PCI_get_MSI_table(pci_addr_t base, pci_bar_info_t* bars) {
+    uint8_t bus = base.bus, dev = base.dev, func = base.func;
     kernel_log("PCI: Searching for MSI-X table for device with bus = %d, dev = %d, func = %d", bus, dev, func);
 
-    uint32_t msi_x_cap_ptr = PCI_find_cap_with_id(bus, dev, 0, PCI_MSI_X_CAP_ID);
-    uint32_t msi_x_table_offset = PCI_read_at_offset(bus, dev, 0, msi_x_cap_ptr + 0x4) & ~(0x7);
+    uint32_t msi_x_cap_ptr = PCI_find_cap_with_id(bus, dev, func, PCI_MSI_X_CAP_ID);
+    volatile msi_x_cap_t msi_x_cap = {
+        .raw[0] = PCI_read_at_offset(bus, dev, func, msi_x_cap_ptr),
+        .raw[1] = PCI_read_at_offset(bus, dev, func, msi_x_cap_ptr + sizeof(uint32_t)),
+        .raw[2] = PCI_read_at_offset(bus, dev, func, msi_x_cap_ptr + 2 * sizeof(uint32_t)),
+    };
 
-    uint64_t bar0 = PCI_read_at_offset(bus, dev, func, PCI_BAR0_OFFSET);
-    uint64_t bar1 = PCI_read_at_offset(bus, dev, func, PCI_BAR1_OFFSET);
-
-    uint64_t msi_table = (bar1 << 32) | bar0 | msi_x_table_offset;
+    uint64_t msi_table = bars[msi_x_cap.bir].base | (msi_x_cap.table_offset << 3);
+    msi_x_cap.msg_ctrl.enable = 1;
+    msi_x_cap.msg_ctrl.function_mask = 0;
+    kernel_log("%x", msi_x_cap.msg_ctrl);
 
     kernel_log("PCI: MSI-X table found at %x.", msi_table);
-    return get_vaddr(msi_table);
+    return get_vaddr_mmio(msi_table);
 }
 
 static void PCI_probe_bridge(uint8_t bus, uint8_t dev) {

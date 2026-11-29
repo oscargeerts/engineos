@@ -7,6 +7,7 @@
 
 #include "../../kernel/debug.h"
 #include "../../kernel/macros.h"
+#include "../../kernel/pci.h"
 
 #define MAX_LAPICS 64
 
@@ -23,14 +24,17 @@
 
 #define X2APIC_REG_MSR(reg) (MSR_X2APIC_BASE + (offsetof(lapic_regs_t, reg) >> 4))
 
-#define x2apic_read(reg) rdmsr(X2APIC_REG_MSR(reg))
-
 #if X2APIC_TRACE
+#define x2apic_read(reg) ({ \
+    kernel_log("X2APIC: Reading "#reg " (MSR %x)", X2APIC_REG_MSR(reg)); \
+    rdmsr(X2APIC_REG_MSR(reg)); \
+})
 #define x2apic_write(reg, val) do { \
     kernel_log("X2APIC: Writing %x to "#reg " (MSR %x)", val, X2APIC_REG_MSR(reg)); \
     wrmsr(X2APIC_REG_MSR(reg), val); \
 } while (0)
 #else
+#define x2apic_read(reg) rdmsr(X2APIC_REG_MSR(reg))
 #define x2apic_write(reg, val) wrmsr(X2APIC_REG_MSR(reg), val)
 #endif
 
@@ -214,4 +218,5 @@ int lapics_initialise(uint8_t lapics[], size_t num_lapics);
 
 void x2apic_send_ipi(size_t lapic_id, uint8_t vector);
 void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest);
+void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t vector);
 void x2apic_send_eoi();
