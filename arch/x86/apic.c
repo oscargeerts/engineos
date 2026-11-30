@@ -159,9 +159,9 @@ void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest) {
 
 void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t vector) {
     uint64_t lapic_base = rdmsr(MSR_LAPIC_BASE) & ~0xfff;
-    entry->msg_addr = (void*)(lapic_base | cpu_info.lapic_id);
+    entry->msg_addr = (void*)(lapic_base | cpu_info.lapic_id << 12);
     entry->msg_data = vector;
-    entry->vector_ctrl.masked = 0;
+    entry->vector_ctrl.raw = 0;
 }
 
 void x2apic_send_eoi() {

@@ -26,7 +26,7 @@ void __attribute__((noreturn)) sched_wait() {
 #else
         sleep();
 #endif
-        sched_run_kernel_task();
+        if (kernel_task.task_ready) sched_run_kernel_task();
     }
 }
 

@@ -178,11 +178,11 @@ void* PCI_get_MSI_table(pci_addr_t base, pci_bar_info_t* bars) {
         .raw[2] = PCI_read_at_offset(bus, dev, func, msi_x_cap_ptr + 2 * sizeof(uint32_t)),
     };
 
-    uint64_t msi_table = bars[msi_x_cap.bir].base | (msi_x_cap.table_offset << 3);
     msi_x_cap.msg_ctrl.enable = 1;
     msi_x_cap.msg_ctrl.function_mask = 0;
-    kernel_log("%x", msi_x_cap.msg_ctrl);
+    PCI_write_at_offset(bus, dev, func, msi_x_cap_ptr, msi_x_cap.raw[0]);
 
+    uint64_t msi_table = bars[msi_x_cap.bir].base | (msi_x_cap.table_offset << 3);
     kernel_log("PCI: MSI-X table found at %x.", msi_table);
     return get_vaddr_mmio(msi_table);
 }

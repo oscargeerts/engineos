@@ -61,11 +61,11 @@ static xhc_trb_ring_t event_ring = {NULL, XHC_EVENT_RING_SIZE, .rcs = 1};
 static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
 void xhc_interrupt_handler(isr_stack_frame_t stack_frame) {
-    kernel_log("xhc interrupt");
-    x2apic_send_eoi();
-    xhc_eoi(0);
-    shutdown();
     (void)stack_frame;
+
+    kernel_log("xhc interrupt");
+    xhc_eoi(0);
+    x2apic_send_eoi();
 }
 
 static int xhc_reset_controller() {
@@ -94,7 +94,7 @@ static int xhc_start_controller() {
 
 static void xhc_initialise_opp_regs() {
     // Disable interrupts for now
-    xhc_opp_regs->usbsts.eint = 0;
+    xhc_opp_regs->usbcmd.inte = 0;
 
     // Enable notifications of all types
     xhc_opp_regs->dnctrl.notification_enable = 0xffff;
@@ -271,7 +271,7 @@ static int xhc_reset_port(size_t port) {
 }
 
 static void xhc_eoi(uint16_t interrupter) {
-    xhc_opp_regs->usbsts.eint = 1;
+    xhc_opp_regs->usbsts.eint = 1; // Write to clear
     xhc_runtime_regs->irs[interrupter].iman.ip = 0;
 }
 
@@ -593,13 +593,7 @@ static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr
     };
     for (int i = 0; i < 10; i++) kb_tr.buf[kb_tr.tail++] = normal.raw;
 
-    xhc_runtime_regs->irs[0].iman.ip = 1;
-    kernel_log("%d", xhc_runtime_regs->irs[0].iman.ip);
     xhc_doorbells[port_info[port].slot].db_target = dci;
-    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting keyboard event.");
-    errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting keyboard event failed with code %d", event.completion_code);
-    kernel_log("%x %x %x", xhc_runtime_regs->irs[0].iman.raw, xhc_opp_regs->usbcmd.raw, xhc_opp_regs->usbsts.raw);
-    kernel_log("%x %x %x %x", x2apic_read(sivr), x2apic_read(tpr), rdmsr(0x811), rdmsr(0x821));
 
     return 0;
 }
@@ -657,22 +651,14 @@ int xhc_initialise(void* pcie_base) {
 
     errorif(xhc_start_controller() == -1, return -1, "USB: Initialisation falied.");
 
-    pci_addr_t pci_base = {pcie_base};
-    msi_x_table_entry_t* msi_table = PCI_get_MSI_table(pci_base, &xhc_base_bar);
-
-    uint64_t lapic_base = rdmsr(MSR_LAPIC_BASE) & ~0xfff;
-    msi_table[0].msg_addr = (void*)(lapic_base | cpu_info.lapic_id << 12);
-    msi_table[0].msg_data = XHC_VECTOR;
-    msi_table[0].vector_ctrl.raw = 0;
-    kernel_log("%x %x", msi_table[0].raw[0], msi_table[0].raw[1]);
-    *(uint32_t*)(pcie_base + 0x4) |= (1 << 10);
-    kernel_log("%x", *(uint32_t*)(pcie_base + 0x4));
-    xhc_runtime_regs->irs[0].iman.ie = 1;
-    kernel_log("%d", xhc_runtime_regs->irs[0].iman.ip);
-    __asm__ volatile("sti");
-
     xhc_initialise_devices();
-    shutdown();
+
+    pci_addr_t pci_base = {pcie_base};
+    volatile msi_x_table_entry_t* msi_table = PCI_get_MSI_table(pci_base, &xhc_base_bar);
+
+    xhc_runtime_regs->irs[0].iman.ie = 1;
+
+    x2apic_install_msi_x_interrupt(&msi_table[0], XHC_VECTOR);
 
     xhc_is_initialised = true;
     kernel_log("USB: xHC Initialisation incomplete. TODO.");
