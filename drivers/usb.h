@@ -18,9 +18,9 @@
 
 #define XHC_NUM_CTXS 32
 
-#define XHC_CMD_RING_SIZE 256
-#define XHC_EVENT_RING_SIZE 256
-#define XHC_TRANSFER_RING_SIZE 256
+#define XHC_CMD_RING_ENTRIES 256
+#define XHC_EVENT_RING_ENTRIES 256
+#define XHC_TRANSFER_RING_ENTRIES 256
 
 #define XHC_PORT_REGS_OFFSET 0x400
 
@@ -793,7 +793,7 @@ typedef union {
         uint32_t ed:1;
         uint32_t:7;
         uint32_t trb_type:6;
-        uint32_t endpoint_it:4;
+        uint32_t endpoint_id:4;
         uint32_t:4;
         uint32_t slot_id:8;
     };
@@ -970,6 +970,24 @@ typedef union {
         uint16_t w_bytes_per_interval;
     };
 } usb_ss_ep_descriptor_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint8_t left_ctrl:1;
+        uint8_t left_shift:1;
+        uint8_t left_alt:1;
+        uint8_t left_super:1;
+        uint8_t right_ctrl:1;
+        uint8_t right_shift:1;
+        uint8_t right_alt:1;
+        uint8_t right_super:1;
+
+        pad_bytes(1);
+
+        uint8_t keys[6];
+    };
+} usb_keyboard_boot_report_t;
 
 typedef struct {
     uint8_t major_version;

@@ -5,6 +5,7 @@
 #include "../kernel/debug.h"
 #include "../kernel/memory.h"
 #include "../kernel/pci.h"
+#include "../kernel/print.h"
 
 #include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
@@ -17,7 +18,7 @@ static int xhc_start_controller();
 static void xhc_initialise_opp_regs();
 static int xhc_initialise_dcbaa();
 static void xhc_initialise_cmd_ring();
-static void xhc_initialise_interrupts();
+static void xhc_initialise_interrupts(void* pcie_base, pci_bar_info_t* bars);
 static void xhc_initialise_event_ring();
 
 static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr);
@@ -30,11 +31,10 @@ static int usb_get_device_descriptor(int port);
 static int usb_get_configuration_descriptors(int port);
 static int usb_parse_device_descriptors(int port);
 static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr);
+static void usb_queue_keyboard_buf_trb();
 static int xhc_initialise_devices();
 
-static void xhc_eoi(uint16_t interrupter);
-
-static void xhc_advance_ring_tail(xhc_trb_ring_t* ring);
+static bool xhc_advance_ring_tail(xhc_trb_ring_t* ring);
 static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret);
 static xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb);
 static int xhc_enable_slot(size_t port);
@@ -52,20 +52,66 @@ static volatile xhc_port_regs_t* xhc_port_regs = NULL;
 static paddr_t* xhc_dcbaa = NULL;
 static __attribute__((aligned(PAGE_SIZE_4KB))) xhc_erst_entry_t xhc_erst;
 
-static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_SIZE];
-static xhc_trb_ring_t cmd_ring = {NULL, XHC_CMD_RING_SIZE, .rcs = 1};
+static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_ENTRIES];
+static xhc_trb_ring_t cmd_ring = {NULL, XHC_CMD_RING_ENTRIES, .rcs = 1};
 
-static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_SIZE];
-static xhc_trb_ring_t event_ring = {NULL, XHC_EVENT_RING_SIZE, .rcs = 1};
+static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_ENTRIES];
+static xhc_trb_ring_t event_ring = {NULL, XHC_EVENT_RING_ENTRIES, .rcs = 1};
+
+static size_t kb_slot, kb_endpoint;
+static xhc_trb_ring_t keyboard_tr;
 
 static xhc_port_info_t port_info[XHC_MAX_PORTS];
 
 void xhc_interrupt_handler(isr_stack_frame_t stack_frame) {
-    (void)stack_frame;
+    size_t interrupter = 0;
+    static size_t count = 0;
 
-    kernel_log("xhc interrupt");
-    xhc_eoi(0);
+    xhc_opp_regs->usbsts.eint = 1; // RW1C
+
+    while (event_ring.buf[event_ring.tail].control.c == event_ring.rcs) {
+        xhc_trb_t event = event_ring.buf[event_ring.tail++];
+        if (event_ring.tail == event_ring.size) {
+            event_ring.tail = 0;
+            event_ring.rcs ^= 1;
+        }
+
+        switch (event.control.trb_type) {
+            case XHC_TRB_TYPE_TRANSFER_EVENT:
+                static size_t kb_count = 0;
+                static usb_keyboard_boot_report_t prev;
+
+                xhc_transfer_event_trb_t transfer_event = {event};
+                if (transfer_event.slot_id != kb_slot || transfer_event.endpoint_id != kb_endpoint) break;
+
+                xhc_normal_trb_t* transfer_ptr = get_vaddr(transfer_event.trb_pointer);
+                usb_keyboard_boot_report_t* transfer = get_vaddr(transfer_ptr->data_buffer_paddr);
+
+                usb_queue_keyboard_buf_trb();
+                xhc_doorbells[kb_slot].db_target = kb_endpoint;
+
+                if (transfer->raw == prev.raw) break;
+
+                kp_printf("%d %d %x %x %x\n", count, kb_count++, event_ring.buf + event_ring.tail, transfer, *transfer);
+                kernel_log("%x %d %d %x %x", event_ring.buf + event_ring.tail, count, kb_count++, transfer, *transfer);
+
+                prev = *transfer;
+                break;
+            default:
+                kernel_log("USB: Unhandled event of type %d.", event.control.trb_type);
+                break;
+        }
+    }
+
+    // Advance ER dequeue pointer and clear EHB
+    xhc_runtime_regs->irs[0].erdp.raw = get_paddr((void*)&event_ring.buf[event_ring.tail]) | (xhc_erdp_t){.ehb = 1}.raw;
+    count++;
+
+    // EOI
+    xhc_runtime_regs->irs[interrupter].erdp.ehb = 1; // RW1C
     x2apic_send_eoi();
+
+    (void)stack_frame;
 }
 
 static int xhc_reset_controller() {
@@ -135,7 +181,7 @@ static void xhc_initialise_cmd_ring() {
     cmd_ring.buf = get_vaddr_mmio(cmd_ring_paddr);
 
     // Set final slot in command ring to Link TRB pointing to start of command ring
-    cmd_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
+    cmd_ring_buf[XHC_CMD_RING_ENTRIES - 1] = (xhc_link_trb_t){
         .ring_segment_pointer = cmd_ring_paddr,
         .trb_type = XHC_TRB_TYPE_LINK,
         .c = 1,
@@ -154,7 +200,7 @@ static void xhc_initialise_cmd_ring() {
     kernel_log("USB: Initialised new command ring at %x", cmd_ring_buf);
 }
 
-static void xhc_initialise_interrupts() {
+static void xhc_initialise_interrupts(void* pcie_base, pci_bar_info_t* bars) {
     xhc_opp_regs->usbsts.eint = 1;
 
     // Clear all pending interrupts from BIOS
@@ -162,7 +208,12 @@ static void xhc_initialise_interrupts() {
         xhc_runtime_regs->irs[i].iman.ip = 1; // Write to clear
     }
 
-    kernel_log("USB: Pending xHC interrupts cleared.");
+    pci_addr_t pci_base = {pcie_base};
+    volatile msi_x_table_entry_t* msi_table = PCI_get_MSI_table(pci_base, bars);
+
+    x2apic_install_msi_x_interrupt(&msi_table[0], XHC_VECTOR);
+
+    kernel_log("USB: MSI-X interrupts initialised and pending interrupts cleared.");
 }
 
 static void xhc_initialise_event_ring() {
@@ -170,7 +221,7 @@ static void xhc_initialise_event_ring() {
     VMM_map_region(event_ring_paddr, sizeof(event_ring_buf), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
     event_ring.buf = get_vaddr_mmio(event_ring_paddr);
 
-    xhc_erst = (xhc_erst_entry_t){.segment_base_address = event_ring_paddr, .ring_segment_size = XHC_EVENT_RING_SIZE};
+    xhc_erst = (xhc_erst_entry_t){.segment_base_address = event_ring_paddr, .ring_segment_size = XHC_EVENT_RING_ENTRIES};
 
     // Order matters here; cannot initialise via designator
     xhc_runtime_regs->irs[0].erstsz = 1;
@@ -270,12 +321,8 @@ static int xhc_reset_port(size_t port) {
     return 0;
 }
 
-static void xhc_eoi(uint16_t interrupter) {
-    xhc_opp_regs->usbsts.eint = 1; // Write to clear
-    xhc_runtime_regs->irs[interrupter].iman.ip = 0;
-}
-
-static void xhc_advance_ring_tail(xhc_trb_ring_t* ring) {
+static bool xhc_advance_ring_tail(xhc_trb_ring_t* ring) {
+    // ring->tail == ring->size - 1 is fine; event ring doesn't have a link TRB
     if (++ring->tail == ring->size) {
         ring->tail = 0;
         ring->rcs ^= 1;
@@ -285,6 +332,8 @@ static void xhc_advance_ring_tail(xhc_trb_ring_t* ring) {
         .event_ring_dequeue_pointer = get_paddr((void*)&ring->buf[ring->tail]) >> 4,
         .ehb = 1,
     };
+
+    return ring->buf[ring->tail].control.c == ring->rcs;
 }
 
 static int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret) {
@@ -332,7 +381,7 @@ static xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t*
         completion.completion_code, *(uint64_t*)trb_addr, *((uint64_t*)trb_addr + 1),*(uint64_t*)comp_addr, *((uint64_t*)comp_addr + 1)
     );
 
-    if (cmd_ring.tail == XHC_CMD_RING_SIZE - 1) {
+    if (cmd_ring.tail == XHC_CMD_RING_ENTRIES - 1) {
         cmd_ring.rcs ^= 1;
 
         cmd_ring.buf[cmd_ring.tail].control.c ^= 1;
@@ -363,14 +412,14 @@ static int xhc_allocate_transfer_ring(xhc_trb_ring_t* ret) {
     transfer_ring_buf[0] = (xhc_trb_t){.control.c = 1};
 
     // Set final slot in ring to Link TRB pointing to start of ring
-    transfer_ring_buf[XHC_CMD_RING_SIZE - 1] = (xhc_link_trb_t){
+    transfer_ring_buf[XHC_CMD_RING_ENTRIES - 1] = (xhc_link_trb_t){
         .ring_segment_pointer = get_paddr_mmio(transfer_ring_buf),
         .trb_type = XHC_TRB_TYPE_LINK,
         .c = 1,
         .tc = 1,
     }.raw;
 
-    *ret = (xhc_trb_ring_t){(void*)transfer_ring_buf, XHC_TRANSFER_RING_SIZE, .rcs = 1};
+    *ret = (xhc_trb_ring_t){(void*)transfer_ring_buf, XHC_TRANSFER_RING_ENTRIES, .rcs = 1};
     return 0;
 }
 
@@ -548,10 +597,12 @@ static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr
         kb_endp = (void*)curr;
     }
 
-    xhc_trb_ring_t kb_tr;
-    xhc_allocate_transfer_ring(&kb_tr);
+    xhc_allocate_transfer_ring(&keyboard_tr);
     size_t ep_id = kb_endp->b_endpoint_address.endpoint_number;
     size_t dci = 2 * ep_id + 1;
+
+    kb_slot = port_info[port].slot;
+    kb_endpoint = dci;
 
     xhc_input_ctx_t* input_ctx = port_info[port].input_ctx;
     input_ctx->input_ctrl_ctx.add_ctx_flags = 1 | (1 << dci);
@@ -563,8 +614,8 @@ static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr
     input_ctx->ep_ctxs[dci - 1] = (xhc_endpoint_ctx_t) {
         .ep_type = XHC_EP_TYPE_INTERRUPT_IN,
         .max_packet_size = kb_endp->w_max_packet_size,
-        .tr_dequeue_paddr_hi = get_paddr((void*)kb_tr.buf) >> 4,
-        .dcs = kb_tr.rcs,
+        .tr_dequeue_paddr_hi = get_paddr((void*)keyboard_tr.buf) >> 4,
+        .dcs = keyboard_tr.rcs,
         .average_trb_length = 8,
         .interval = kb_endp->b_interval - 1,
         .error_count = 3,
@@ -587,15 +638,29 @@ static int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr
     errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when setting configuration.");
     errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Setting configuration failed with code %d", event.completion_code);
 
-    uint64_t* buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
-    xhc_normal_trb_t normal = {
-        .trb_type = XHC_TRB_TYPE_NORMAL, .data_buffer_paddr = get_paddr(buf), .trb_transfer_length = 8, .ioc = 1, .isp = 1, .c = 1
-    };
-    for (int i = 0; i < 10; i++) kb_tr.buf[kb_tr.tail++] = normal.raw;
+    for (int i = 0; i < XHC_TRANSFER_RING_ENTRIES - 1; i++) {
+        usb_queue_keyboard_buf_trb();
+    }
 
     xhc_doorbells[port_info[port].slot].db_target = dci;
 
     return 0;
+}
+
+static void usb_queue_keyboard_buf_trb() {
+    static __attribute__((noinit, aligned(PAGE_SIZE_4KB))) uint64_t keyboard_event_buf[PAGE_SIZE_4KB];
+
+    paddr_t buf_paddr = get_paddr(&keyboard_event_buf[keyboard_tr.tail]);
+    xhc_normal_trb_t normal = {
+        .trb_type = XHC_TRB_TYPE_NORMAL, .data_buffer_paddr = buf_paddr, .trb_transfer_length = 8, .ioc = 1, .isp = 1, .c = keyboard_tr.rcs
+    };
+
+    keyboard_tr.buf[keyboard_tr.tail++] = normal.raw;
+
+    if (keyboard_tr.tail == keyboard_tr.size - 1) {
+        keyboard_tr.tail = 0;
+        keyboard_tr.rcs ^= 1;
+    }
 }
 
 static int xhc_initialise_devices() {
@@ -643,9 +708,9 @@ int xhc_initialise(void* pcie_base) {
 
     xhc_initialise_cmd_ring();
 
-    xhc_initialise_interrupts();
-
     xhc_initialise_event_ring();
+
+    xhc_initialise_interrupts(pcie_base, &xhc_base_bar);
 
     xhc_parse_ext_caps();
 
@@ -653,12 +718,7 @@ int xhc_initialise(void* pcie_base) {
 
     xhc_initialise_devices();
 
-    pci_addr_t pci_base = {pcie_base};
-    volatile msi_x_table_entry_t* msi_table = PCI_get_MSI_table(pci_base, &xhc_base_bar);
-
     xhc_runtime_regs->irs[0].iman.ie = 1;
-
-    x2apic_install_msi_x_interrupt(&msi_table[0], XHC_VECTOR);
 
     xhc_is_initialised = true;
     kernel_log("USB: xHC Initialisation incomplete. TODO.");

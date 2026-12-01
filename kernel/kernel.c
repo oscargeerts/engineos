@@ -96,7 +96,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     sched_queue_kernel_task(PS2_initialise, NULL, 0);
 #endif
 
-    sched_queue_kernel_task(sh_main, NULL, 0);
+    //sched_queue_kernel_task(sh_main, NULL, 0);
 
     sched_wait();
 }
