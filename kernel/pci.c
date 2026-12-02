@@ -12,7 +12,7 @@
 
 #include "../drivers/nvme.h"
 #include "../drivers/nvidia_experimental.h"
-#include "../drivers/usb.h"
+#include "../drivers/usb/xhc.h"
 
 static void* PCIe_mmio_base = NULL;
 

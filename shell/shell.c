@@ -18,7 +18,7 @@
 #include "../arch/x86/vmm.h"
 
 #include "../drivers/ps2.h"
-#include "../drivers/usb.h"
+#include "../drivers/usb/xhc.h"
 
 #include "../fs/ext4.h"
 

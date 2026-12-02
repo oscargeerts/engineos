@@ -12,7 +12,7 @@
 #include "../../kernel/sched.h"
 
 #include "../../drivers/ps2.h"
-#include "../../drivers/usb.h"
+#include "../../drivers/usb/xhc.h"
 
 static __attribute__((aligned(IDT_ALIGNMENT))) idt_entry_t idt[IDT_MAX_INTERRUPTS];
 

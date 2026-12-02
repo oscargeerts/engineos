@@ -2,11 +2,14 @@
 
 #include <stdint.h>
 
-#include "../kernel/config.h"
-#include "../kernel/macros.h"
+#include "usb.h"
+#include "xhc_trbs.h"
 
-#include "../arch/x86/idt.h"
-#include "../arch/x86/pmm.h"
+#include "../../kernel/config.h"
+#include "../../kernel/macros.h"
+
+#include "../../arch/x86/idt.h"
+#include "../../arch/x86/pmm.h"
 
 #if QEMU
 #define XHC_BAR_SIZE 0x4000
@@ -34,20 +37,6 @@
 #define XHC_EXT_CAP_USB_DEBUG_CAPABILITY 10
 #define XHC_EXT_CAP_EXT_MSG_INTERRUPT 17
 
-#define XHC_TRB_TYPE_NONE 0
-#define XHC_TRB_TYPE_NORMAL 1
-#define XHC_TRB_TYPE_SETUP_STAGE 2
-#define XHC_TRB_TYPE_DATA_STAGE 3
-#define XHC_TRB_TYPE_STATUS_STAGE 4
-#define XHC_TRB_TYPE_LINK 6
-#define XHC_TRB_TYPE_NOP 8
-#define XHC_TRB_TYPE_ENABLE_SLOT 9
-#define XHC_TRB_TYPE_DISABLE_SLOT 10
-#define XHC_TRB_TYPE_ADDRESS_DEVICE 11
-#define XHC_TRB_TYPE_CONFIGURE_ENDPOINT 12
-#define XHC_TRB_TYPE_TRANSFER_EVENT 32
-#define XHC_TRB_TYPE_COMMAND_COMPLETION_EVENT 33
-
 #define XHC_EP_TYPE_INTERRUPT_IN 7
 
 #define XHC_EVENT_CC_SUCCESS 1
@@ -65,27 +54,6 @@
 #define XHC_PACKET_SIZE_HIGH_SPEED 64
 #define XHC_PACKET_SIZE_SUPER_SPEED 512
 #define XHC_PACKET_SIZE_SUPER_SPEED_PLUS 512
-
-#define USB_DESC_TYPE_DEVICE 1
-#define USB_DESC_TYPE_CONFIGURATION 2
-#define USB_DESC_TYPE_INTERFACE 4
-#define USB_DESC_TYPE_ENDPOINT 5
-#define USB_DESC_TYPE_HID 0x21
-#define USB_DESC_TYPE_USB2_HUB 0x29
-#define USB_DESC_TYPE_USB3_HUB 0x2a
-#define USB_DESC_TYPE_SS_EP 0x30
-
-#define USB_REQ_GET_STATUS 0
-#define USB_REQ_CLEAR_FEATURE 1
-#define USB_REQ_SET_FEATURE 3
-#define USB_REQ_SET_ADDRESS 5
-#define USB_REQ_GET_DESCRIPTOR 6
-#define USB_REQ_SET_DESCRIPTOR 7
-#define USB_REQ_GET_CONFIGURATION 8
-#define USB_REQ_SET_CONFIGURATION 9
-#define USB_REQ_GET_INTERFACE 10
-#define USB_REQ_SET_INTERFACE 11
-#define USB_REQ_SYNCH_FRAME 12
 
 #define portsc_rwm_mask (~(((xhc_portsc_t) \
     {.ped = 1, .rsvdz = 1, .pr = 1, .lws = 1, .csc = 1, .pec = 1, .wrc = 1, .occ = 1, .prc = 1, .plc = 1, .cec = 1, .cas = 1, . rsvdz2 = 3, .wpr = 1} \
@@ -610,212 +578,6 @@ typedef struct {
 } xhc_output_ctx_t;
 
 typedef struct {
-    uint64_t parameter;
-    uint32_t status;
-    union {
-        uint32_t raw;
-        struct {
-            uint32_t c:1;
-            uint32_t ent:1;
-            uint32_t avl:8;
-            uint32_t trb_type:6;
-            uint32_t control:16;
-        };
-    } control;
-} xhc_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        paddr_t data_buffer_paddr;
-
-        uint32_t trb_transfer_length:17;
-        uint32_t td_size:5;
-        uint32_t interrupter_target:10;
-
-        uint32_t c:1;
-        uint32_t ent:1;
-        uint32_t isp:1;
-        uint32_t ns:1;
-        uint32_t ch:1;
-        uint32_t ioc:1;
-        uint32_t immediate_data:1;
-        uint32_t:2;
-        uint32_t bei:1;
-        uint32_t trb_type:6;
-        uint32_t:0;
-    };
-} xhc_normal_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        uint32_t bm_request_type:8;
-        uint32_t b_request:8;
-        uint32_t w_value:16;
-
-        uint32_t w_index:16;
-        uint32_t w_length:16;
-
-        uint32_t trb_transfer_length:17;
-        uint32_t:5;
-        uint32_t interrupter_target:10;
-
-        uint32_t c:1;
-        uint32_t:4;
-        uint32_t ioc:1;
-        uint32_t idt:1;
-        uint32_t:3;
-        uint32_t trb_type:6;
-        uint32_t transfer_type:2;
-        uint32_t:0;
-    };
-} xhc_setup_stage_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        paddr_t data_buffer;
-
-        uint32_t trb_transfer_length:17;
-        uint32_t td_size:5;
-        uint32_t interrupter_target:10;
-
-        uint32_t c:1;
-        uint32_t ent:1;
-        uint32_t isp:1;
-        uint32_t ns:1;
-        uint32_t ch:1;
-        uint32_t ioc:1;
-        uint32_t immediate_data:1;
-        uint32_t:3;
-        uint32_t trb_type:6;
-        uint32_t dir:1;
-        uint32_t:0;
-    };
-} xhc_data_stage_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        pad_bytes(8);
-
-        uint32_t:22;
-        uint32_t interrupter_target:10;
-
-        uint32_t c:1;
-        uint32_t ent:1;
-        uint32_t:2;
-        uint32_t ch:1;
-        uint32_t ioc:1;
-        uint32_t:4;
-        uint32_t trb_type:6;
-        uint32_t dir:1;
-        uint32_t:0;
-    };
-} xhc_status_stage_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        paddr_t ring_segment_pointer;
-
-        uint32_t:22;
-        uint32_t interrupter_target:10;
-
-        uint32_t c:1;
-        uint32_t tc:1;
-        uint32_t:2;
-        uint32_t ch:1;
-        uint32_t ioc:1;
-        uint32_t:4;
-        uint32_t trb_type:6;
-        uint32_t:16;
-    };
-} xhc_link_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        uint32_t:32;
-        uint32_t:32;
-        uint32_t:32;
-        uint32_t c:1;
-        uint32_t:9;
-        uint32_t trb_type:6;
-        uint32_t slot_type:5;
-        uint32_t:11;
-    };
-} xhc_enable_slot_command_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        paddr_t input_ctx_ptr;
-
-        pad_bytes(4);
-
-        uint32_t c:1;
-        uint32_t:8;
-        uint32_t bsr:1;
-        uint32_t trb_type:6;
-        uint32_t:8;
-        uint32_t slot:8;
-    };
-} xhc_address_device_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        paddr_t input_ctx_ptr;
-
-        pad_bytes(4);
-
-        uint32_t c:1;
-        uint32_t:8;
-        uint32_t decnofigure:1;
-        uint32_t trb_type:6;
-        uint32_t:8;
-        uint32_t slot_id:8;
-    };
-} xhc_configure_endpoint_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        paddr_t trb_pointer;
-
-        uint32_t trb_transfer_length:24;
-        uint32_t completion_code:8;
-
-        uint32_t c:1;
-        uint32_t:1;
-        uint32_t ed:1;
-        uint32_t:7;
-        uint32_t trb_type:6;
-        uint32_t endpoint_id:4;
-        uint32_t:4;
-        uint32_t slot_id:8;
-    };
-} xhc_transfer_event_trb_t;
-
-typedef union {
-    xhc_trb_t raw;
-    struct {
-        paddr_t command_trb_pointer;
-
-        uint32_t command_completion_parameter:24;
-        uint32_t completion_code:8;
-
-        uint32_t c:1;
-        uint32_t:9;
-        uint32_t trb_type:6;
-        uint32_t vf_id:8;
-        uint32_t slot_id:8;
-    };
-} xhc_command_completion_event_trb_t;
-
-typedef struct {
     volatile xhc_trb_t* buf;
 
     uint32_t size;
@@ -828,166 +590,6 @@ typedef struct {
 
     uint32_t ir;
 } xhc_trb_ring_t;
-
-typedef union {
-    uint8_t raw[2];
-    struct {
-        uint8_t b_length;
-        uint8_t b_descriptor_type;
-    };
-} usb_descriptor_hdr_t;
-
-typedef union {
-    uint8_t raw[18];
-    struct {
-        uint8_t b_length;
-        uint8_t b_descriptor_type;
-        uint16_t bcd_usb;
-        uint8_t b_device_class;
-        uint8_t b_device_subclass;
-        uint8_t b_device_protocol;
-        uint8_t b_max_packet_size_0;
-        uint16_t id_vector;
-        uint16_t id_product;
-        uint16_t bcd_device;
-        uint8_t i_manufacturer;
-        uint8_t i_product;
-        uint8_t i_serial_number;
-        uint8_t b_num_configurations;
-    };
-} usb_device_descriptor_t;
-
-typedef union {
-    uint8_t raw;
-    struct {
-        uint8_t:5;
-        uint8_t remote_wakeup:1;
-        uint8_t self_powered:1;
-        uint8_t:1;
-    };
-} usb_configuration_descriptor_attr_t;
-
-typedef union {
-    uint8_t raw[9];
-    struct {
-        uint8_t b_length;
-        uint8_t b_descriptor_type;
-        uint16_t w_total_length;
-        uint8_t b_num_interfaces;
-        uint8_t b_configuration_value;
-        uint8_t i_configuration;
-        usb_configuration_descriptor_attr_t bm_attributes;
-        uint8_t b_max_power;
-    };
-} usb_configuration_descriptor_t;
-
-typedef union {
-    uint8_t raw[9];
-    struct {
-        uint8_t b_length;
-        uint8_t b_descriptor_type;
-        uint8_t b_interface_number;
-        uint8_t b_alternate_setting;
-        uint8_t b_num_endpoints;
-        uint8_t b_interface_class;
-        uint8_t b_interface_subclass;
-        uint8_t b_interface_protocol;
-        uint8_t i_interface;
-    };
-} usb_interface_descriptor_t;
-
-typedef union {
-    uint8_t raw;
-    struct {
-        uint8_t transfer_type:2;
-        uint8_t synchronisation_type:2;
-        uint8_t usage_type:2;
-        uint8_t:2;
-    };
-} usb_endpoint_descriptor_attr_t;
-
-typedef union {
-    uint8_t raw;
-    struct {
-        uint8_t endpoint_number:4;
-        uint8_t:3;
-        uint8_t direction:1;
-    };
-} usb_endpoint_descriptor_addr_t;
-
-typedef union {
-    uint8_t raw[7];
-    struct {
-        uint8_t b_length;
-        uint8_t b_descriptor_type;
-        usb_endpoint_descriptor_addr_t b_endpoint_address;
-        usb_endpoint_descriptor_attr_t bm_attributes;
-        uint16_t w_max_packet_size;
-        uint8_t b_interval;
-    };
-} usb_endpoint_descriptor_t;
-
-typedef union {
-    uint8_t raw[2];
-    struct {
-        uint8_t b_descriptor_type;
-        uint16_t w_descriptor_length;
-    };
-} usb_hid_sub_descriptor_t;
-
-typedef union {
-    uint8_t raw[7];
-    struct {
-        uint8_t b_length;
-        uint8_t b_descriptor_type;
-        uint8_t bcd_hid;
-        uint8_t b_country_code;
-        uint8_t b_num_descriptors;
-        usb_hid_sub_descriptor_t sub_descs[];
-    };
-} usb_hid_descriptor_t;
-
-typedef union {
-    uint8_t raw;
-    struct {
-        uint8_t max_streams:5;
-        uint8_t:3;
-    };
-    struct {
-        uint8_t mult:2;
-        uint8_t:5;
-        uint8_t ssp_iec:2;
-    };
-} usb_ss_ep_descriptor_attr_t;
-
-typedef union {
-    uint8_t raw[6];
-    struct {
-        uint8_t b_length;
-        uint8_t b_descriptor_type;
-        uint8_t b_max_burst;
-        uint8_t bm_attributes;
-        uint16_t w_bytes_per_interval;
-    };
-} usb_ss_ep_descriptor_t;
-
-typedef union {
-    uint64_t raw;
-    struct {
-        uint8_t left_ctrl:1;
-        uint8_t left_shift:1;
-        uint8_t left_alt:1;
-        uint8_t left_super:1;
-        uint8_t right_ctrl:1;
-        uint8_t right_shift:1;
-        uint8_t right_alt:1;
-        uint8_t right_super:1;
-
-        pad_bytes(1);
-
-        uint8_t keys[6];
-    };
-} usb_keyboard_boot_report_t;
 
 typedef struct {
     uint8_t major_version;
@@ -1004,8 +606,22 @@ typedef struct {
     usb_configuration_descriptor_t* config_descriptor;
 } xhc_port_info_t;
 
+extern volatile xhc_db_t* xhc_doorbells;
+
+extern xhc_trb_ring_t event_ring;
+
 extern bool xhc_is_initialised;
+extern xhc_port_info_t port_info[XHC_MAX_PORTS];
 
 void xhc_interrupt_handler(isr_stack_frame_t stack_frame);
+
+int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret);
+xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb);
+
+int xhc_enable_slot(size_t port);
+int xhc_address_device(size_t port, paddr_t input_ctx_paddr);
+int xhc_configure_endpoint(size_t port, paddr_t input_ctx_paddr);
+
+int xhc_allocate_transfer_ring(xhc_trb_ring_t* ret);
 
 int xhc_initialise(void* base);

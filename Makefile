@@ -5,7 +5,7 @@ SYSROOT_CONTENTS := $(shell find $(SYSROOT) -type f)
 
 BUILD_DIR := build
 
-KERNEL_SUBDIRS := kernel arch/x86 drivers fs shell
+KERNEL_SUBDIRS := kernel arch/x86 drivers drivers/usb fs shell
 KERNEL_BUILD_SUBDIRS := $(BUILD_DIR) $(addprefix $(BUILD_DIR)/, $(KERNEL_SUBDIRS))
 
 UEFI_DIR := uefi
@@ -21,16 +21,16 @@ PROGRAM_DIR := root/source
 PROGRAM_BUILD_DIR := root/bin
 
 
-KERNEL_SRCS := $(shell find $(KERNEL_SUBDIRS) -type f -name "*.c")
-KERNEL_HDRS := $(shell find $(KERNEL_SUBDIRS) -type f -name "*.h")
-KERNEL_ASM_SRCS := $(shell find $(KERNEL_SUBDIRS) -type f -name "*.asm" -not -name "boot.asm")
+KERNEL_SRCS := $(shell find $(KERNEL_SUBDIRS) -maxdepth 1 -type f -name "*.c")
+KERNEL_HDRS := $(shell find $(KERNEL_SUBDIRS) -maxdepth 1 -type f -name "*.h")
+KERNEL_ASM_SRCS := $(shell find $(KERNEL_SUBDIRS) -maxdepth 1 -type f -name "*.asm" -not -name "boot.asm")
 KERNEL_LDSCRIPT := link.ld
 
-UEFI_SRCS := $(shell find $(UEFI_DIR) -type f -name "*.c")
-UEFI_HDRS := $(shell find $(UEFI_DIR) -type f -name "*.h")
+UEFI_SRCS := $(shell find $(UEFI_DIR) -maxdepth 1 -type f -name "*.c")
+UEFI_HDRS := $(shell find $(UEFI_DIR) -maxdepth 1 -type f -name "*.h")
 
-LIBC_SRCS := $(shell find $(LIBC_DIR) -type f -name "*.c")
-LIBC_ASM_SRCS := $(shell find $(LIBC_DIR) -type f -name "*.asm")
+LIBC_SRCS := $(shell find $(LIBC_DIR) -maxdepth 1 -type f -name "*.c")
+LIBC_ASM_SRCS := $(shell find $(LIBC_DIR) -maxdepth 1 -type f -name "*.asm")
 
 PROGRAM_SRCS := $(shell find $(PROGRAM_DIR) -maxdepth 1 -type f -name "*.c")
 
