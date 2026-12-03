@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 #define NUM_KEYS 256
 
 // Bitfield entries
@@ -59,7 +61,7 @@
 #define KEY_TAB 0x2b
 #define KEY_SPACE 0x2c
 #define KEY_MINUS 0x2d
-#define KEY_EQUAL 0x2e
+#define KEY_EQUALS 0x2e
 #define KEY_OPEN_SQUARE_BRACKET 0x2f
 #define KEY_CLOSE_SQUARE_BRACKET 0x30
 #define KEY_BACKSLASH 0x31
@@ -113,3 +115,21 @@
 #define KEY_NP_0 0x62
 #define KEY_NP_FULL_STOP 0x63
 #define KEY_APPS 0x65
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint8_t left_ctrl:1;
+        uint8_t left_shift:1;
+        uint8_t left_alt:1;
+        uint8_t left_super:1;
+        uint8_t right_ctrl:1;
+        uint8_t right_shift:1;
+        uint8_t right_alt:1;
+        uint8_t right_super:1;
+
+        uint8_t rsvd;
+
+        uint8_t keys[6];
+    };
+} usb_keyboard_boot_report_t;

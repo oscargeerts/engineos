@@ -16,6 +16,7 @@
 #include "../../kernel/proc.h"
 
 #include "../../drivers/ps2.h"
+#include "../../drivers/usb/hid.h"
 
 #include "../../fs/ext4.h"
 

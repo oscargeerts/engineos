@@ -1,5 +1,6 @@
 #include <stdint.h>
 
+#if PS2
 #include "ps2.h"
 
 #include "../kernel/debug.h"
@@ -249,3 +250,4 @@ __attribute__((section("dev_keyboard_text"))) uint8_t keyboard_dequeue(keyboard_
 
     return key;
 }
+#endif

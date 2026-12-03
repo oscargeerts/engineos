@@ -101,7 +101,11 @@ ISR_stub(30, "Security exception");
 ISR_stub_no_error_code(31, "Reserved interrupt. (??)");
 
 IRQ_ISR_placeholder_stub(0, "PIT");
+#if PS2
 // keyboard_ISR
+#else
+IRQ_ISR_placeholder_stub(1, "PS2 Keyboard");
+#endif
 IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
 IRQ_ISR_placeholder_stub(3, "COM2.");
 IRQ_ISR_placeholder_stub(4, "COM1.");
@@ -167,7 +171,11 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {ISR_stub30}, // Security Exception
     {ISR_stub31}, // Reserved
     {IRQ_ISR_stub0}, // PIT
+#if PS2
     {keyboard_ISR}, // Keyboard interupt
+#else
+    {IRQ_ISR_stub1},
+#endif
     {IRQ_ISR_stub2}, // Cascade line (never used)
     {IRQ_ISR_stub3}, // COM2
     {IRQ_ISR_stub4}, // COM1

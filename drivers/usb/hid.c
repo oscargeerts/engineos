@@ -5,11 +5,15 @@
 #include "usb.h"
 #include "xhc.h"
 
+#include "../../kernel/device.h"
 #include "../../kernel/print.h"
 
-#include "../../arch/x86/asm.h"
 #include "../../arch/x86/time.h"
 #include "../../arch/x86/vmm.h"
+
+#include <engineos/keyboard.h>
+
+static void keyboard_enqueue(usb_keyboard_boot_report_t event);
 
 static __attribute__((section("dev_keyboard_rodata"), nonstring)) const char key_char_table[NUM_KEYS] =
     "\0\0\0\0abcdefghijklmnopqrstuvwxyz1234567890\n\0\b\t -=[]\\;'`,./\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0/*-+\n1234567890.";
@@ -19,6 +23,30 @@ static __attribute__((section("dev_keyboard_rodata"), nonstring)) const char key
 size_t kb_slot, kb_endpoint;
 static xhc_trb_ring_t keyboard_tr;
 
+extern char __start_dev_keyboard_text, __stop_dev_keyboard_text;
+extern char __start_dev_keyboard_data, __stop_dev_keyboard_data;
+extern char __start_dev_keyboard_rodata, __stop_dev_keyboard_rodata;
+
+static dev_section_t sections[KEYBOARD_NUM_DEVICE_SECTIONS];
+
+static __attribute__((section("dev_keyboard_data"))) usb_keyboard_boot_report_t keyboard_queue[KEYBOARD_MAX_QUEUE_LEN];
+static __attribute__((section("dev_keyboard_data"))) kb_state_t keyboard_state;
+static __attribute__((section("dev_keyboard_data"))) size_t keyboard_queue_tail;
+static __attribute__((section("dev_keyboard_data"))) bool keyboard_accept_input;
+
+keyboard_t __attribute__((section("dev_keyboard_data"))) keyboard = {
+    .key_char_table = key_char_table,
+    .key_char_table_shift = key_char_table_shift,
+
+    .queue = keyboard_queue,
+    .state = &keyboard_state,
+    .queue_tail = &keyboard_queue_tail,
+    .accept_keyboard_input = &keyboard_accept_input,
+
+    .key_get_char = key_get_char,
+    .keyboard_dequeue = keyboard_dequeue
+};
+
 void usb_handle_keyboard_event(usb_keyboard_boot_report_t event) {
 #if QEMU
     // Won't occur on real hardware; only to compensate for QEMU getting duplicate key events from host OS
@@ -27,13 +55,14 @@ void usb_handle_keyboard_event(usb_keyboard_boot_report_t event) {
     prev = event;
 #endif
 
+    event.rsvd = 1;
+    keyboard.state->event = event;
     for (int i = 0; i < USB_HID_BOOT_NUM_KEYS; i++) {
-        if (event.left_shift || event.right_shift)
-            kp_putc(key_char_table_shift[event.keys[i]]);
-        else
-            kp_putc(key_char_table[event.keys[i]]);
+        if (event.keys[i] == KEY_CAPS_LOCK) keyboard.state->caps_lock ^= 1;
+        if (event.keys[i] == KEY_NUM_LOCK) keyboard.state->num_lock ^= 1;
+        if (event.keys[i] == KEY_SCROLL_LOCK) keyboard.state->scroll_lock ^= 1;
     }
-    kp_printf("\n");
+    keyboard_enqueue(event);
 }
 
 void usb_queue_keyboard_buf_trb() {
@@ -114,4 +143,62 @@ int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr) {
     xhc_doorbells[port_info[port].slot].db_target = dci;
 
     return 0;
+}
+
+void keyboard_request_input() {
+    *keyboard.accept_keyboard_input = 1;
+}
+
+void keyboard_halt_input() {
+    *keyboard.accept_keyboard_input = 0;
+}
+
+static void keyboard_enqueue(usb_keyboard_boot_report_t event) {
+    static uint64_t key_enqueue_idx = 0;
+
+    keyboard.queue[key_enqueue_idx] = event;
+    key_enqueue_idx = (key_enqueue_idx + 1) % KEYBOARD_MAX_QUEUE_LEN;
+}
+
+keyboard_t* map_dev_keyboard() {
+    sections[0] = (dev_section_t){
+        .base = get_paddr_kernel(&__start_dev_keyboard_text),
+        .size = (size_t)&__stop_dev_keyboard_text - (size_t)&__start_dev_keyboard_text,
+        .flags = (pt_entry_t){.p = 1, .us = 1},
+    };
+    sections[1] = (dev_section_t){
+        .base = get_paddr_kernel(&__start_dev_keyboard_data),
+        .size = (size_t)&__stop_dev_keyboard_data - (size_t)&__start_dev_keyboard_data,
+        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
+    };
+    sections[2] = (dev_section_t){
+        .base = get_paddr_kernel(&__start_dev_keyboard_rodata),
+        .size = (size_t)&__stop_dev_keyboard_rodata - (size_t)&__start_dev_keyboard_rodata,
+        .flags = (pt_entry_t){.p = 1, .us = 1},
+    };
+
+    return (keyboard_t*)map_device(sections, KEYBOARD_NUM_DEVICE_SECTIONS, (void**)&keyboard, sizeof(keyboard));
+}
+
+void unmap_dev_keyboard(keyboard_t* kb) {
+    return unmap_device((void**)kb, sizeof(keyboard_t), sections, KEYBOARD_NUM_DEVICE_SECTIONS);
+}
+
+__attribute__((section("dev_keyboard_text"))) char key_get_char(keyboard_t* kb, uint8_t code) {
+    if (kb->state->event.left_shift || kb->state->event.right_shift || kb->state->caps_lock)
+        return kb->key_char_table_shift[code];
+
+    return kb->key_char_table[code];
+}
+
+__attribute__((section("dev_keyboard_text"))) usb_keyboard_boot_report_t keyboard_dequeue(keyboard_t* kb) {
+    if (*kb->accept_keyboard_input == 0) return (usb_keyboard_boot_report_t){};
+
+    usb_keyboard_boot_report_t event = kb->queue[*kb->queue_tail];
+    if (kb->queue[*kb->queue_tail].rsvd != 0) {
+        kb->queue[*kb->queue_tail].rsvd = 0;
+        *kb->queue_tail = (*kb->queue_tail + 1) % KEYBOARD_MAX_QUEUE_LEN;
+    }
+
+    return event;
 }

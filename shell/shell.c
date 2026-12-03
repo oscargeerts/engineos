@@ -18,6 +18,7 @@
 #include "../arch/x86/vmm.h"
 
 #include "../drivers/ps2.h"
+#include "../drivers/usb/hid.h"
 #include "../drivers/usb/xhc.h"
 
 #include "../fs/ext4.h"
@@ -56,11 +57,10 @@ static volatile uint8_t sh_cmd_ready = 0;
 
 static void sh_key_update(uint8_t key) {
     if (key == KEY_NONE) return;
-    if (key & KEY_RELEASED) return;
 
     tty.disable_cursor(&tty, framebuffer);
 
-    if (IS_CKEY(key)) {sh_handle_control_keys(key); goto done;}
+    if (key_get_char(&keyboard, key) == '\0') {sh_handle_control_keys(key); goto done;}
 
     scroll_lines = 0;
 
@@ -245,11 +245,25 @@ static void sh_draw_frame() {
 }
 
 static void sh_recieve_input() {
+
     size_t last_blink_ms = 0;
 
     sh_cmd_ready = 0;
     while (!sh_cmd_ready) {
-        sh_key_update(keyboard_dequeue(&keyboard));
+        static kb_state_t prev_state;
+        usb_keyboard_boot_report_t event = keyboard_dequeue(&keyboard);
+
+        if (event.rsvd == 1) {
+            outer: for (int i = 0; i < USB_HID_BOOT_NUM_KEYS; i++) {
+                for (int j = 0; j < USB_HID_BOOT_NUM_KEYS; j++) {
+                    if (event.keys[i] == prev_state.event.keys[j]) continue outer;
+                }
+                sh_key_update(event.keys[i]);
+            }
+
+            prev_state.event = event;
+        }
+
         sh_draw_frame();
 
         if (system_clock_ms() < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
@@ -332,12 +346,14 @@ static void sh_process_command(char* cmd) {
 int sh_main(void*) {
     kernel_log("Shell: Starting.");
 
+    spin_while(!ext4_is_initialised || !xhc_is_initialised);
+
 #if PS2
     spin_while(!PS2_is_initialised);
     PS2_request_input();
+#else
+    keyboard_request_input();
 #endif
-
-    spin_while(!ext4_is_initialised || !xhc_is_initialised);
 
     vterm_buf = VMM_alloc_pages(num_pages(VTERM_BUF_SIZE + VTERM_PADDING), PAGE_SIZE_4KB);
     memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);
@@ -349,7 +365,7 @@ int sh_main(void*) {
     sh_printf_no_draw("Welcome. Booted in %tms\n\n", system_clock_ms());
 
     while (!sh_terminated) {
-        sh_printf_no_draw("system:%s# ", wd);
+        sh_printf("system:%s# ", wd);
 
         cmd_buf_idx = cursor_idx;
 
@@ -359,7 +375,7 @@ int sh_main(void*) {
 
     kernel_log("Shell: Exiting.");
 
-    PS2_halt_input();
+    keyboard_halt_input();
     tty.clear(&tty, framebuffer);
 
     shutdown();

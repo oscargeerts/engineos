@@ -1,5 +1,6 @@
 #pragma once
 
+#if PS2
 #include <stdint.h>
 
 #include "../arch/x86/idt.h"
@@ -63,3 +64,4 @@ void __attribute__((interrupt)) keyboard_ISR(isr_stack_frame_t* stack_frame);
 
 keyboard_t* map_dev_keyboard();
 void unmap_dev_keyboard(keyboard_t* kb);
+#endif
