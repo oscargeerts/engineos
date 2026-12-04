@@ -20,6 +20,7 @@ static __attribute__((section("dev_keyboard_rodata"), nonstring)) const char key
 static __attribute__((section("dev_keyboard_rodata"), nonstring)) const char key_char_table_shift[NUM_KEYS] =
     "\0\0\0\0ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()\n\0\b\t _+{}|:\"~<>?\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0/*-+\n1234567890.";
 
+bool usb_kbd_initialised = false;
 size_t kb_slot, kb_endpoint;
 static xhc_trb_ring_t keyboard_tr;
 
@@ -142,6 +143,8 @@ int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr) {
 
     xhc_doorbells[port_info[port].slot].db_target = dci;
 
+    usb_kbd_initialised = true;
+    kernel_log("USB: HID keyboard initialised in boot protocol.");
     return 0;
 }
 

@@ -131,7 +131,7 @@ static void proc_free(pcb_t* pcb) {
     proc_free_pcb(pcb);
 }
 
-static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
+static size_t proc_spawn(pcb_t* new) {
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
     cpu_save_state(curr_proc);
@@ -155,11 +155,17 @@ static __attribute__((noreturn)) size_t proc_spawn(pcb_t* new) {
         :: "c"(new->entry), "D"(new->argc), "S"(new->argv), "i"(PROC_ENTRY_FLAGS)
     );
 
-    unreachable();
-}
-
-size_t proc_exit(size_t code) {
+    __asm__ volatile (".global proc_exit; proc_exit:");
+/*
+ * We need the compiler to clean up after itself after a process runs, and it can't know
+ * how to do that unless we exit from the same function that spawns a process.  Therefore,
+ * we set a global label (^), and call "proc_exit" by jumping there (or through sys_exit).
+ * Note we must get the 'code' argument directly from rdi.
+ *
+ * Read this section as a distinct function to proc_spawn, because it is.
+size_t proc_exit(size_t code) {                                                             */
     static pcb_t* old_pcb;
+    size_t code = get_reg(rdi);
 
     kernel_log("PROC: Process %d exiting with code %d.", curr_proc->pid, code);
 

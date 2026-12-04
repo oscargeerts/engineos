@@ -18,6 +18,9 @@
 
 #define SH_NOT_FOUND -2
 
+#define KEY_REPEAT_DELAY_MS 150
+#define KEY_REPEAT_RATE_MS 25
+
 void sh_clear_current_line();
 
 void sh_set_wd(const char* new_wd);

@@ -38,6 +38,15 @@ static size_t sh_find_frame_idx();
 static void sh_get_cursor_draw_pos(size_t* x, size_t* y);
 static void sh_draw_frame();
 
+static void sh_handle_key_presses();
+static void sh_recieve_input();
+
+static int sh_exit();
+static void sh_clear();
+
+static int sh_execute_command(char* cmd, int argc, char** argv);
+static void sh_process_command(char* cmd);
+
 extern font_t* font;
 
 static char* vterm_buf = NULL;
@@ -244,25 +253,42 @@ static void sh_draw_frame() {
     tty.set_cursor_draw_pos(&tty, cursor_x, cursor_y);
 }
 
-static void sh_recieve_input() {
+static void sh_handle_key_presses() {
+    static size_t repeat_at_tsc;
+    static uint8_t repeat_key;
+    if (repeat_key && rdtsc() >= repeat_at_tsc) {
+        repeat_at_tsc = rdtsc() + ms_to_cycles(KEY_REPEAT_RATE_MS);
+        sh_key_update(repeat_key);
+    }
 
+    static kb_state_t prev_state;
+    usb_keyboard_boot_report_t event = keyboard_dequeue(&keyboard);
+    if (event.rsvd == 0) return;
+
+    outer: for (int i = 0; i < USB_HID_BOOT_NUM_KEYS; i++) {
+        for (int j = 0; j < USB_HID_BOOT_NUM_KEYS; j++) {
+            if (event.keys[i] == prev_state.event.keys[j]) continue outer;
+        }
+        sh_key_update(event.keys[i]);
+        repeat_key = event.keys[i];
+        repeat_at_tsc = rdtsc() + ms_to_cycles(KEY_REPEAT_DELAY_MS);
+    }
+
+    prev_state.event = event;
+
+    // Stop key repeating if it has been released
+    for (int i = 0; i < USB_HID_BOOT_NUM_KEYS; i++) {
+        if (event.keys[i] == repeat_key) return;
+    }
+    repeat_key = 0;
+}
+
+static void sh_recieve_input() {
     size_t last_blink_ms = 0;
 
     sh_cmd_ready = 0;
     while (!sh_cmd_ready) {
-        static kb_state_t prev_state;
-        usb_keyboard_boot_report_t event = keyboard_dequeue(&keyboard);
-
-        if (event.rsvd == 1) {
-            outer: for (int i = 0; i < USB_HID_BOOT_NUM_KEYS; i++) {
-                for (int j = 0; j < USB_HID_BOOT_NUM_KEYS; j++) {
-                    if (event.keys[i] == prev_state.event.keys[j]) continue outer;
-                }
-                sh_key_update(event.keys[i]);
-            }
-
-            prev_state.event = event;
-        }
+        sh_handle_key_presses();
 
         sh_draw_frame();
 
@@ -346,7 +372,7 @@ static void sh_process_command(char* cmd) {
 int sh_main(void*) {
     kernel_log("Shell: Starting.");
 
-    spin_while(!ext4_is_initialised || !xhc_is_initialised);
+    spin_while(!ext4_is_initialised || !usb_kbd_initialised);
 
 #if PS2
     spin_while(!PS2_is_initialised);

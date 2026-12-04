@@ -57,4 +57,4 @@ extern pcb_t* curr_proc;
 void proc_initialise();
 
 size_t proc_exec(const char* path, int argc, char** argv);
-size_t proc_exit(size_t code);
+extern size_t (*proc_exit(size_t));

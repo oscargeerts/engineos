@@ -189,7 +189,7 @@ static void xhc_initialise_interrupts(void* pcie_base, pci_bar_info_t* bars) {
     }
 
     pci_addr_t pci_base = {pcie_base};
-    volatile msi_x_table_entry_t* msi_table = PCI_get_MSI_table(pci_base, bars);
+    msi_x_table_entry_t* msi_table = PCI_get_MSI_table(pci_base, bars);
 
     x2apic_install_msi_x_interrupt(&msi_table[0], XHC_VECTOR);
 

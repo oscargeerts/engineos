@@ -9,6 +9,7 @@
 
 #define KEYBOARD_NUM_DEVICE_SECTIONS 3
 
+extern bool usb_kbd_initialised;
 extern size_t kb_slot, kb_endpoint;
 extern keyboard_t keyboard;
 

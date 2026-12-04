@@ -4,6 +4,7 @@
 
 #include "vmm.h"
 #include "idt.h"
+#include "syscall.h"
 #include "time.h"
 
 #include "../../kernel/config.h"
@@ -11,7 +12,6 @@
 #include "../../kernel/macros.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/panic.h"
-#include "../../kernel/proc.h"
 
 #include "../../shell/shell.h"
 
@@ -35,7 +35,7 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
     if (err.user) {
         sh_printf("Killed.  Memory access violation at %x.\n", vaddr);
         kernel_log("Process %d killed due to memory access violation at %x.", curr_proc->pid, vaddr);
-        proc_exit(-1);
+        sys_exit(-1);
     }
 
     // TODO: If reasonable, map the requested page.

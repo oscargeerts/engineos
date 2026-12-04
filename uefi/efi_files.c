@@ -50,6 +50,8 @@ void* efi_read_esp_file(EFI_FILE_HANDLE esp_root, const CHAR16* path, size_t* fi
     status = file->Read(file, file_size, (void*)file_buf);
     panicif(EFI_ERROR(status), "UEFI: Fatal: Read failed with status = %x", status);
 
-    uefi_log("UEFI: Read EFI:%s to %x", path, file_buf);
+    char path_chars[64] = {};
+    for (int i = 0; path[i]; i++) path_chars[i] = path[i];
+    uefi_log("UEFI: Read EFI:%s to %x", path_chars, file_buf);
     return (void*)file_buf;
 }
