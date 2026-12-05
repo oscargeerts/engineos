@@ -30,6 +30,7 @@
 #define PCI_MB_TYPE_32BIT 0x0
 #define PCI_MB_TYPE_64BIT 0x2
 
+#define PCI_MSI_CAP_ID 0x5
 #define PCI_MSI_X_CAP_ID 0x11
 
 #define PCI_MAX_BUSES 0x100
@@ -91,6 +92,60 @@ typedef union {
         uint32_t:0;
     };
 } pci_cap_hdr_t;
+
+typedef union {
+    uint16_t raw;
+    struct {
+        uint16_t enable:1;
+        uint16_t multiple_msg_capable:3;
+        uint16_t multiple_msg_enable:3;
+        uint16_t supports_64bit:1;
+        uint16_t per_vector_masking:1;
+        uint16_t:0;
+    };
+} msi_msg_ctrl_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t xx:2;
+        uint64_t dm:1;
+        uint64_t rh:1;
+        uint64_t:8;
+        uint64_t desination_id:8;
+        uint64_t:0;
+    };
+} msi_msg_addr_t;
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t vector:8;
+        uint32_t delivery_mode:3;
+        uint32_t:3;
+        uint32_t level:1;
+        uint32_t trigger_mode:1;
+        uint32_t:0;
+    };
+} msi_msg_data_t;
+
+typedef union {
+    uint32_t raw[6];
+    struct __attribute__((packed)) {
+        uint8_t cap_id;
+        uint8_t next;
+
+        msi_msg_ctrl_t msg_ctrl;
+
+        msi_msg_addr_t msg_addr;
+
+        msi_msg_data_t msg_data;
+        uint16_t:16;
+
+        uint32_t mask;
+        uint32_t pending;
+    };
+} msi_cap_t;
 
 typedef union {
     uint16_t raw;
@@ -184,6 +239,7 @@ void PCI_map_device_bars(void* base, pci_bar_info_t* bars, size_t num_bars);
 uint8_t PCI_find_func_with_class_subclass(uint8_t bus, uint8_t dev, uint8_t class, uint8_t subclass);
 uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id);
 
-void* PCI_get_MSI_table(pci_addr_t base, pci_bar_info_t* bars);
+int PCI_install_MSI_interrupt(pci_addr_t base, size_t vector);
+void* PCI_get_MSI_X_table(pci_addr_t base, pci_bar_info_t* bars);
 
 int PCI_probe_devices(void*);

@@ -27,7 +27,7 @@ static void xhc_initialise_event_ring();
 static void xhc_parse_supported_protocal_cabability(volatile xhc_supported_protocol_capability_t* curr);
 static int xhc_parse_ext_caps();
 
-static bool xhc_advance_ring_tail(xhc_trb_ring_t* ring);
+static bool xhc_advance_event_ring_tail(xhc_trb_ring_t* er);
 
 static int xhc_reset_port(size_t port);
 static int xhc_get_device_context(size_t port);
@@ -57,6 +57,7 @@ void xhc_interrupt_handler(isr_stack_frame_t stack_frame) {
     size_t interrupter = 0;
 
     xhc_opp_regs->usbsts.eint = 1; // RW1C
+    xhc_runtime_regs->irs[interrupter].iman.raw = 0x3;
 
     while (event_ring.buf[event_ring.tail].control.c == event_ring.rcs) {
         xhc_trb_t event = event_ring.buf[event_ring.tail++];
@@ -85,10 +86,8 @@ void xhc_interrupt_handler(isr_stack_frame_t stack_frame) {
     }
 
     // Advance ER dequeue pointer and clear EHB
-    xhc_runtime_regs->irs[0].erdp.raw = get_paddr((void*)&event_ring.buf[event_ring.tail]) | (xhc_erdp_t){.ehb = 1}.raw;
+    xhc_runtime_regs->irs[interrupter].erdp.raw = get_paddr((void*)&event_ring.buf[event_ring.tail]) | (xhc_erdp_t){.ehb = 1}.raw;
 
-    // EOI
-    xhc_runtime_regs->irs[interrupter].erdp.ehb = 1; // RW1C
     x2apic_send_eoi();
 
     (void)stack_frame;
@@ -189,9 +188,15 @@ static void xhc_initialise_interrupts(void* pcie_base, pci_bar_info_t* bars) {
     }
 
     pci_addr_t pci_base = {pcie_base};
-    msi_x_table_entry_t* msi_table = PCI_get_MSI_table(pci_base, bars);
+    msi_x_table_entry_t* msi_x_table = PCI_get_MSI_X_table(pci_base, bars);
+    if (msi_x_table == NULL) {
+        PCI_install_MSI_interrupt(pci_base, XHC_VECTOR);
 
-    x2apic_install_msi_x_interrupt(&msi_table[0], XHC_VECTOR);
+        kernel_log("USB: MSI interrupts initialised and pending interrupts cleared.");
+        return;
+    }
+
+    x2apic_install_msi_x_interrupt(msi_x_table, XHC_VECTOR);
 
     kernel_log("USB: MSI-X interrupts initialised and pending interrupts cleared.");
 }
@@ -269,32 +274,48 @@ static int xhc_parse_ext_caps() {
     return 0;
 }
 
-static bool xhc_advance_ring_tail(xhc_trb_ring_t* ring) {
-    // ring->tail == ring->size - 1 is fine; event ring doesn't have a link TRB
-    if (++ring->tail == ring->size) {
-        ring->tail = 0;
-        ring->rcs ^= 1;
+static bool xhc_advance_event_ring_tail(xhc_trb_ring_t* er) {
+    // er->tail == er->size - 1 is fine; event ring doesn't have a link TRB
+    if (++er->tail == er->size) {
+        er->tail = 0;
+        er->rcs ^= 1;
     }
 
-    xhc_runtime_regs->irs[ring->ir].erdp = (xhc_erdp_t) {
-        .event_ring_dequeue_pointer = get_paddr((void*)&ring->buf[ring->tail]) >> 4,
+    xhc_runtime_regs->irs[er->ir].erdp = (xhc_erdp_t) {
+        .event_ring_dequeue_pointer = get_paddr((void*)&er->buf[er->tail]) >> 4,
         .ehb = 1,
     };
 
-    return ring->buf[ring->tail].control.c == ring->rcs;
+    return er->buf[er->tail].control.c == er->rcs;
 }
 
-int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret) {
-    spin_timeout_ms (100) {
+int xhc_poll_transfer_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret) {
+    spin_timeout_ms (1000) {
         volatile xhc_trb_t* curr = &ring->buf[ring->tail];
         if (curr->control.c != ring->rcs) continue;
 
-        xhc_advance_ring_tail(ring);
+        xhc_advance_event_ring_tail(ring);
 
         switch (curr->control.trb_type) {
             case XHC_TRB_TYPE_TRANSFER_EVENT:
                 ret->raw = *curr;
                 return 0;
+            default:
+                kernel_log("USB: Ignoring unhandled event of type %d.", curr->control.trb_type);
+        }
+    }
+
+    return -1;
+}
+
+int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret) {
+    spin_timeout_ms (1000) {
+        volatile xhc_trb_t* curr = &ring->buf[ring->tail];
+        if (curr->control.c != ring->rcs) continue;
+
+        xhc_advance_event_ring_tail(ring);
+
+        switch (curr->control.trb_type) {
             case XHC_TRB_TYPE_COMMAND_COMPLETION_EVENT:
                 ret->raw = *curr;
                 return 0;
@@ -525,7 +546,7 @@ int xhc_initialise(void* pcie_base) {
 
     xhc_initialise_devices();
 
-    xhc_runtime_regs->irs[0].iman.ie = 1;
+    xhc_runtime_regs->irs[0].iman.raw = 0x3;
 
     xhc_is_initialised = true;
     kernel_log("USB: xHC Initialisation incomplete. TODO.");

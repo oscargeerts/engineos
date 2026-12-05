@@ -372,12 +372,13 @@ static void sh_process_command(char* cmd) {
 int sh_main(void*) {
     kernel_log("Shell: Starting.");
 
-    spin_while(!ext4_is_initialised || !usb_kbd_initialised);
+    spin_while(!ext4_is_initialised);
 
 #if PS2
     spin_while(!PS2_is_initialised);
     PS2_request_input();
 #else
+    spin_while(!usb_kbd_initialised);
     keyboard_request_input();
 #endif
 

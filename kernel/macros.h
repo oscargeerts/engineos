@@ -15,14 +15,14 @@
 #if !ENABLE_LOGGING
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
-static inline void __void_args(...) {return;}
+static inline void void_args(...) {return;}
 #pragma GCC diagnostic pop
 #endif
 
 #if ENABLE_LOGGING
 #define kernel_log(fmt, ...) debug_log_printf(fmt"\n" __VA_OPT__(,) __VA_ARGS__)
 #else
-#define kernel_log(fmt, ...) __void_args(__VA_ARGS__)
+#define kernel_log(fmt, ...) void_args(__VA_ARGS__)
 #endif
 
 #define bsp_log(fmt, ...) do { \

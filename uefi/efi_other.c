@@ -43,6 +43,7 @@ size_t TSC_get_frequency() {
     return freq ? freq : 1;
 }
 
+#if !ENABLE_EXITBOOTSERVICES
 void efi_disable_lapic_interrupts() {
     wrmsr(MSR_LAPIC_BASE, rdmsr(MSR_LAPIC_BASE) | X2APIC_ENABLED);
 
@@ -54,3 +55,4 @@ void efi_disable_lapic_interrupts() {
 
     uefi_log("UEFI: Disabled local APIC interrupts.");
 }
+#endif

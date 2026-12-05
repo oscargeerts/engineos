@@ -616,6 +616,7 @@ extern xhc_port_info_t port_info[XHC_MAX_PORTS];
 void xhc_interrupt_handler(isr_stack_frame_t stack_frame);
 
 int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret);
+int xhc_poll_transfer_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret);
 xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb);
 
 int xhc_enable_slot(size_t port);

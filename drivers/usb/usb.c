@@ -24,7 +24,7 @@ int usb_get_device_descriptor(int port) {
 
     xhc_doorbells[port_info[port].slot].db_target = 1;
     xhc_transfer_event_trb_t event;
-    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting device descriptor.");
+    errorif(xhc_poll_transfer_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting device descriptor.");
     errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting device descriptor failed with code %d", event.completion_code);
 
     port_info[port].descriptor = buf;
@@ -50,7 +50,7 @@ int usb_get_configuration_descriptors(int port) {
 
     xhc_transfer_event_trb_t event;
     xhc_doorbells[port_info[port].slot].db_target = 1;
-    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting configuration descriptor.");
+    errorif(xhc_poll_transfer_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting configuration descriptor.");
     errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting configuration descriptor failed with code %d", event.completion_code);
 
     setup.w_length = buf->w_total_length;
@@ -61,7 +61,7 @@ int usb_get_configuration_descriptors(int port) {
     ep0_ring->buf[ep0_ring->tail++] = status.raw;
 
     xhc_doorbells[port_info[port].slot].db_target = 1;
-    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting configuration descriptors.");
+    errorif(xhc_poll_transfer_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when getting configuration descriptors.");
     errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Getting configuration descriptors failed with code %d", event.completion_code);
 
     port_info[port].config_descriptor = buf;

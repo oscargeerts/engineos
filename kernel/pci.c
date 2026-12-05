@@ -6,6 +6,8 @@
 #include "sched.h"
 
 #include "../arch/x86/acpi.h"
+#include "../arch/x86/apic.h"
+#include "../arch/x86/msr.h"
 #include "../arch/x86/pmm.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
@@ -167,11 +169,41 @@ uint32_t PCI_find_cap_with_id(uint8_t bus, uint8_t dev, uint8_t func, uint8_t id
     return -1;
 }
 
-void* PCI_get_MSI_table(pci_addr_t base, pci_bar_info_t* bars) {
+int PCI_install_MSI_interrupt(pci_addr_t base, size_t vector) {
+    uint8_t bus = base.bus, dev = base.dev, func = base.func;
+    kernel_log("PCI: Searching for MSI address for device with bus = %d, dev = %d, func = %d", bus, dev, func);
+
+    uint32_t msi_cap_ptr = PCI_find_cap_with_id(bus, dev, func, PCI_MSI_CAP_ID);
+
+    volatile msi_cap_t msi_cap;
+    for (int i = 0; i < 4; i++) {
+        msi_cap.raw[i] = PCI_read_at_offset(bus, dev, func, msi_cap_ptr + i * sizeof(uint32_t));
+    }
+
+    uint32_t status_command = PCI_read_at_offset(bus, dev, func, PCI_STATUS_COMMAND_OFFSET);
+    PCI_write_at_offset(bus, dev, func, PCI_STATUS_COMMAND_OFFSET, status_command | (1 << 10) | (1 << 2));
+
+    uint64_t lapic_base = rdmsr(MSR_LAPIC_BASE) & ~0xfff;
+    msi_cap.msg_addr.raw = (lapic_base | cpu_info.lapic_id << 12);
+    msi_cap.msg_data = (msi_msg_data_t){.vector = vector};
+
+    msi_cap.msg_ctrl.multiple_msg_enable = msi_cap.msg_ctrl.multiple_msg_capable;
+    msi_cap.msg_ctrl.enable = 1;
+
+    for (int i = 0; i < 4; i++) {
+        PCI_write_at_offset(bus, dev, func, msi_cap_ptr + i * sizeof(uint32_t), msi_cap.raw[i]);
+    }
+
+    kernel_log("PCI: MSI interrupt installed for vector %d.", vector);
+    return 0;
+}
+
+void* PCI_get_MSI_X_table(pci_addr_t base, pci_bar_info_t* bars) {
     uint8_t bus = base.bus, dev = base.dev, func = base.func;
     kernel_log("PCI: Searching for MSI-X table for device with bus = %d, dev = %d, func = %d", bus, dev, func);
 
     uint32_t msi_x_cap_ptr = PCI_find_cap_with_id(bus, dev, func, PCI_MSI_X_CAP_ID);
+    errorif(msi_x_cap_ptr == -1u, return NULL, "PCI: Could not find MSI-X table.");
     volatile msi_x_cap_t msi_x_cap = {
         .raw[0] = PCI_read_at_offset(bus, dev, func, msi_x_cap_ptr),
         .raw[1] = PCI_read_at_offset(bus, dev, func, msi_x_cap_ptr + sizeof(uint32_t)),
@@ -188,6 +220,8 @@ void* PCI_get_MSI_table(pci_addr_t base, pci_bar_info_t* bars) {
 }
 
 static void PCI_probe_bridge(uint8_t bus, uint8_t dev) {
+    uint32_t status_command = PCI_read_at_offset(bus, dev, 0, PCI_STATUS_COMMAND_OFFSET);
+    PCI_write_at_offset(bus, dev, 0, PCI_STATUS_COMMAND_OFFSET, status_command | (1 << 2));
     uint8_t secondary_bus = PCI_read_at_offset(bus, dev, 0, PCI_BUSES_OFFSET) >> 8 & 0xff;
     PCI_probe_devices_on_bus(secondary_bus);
 }

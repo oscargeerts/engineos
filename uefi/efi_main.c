@@ -51,7 +51,9 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     uefi_log("UEFI: Initialised control registers, log buffer, and Boot TSC.");
 
+#if !ENABLE_EXITBOOTSERVICES
     efi_disable_lapic_interrupts();
+#endif
 
     EFI_FILE_HANDLE esp_root;
     efi_open_esp(&esp_root);

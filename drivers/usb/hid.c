@@ -77,6 +77,7 @@ void usb_queue_keyboard_buf_trb() {
     keyboard_tr.buf[keyboard_tr.tail++] = normal.raw;
 
     if (keyboard_tr.tail == keyboard_tr.size - 1) {
+        keyboard_tr.buf[keyboard_tr.tail].control.c ^= 1;
         keyboard_tr.tail = 0;
         keyboard_tr.rcs ^= 1;
     }
@@ -134,7 +135,7 @@ int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr) {
 
     xhc_transfer_event_trb_t event;
     xhc_doorbells[port_info[port].slot].db_target = 1;
-    errorif(xhc_poll_completion_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when setting configuration.");
+    errorif(xhc_poll_transfer_event(&event_ring, (void*)&event) == -1, return -1, "USB: Timed out when setting configuration.");
     errorif(event.completion_code != XHC_EVENT_CC_SUCCESS, return -1, "USB: Setting configuration failed with code %d", event.completion_code);
 
     for (int i = 0; i < XHC_TRANSFER_RING_ENTRIES - 1; i++) {
