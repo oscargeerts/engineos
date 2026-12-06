@@ -106,7 +106,7 @@ size_t sys_exec(const char* path, int argc, char** argv) {
     return proc_exec(path, argc, argv);
 }
 
-size_t __attribute__((naked)) sys_exit(size_t code) {
+size_t __attribute__((naked)) sys_exit(size_t) {
     __asm__ volatile("jmp proc_exit");
 }
 

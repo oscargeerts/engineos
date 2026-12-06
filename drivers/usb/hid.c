@@ -67,7 +67,8 @@ void usb_handle_keyboard_event(usb_keyboard_boot_report_t event) {
 }
 
 void usb_queue_keyboard_buf_trb() {
-    static __attribute__((noinit, aligned(PAGE_SIZE_4KB))) uint64_t keyboard_event_buf[PAGE_SIZE_4KB];
+    static uint64_t* keyboard_event_buf = NULL;
+    if (keyboard_event_buf == NULL) keyboard_event_buf = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
 
     paddr_t buf_paddr = get_paddr(&keyboard_event_buf[keyboard_tr.tail]);
     xhc_normal_trb_t normal = {

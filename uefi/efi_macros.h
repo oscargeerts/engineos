@@ -6,9 +6,9 @@
 #define unreachable __builtin_unreachable
 
 #if ENABLE_LOGGING
-#define uefi_log(fmt, ...) ulprintf(fmt __VA_OPT__(,) __VA_ARGS__);
+#define uefi_log(fmt, ...) ulprintf(fmt __VA_OPT__(,) __VA_ARGS__)
 #else
-#define uefi_log(fmt, ...)
+#define uefi_log(...) void_args(__VA_ARGS__)
 #endif
 
 #undef panicif

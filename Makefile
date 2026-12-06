@@ -23,16 +23,16 @@ PROGRAM_BUILD_DIR := root/bin
 
 KERNEL_SRCS := $(shell find $(KERNEL_SUBDIRS) -maxdepth 1 -type f -name "*.c")
 KERNEL_HDRS := $(shell find $(KERNEL_SUBDIRS) -maxdepth 1 -type f -name "*.h")
-KERNEL_ASM_SRCS := $(shell find $(KERNEL_SUBDIRS) -maxdepth 1 -type f -name "*.asm" -not -name "boot.asm")
+KERNEL_ASM_SRCS := $(shell find $(KERNEL_SUBDIRS) -maxdepth 1 -type f -name "*.asm")
 KERNEL_LDSCRIPT := link.ld
 
 UEFI_SRCS := $(shell find $(UEFI_DIR) -maxdepth 1 -type f -name "*.c")
 UEFI_HDRS := $(shell find $(UEFI_DIR) -maxdepth 1 -type f -name "*.h")
 
-LIBC_SRCS := $(shell find $(LIBC_DIR) -maxdepth 1 -type f -name "*.c")
-LIBC_ASM_SRCS := $(shell find $(LIBC_DIR) -maxdepth 1 -type f -name "*.asm")
+LIBC_SRCS := $(shell find $(LIBC_DIR) -type f -name "*.c")
+LIBC_ASM_SRCS := $(shell find $(LIBC_DIR) -type f -name "*.asm")
 
-PROGRAM_SRCS := $(shell find $(PROGRAM_DIR) -maxdepth 1 -type f -name "*.c")
+PROGRAM_SRCS := $(shell find $(PROGRAM_DIR) -type f -name "*.c")
 
 
 KERNEL_OBJS_BUILT := $(patsubst %.c,$(BUILD_DIR)/%.o,$(KERNEL_SRCS))
@@ -65,7 +65,7 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 
 KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -masm=intel -mno-red-zone -fno-omit-frame-pointer \
-		  -fstrict-volatile-bitfields -I/usr/include/efi $(WARNINGS)
+		  -fstrict-volatile-bitfields --sysroot $(SYSROOT) -I/usr/include/efi $(WARNINGS)
 
 KERNEL_LDFLAGS := -T $(KERNEL_LDSCRIPT) -nostdlib
 

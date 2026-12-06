@@ -22,7 +22,7 @@ static inline void void_args(...) {return;}
 #if ENABLE_LOGGING
 #define kernel_log(fmt, ...) debug_log_printf(fmt"\n" __VA_OPT__(,) __VA_ARGS__)
 #else
-#define kernel_log(fmt, ...) void_args(__VA_ARGS__)
+#define kernel_log(...) void_args(__VA_ARGS__)
 #endif
 
 #define bsp_log(fmt, ...) do { \
@@ -144,10 +144,10 @@ static inline void tl_cleanup(tl_lock_t* tl_lock) {
 #define spin_while_timeout_ns(cond, timeout_ns) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_ns, ns_to_cycles, __COUNTER__)
 #define spin_while_timeout_cycles(cond, timeout_cycles) SPIN_WHILE_TIMEOUT_UNIQUE(cond, timeout_cycles, , __COUNTER__)
 
-#define spin_timeout_ms(timeout_ms) spin_while_timeout_ms(1, timeout_ms)
-#define spin_timeout_us(timeout_ms) spin_while_timeout_ms(1, timeout_us)
-#define spin_timeout_ns(timeout_ms) spin_while_timeout_ms(1, timeout_ns)
-#define spin_timeout_cycles(timeout_ms) spin_while_timeout_ms(1, timeout_cycles)
+#define spin_timeout_ms(timeout_ms) spin_while_timeout_ms(true, timeout_ms)
+#define spin_timeout_us(timeout_us) spin_while_timeout_us(true, timeout_us)
+#define spin_timeout_ns(timeout_ns) spin_while_timeout_ns(true, timeout_ns)
+#define spin_timeout_cycles(timeout_cycles) spin_while_timeout_cycles(true, timeout_cycles)
 
 // spin_while_timeout_* (...) {
 //     ...

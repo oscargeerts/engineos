@@ -11,7 +11,7 @@
 
 int usb_get_device_descriptor(int port) {
     xhc_trb_ring_t* ep0_ring = &port_info[port].transfer_ring;
-    void* buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
+    void* buf = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
 
     ep0_ring->buf[ep0_ring->tail++] = (xhc_setup_stage_trb_t){
         .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .transfer_type = 2, .trb_transfer_length = 8, .idt = 1, .bm_request_type = 0x80,
@@ -35,7 +35,7 @@ int usb_get_device_descriptor(int port) {
 int usb_get_configuration_descriptors(int port) {
     xhc_trb_ring_t* ep0_ring = &port_info[port].transfer_ring;
 
-    usb_configuration_descriptor_t* buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
+    usb_configuration_descriptor_t* buf = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
 
     xhc_setup_stage_trb_t setup = {
         .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .transfer_type = 2, .trb_transfer_length = 8, .idt = 1, .bm_request_type = 0x80,

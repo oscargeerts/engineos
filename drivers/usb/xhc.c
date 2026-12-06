@@ -53,7 +53,7 @@ xhc_trb_ring_t event_ring = {NULL, XHC_EVENT_RING_ENTRIES, .rcs = 1};
 
 xhc_port_info_t port_info[XHC_MAX_PORTS];
 
-void xhc_interrupt_handler(isr_stack_frame_t stack_frame) {
+void __attribute__((interrupt, target("general-regs-only"))) xhc_interrupt_handler(isr_stack_frame_t* stack_frame) {
     size_t interrupter = 0;
 
     xhc_opp_regs->usbsts.eint = 1; // RW1C
@@ -72,7 +72,7 @@ void xhc_interrupt_handler(isr_stack_frame_t stack_frame) {
                 if (transfer_event.slot_id != kb_slot || transfer_event.endpoint_id != kb_endpoint) break;
 
                 xhc_normal_trb_t* transfer_ptr = get_vaddr(transfer_event.trb_pointer);
-                usb_keyboard_boot_report_t* transfer = get_vaddr(transfer_ptr->data_buffer_paddr);
+                usb_keyboard_boot_report_t* transfer = get_vaddr_mmio(transfer_ptr->data_buffer_paddr);
 
                 usb_queue_keyboard_buf_trb();
                 xhc_doorbells[kb_slot].db_target = kb_endpoint;
@@ -160,7 +160,7 @@ static void xhc_initialise_cmd_ring() {
     cmd_ring.buf = get_vaddr_mmio(cmd_ring_paddr);
 
     // Set final slot in command ring to Link TRB pointing to start of command ring
-    cmd_ring_buf[XHC_CMD_RING_ENTRIES - 1] = (xhc_link_trb_t){
+    cmd_ring.buf[XHC_CMD_RING_ENTRIES - 1] = (xhc_link_trb_t){
         .ring_segment_pointer = cmd_ring_paddr,
         .trb_type = XHC_TRB_TYPE_LINK,
         .c = 1,
@@ -206,7 +206,9 @@ static void xhc_initialise_event_ring() {
     VMM_map_region(event_ring_paddr, sizeof(event_ring_buf), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
     event_ring.buf = get_vaddr_mmio(event_ring_paddr);
 
-    xhc_erst = (xhc_erst_entry_t){.segment_base_address = event_ring_paddr, .ring_segment_size = XHC_EVENT_RING_ENTRIES};
+    xhc_erst_entry_t* xhc_erst_mmio = get_vaddr_mmio(get_paddr_kernel((void*)&xhc_erst));
+    VMM_map_region(get_paddr_kernel((void*)&xhc_erst), sizeof(xhc_erst_entry_t), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
+    *xhc_erst_mmio = (xhc_erst_entry_t){.segment_base_address = event_ring_paddr, .ring_segment_size = XHC_EVENT_RING_ENTRIES};
 
     // Order matters here; cannot initialise via designator
     xhc_runtime_regs->irs[0].erstsz = 1;
@@ -330,7 +332,13 @@ int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event
 xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb) {
     trb->control.c = cmd_ring.rcs;
 
-    cmd_ring_buf[cmd_ring.tail++] = *trb;
+    cmd_ring.buf[cmd_ring.tail++] = *trb;
+    if (cmd_ring.tail == XHC_CMD_RING_ENTRIES - 1) {
+        cmd_ring.rcs ^= 1;
+
+        cmd_ring.buf[cmd_ring.tail].control.c ^= 1;
+        cmd_ring.tail = 0;
+    }
 
     xhc_doorbells[XHC_CMD_RING_DB] = (xhc_db_t){};
 
@@ -349,13 +357,6 @@ xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb) {
         "USB: xHC command failed with completion code %d.\nUSB: Command TRB: %x %x\nUSB: Completion Event TRB: %x %x",
         completion.completion_code, *(uint64_t*)trb_addr, *((uint64_t*)trb_addr + 1),*(uint64_t*)comp_addr, *((uint64_t*)comp_addr + 1)
     );
-
-    if (cmd_ring.tail == XHC_CMD_RING_ENTRIES - 1) {
-        cmd_ring.rcs ^= 1;
-
-        cmd_ring.buf[cmd_ring.tail].control.c ^= 1;
-        cmd_ring.tail = 0;
-    }
 
     return completion;
 }
@@ -408,8 +409,7 @@ static int xhc_reset_port(size_t port) {
     if (xhc_port_regs[port].portsc.pp == 0) {
         portsc_write(port, .pp = 1);
         kernel_log("USB: Powering on port %d.", port);
-        spin_while_timeout_ms (xhc_port_regs[port].portsc.pp == 0, 100);
-        error_if_timeout(return -1, "USB: Could not power on port %d", port);
+        sleep_ms(20);
     }
 
     // Clear any lingering status bits
@@ -426,6 +426,9 @@ static int xhc_reset_port(size_t port) {
         kernel_log("USB: Resetting port %d.", port);
         spin_while_timeout_ms (xhc_port_regs[port].portsc.prc == 0, 100);
         error_if_timeout(return -1, "USB: Could not reset port %d.", port);
+#if !QEMU
+        sleep_ms(10);
+#endif
     }
 
     // Clear status
@@ -549,6 +552,6 @@ int xhc_initialise(void* pcie_base) {
     xhc_runtime_regs->irs[0].iman.raw = 0x3;
 
     xhc_is_initialised = true;
-    kernel_log("USB: xHC Initialisation incomplete. TODO.");
+    kernel_log("USB: xHC initialisation complete.");
     return 0;
 }
