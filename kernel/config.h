@@ -2,7 +2,7 @@
 
 #define ENABLE_LOGGING 1
 
-#define QEMU 0
+#define QEMU 1
 
 #define PMM_TRACE 0
 #define VMM_TRACE 0

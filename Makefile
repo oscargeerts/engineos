@@ -65,7 +65,8 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 
 KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -masm=intel -mno-red-zone -fno-omit-frame-pointer \
-		  -fstrict-volatile-bitfields --sysroot $(SYSROOT) -I/usr/include/efi $(WARNINGS)
+		  -fwrapv -fno-strict-aliasing -fstrict-volatile-bitfields \
+		  --sysroot $(SYSROOT) -I/usr/include/efi $(WARNINGS)
 
 KERNEL_LDFLAGS := -T $(KERNEL_LDSCRIPT) -nostdlib
 

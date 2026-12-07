@@ -45,10 +45,7 @@ static volatile xhc_port_regs_t* xhc_port_regs = NULL;
 static paddr_t* xhc_dcbaa = NULL;
 static __attribute__((aligned(PAGE_SIZE_4KB))) xhc_erst_entry_t xhc_erst;
 
-static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t cmd_ring_buf[XHC_CMD_RING_ENTRIES];
 static xhc_trb_ring_t cmd_ring = {NULL, XHC_CMD_RING_ENTRIES, .rcs = 1};
-
-static volatile __attribute__((aligned(PAGE_SIZE_4KB))) xhc_trb_t event_ring_buf[XHC_CMD_RING_ENTRIES];
 xhc_trb_ring_t event_ring = {NULL, XHC_EVENT_RING_ENTRIES, .rcs = 1};
 
 xhc_port_info_t port_info[XHC_MAX_PORTS];
@@ -155,8 +152,8 @@ static int xhc_initialise_dcbaa() {
 }
 
 static void xhc_initialise_cmd_ring() {
-    paddr_t cmd_ring_paddr = get_paddr_kernel((void*)cmd_ring_buf);
-    VMM_map_region(cmd_ring_paddr, sizeof(cmd_ring_buf), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
+    cmd_ring.buf = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
+    paddr_t cmd_ring_paddr = get_paddr_mmio((void*)cmd_ring.buf);
     cmd_ring.buf = get_vaddr_mmio(cmd_ring_paddr);
 
     // Set final slot in command ring to Link TRB pointing to start of command ring
@@ -176,7 +173,7 @@ static void xhc_initialise_cmd_ring() {
     xhc_opp_regs->crcr.raw[0] = crcr.raw[0];
     xhc_opp_regs->crcr.raw[1] = crcr.raw[1];
 
-    kernel_log("USB: Initialised new command ring at %x", cmd_ring_buf);
+    kernel_log("USB: Initialised new command ring at %x", cmd_ring.buf);
 }
 
 static void xhc_initialise_interrupts(void* pcie_base, pci_bar_info_t* bars) {
@@ -202,9 +199,8 @@ static void xhc_initialise_interrupts(void* pcie_base, pci_bar_info_t* bars) {
 }
 
 static void xhc_initialise_event_ring() {
-    paddr_t event_ring_paddr = get_paddr_kernel((void*)event_ring_buf);
-    VMM_map_region(event_ring_paddr, sizeof(event_ring_buf), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
-    event_ring.buf = get_vaddr_mmio(event_ring_paddr);
+    event_ring.buf = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
+    paddr_t event_ring_paddr = get_paddr_mmio((void*)event_ring.buf);
 
     xhc_erst_entry_t* xhc_erst_mmio = get_vaddr_mmio(get_paddr_kernel((void*)&xhc_erst));
     VMM_map_region(get_paddr_kernel((void*)&xhc_erst), sizeof(xhc_erst_entry_t), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
@@ -439,8 +435,8 @@ static int xhc_reset_port(size_t port) {
 }
 
 int xhc_allocate_transfer_ring(xhc_trb_ring_t* ret) {
-    xhc_trb_t* transfer_ring_buf = VMM_alloc_pages_mmio(num_pages(sizeof(cmd_ring_buf)), PAGE_SIZE_4KB);
-    memset(transfer_ring_buf, 0, sizeof(cmd_ring_buf));
+    xhc_trb_t* transfer_ring_buf = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
+    memset(transfer_ring_buf, 0, PAGE_SIZE_4KB);
 
     transfer_ring_buf[0] = (xhc_trb_t){.control.c = 1};
 
