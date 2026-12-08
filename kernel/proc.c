@@ -160,7 +160,7 @@ static size_t proc_spawn(pcb_t* new) {
  * We need the compiler to clean up after itself after a process runs, and it can't know
  * how to do that unless we exit from the same function that spawns a process.  Therefore,
  * we set a global label (^), and call "proc_exit" by jumping there (or through sys_exit).
- * Note we must get the 'code' argument directly from rdi.
+ * Note we must get the exit code directly from rdi.
  *
  * Read this section as a distinct function to proc_spawn, because it is.
 size_t proc_exit(size_t code) {                                                             */

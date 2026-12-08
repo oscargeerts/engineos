@@ -17,6 +17,7 @@
 #include "../arch/x86/gdt.h"
 #include "../arch/x86/idt.h"
 #include "../arch/x86/ioapic.h"
+#include "../arch/x86/iommu.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 

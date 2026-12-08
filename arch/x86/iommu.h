@@ -2,6 +2,14 @@
 
 #include "acpi.h"
 
+#define DMAR_TYPE_DRHD 0
+#define DMAR_TYPE_RMRR 1
+
+typedef struct {
+    uint16_t type;
+    uint16_t length;
+} dmar_entry_hdr_t;
+
 typedef union {
     uint64_t raw;
     struct {
@@ -45,6 +53,18 @@ typedef struct {
 
     vtd_dss_t dss_arr[];
 } vtd_drhd_t;
+
+typedef struct {
+    uint16_t type;
+    uint16_t length;
+    uint16_t:16;
+    uint16_t segment_number;
+
+    paddr_t rmr_base;
+    paddr_t rmr_limit;
+
+    vtd_dss_t dss_arr[];
+} vtd_rmrr_t;
 
 typedef union {
     uint32_t raw;
@@ -277,34 +297,6 @@ typedef union {
 } vtd_pmen_reg_t;
 
 typedef union {
-    uint32_t raw;
-    struct {
-        uint32_t plmb:32;
-    };
-} vtd_plmbase_reg_t;
-
-typedef union {
-    uint32_t raw;
-    struct {
-        uint32_t plml:32;
-    };
-} vtd_plmlimit_reg_t;
-
-typedef union {
-    uint64_t raw;
-    struct {
-        uint64_t phmb:64;
-    };
-} vtd_phmbase_reg_t;
-
-typedef union {
-    uint64_t raw;
-    struct {
-        uint64_t phml:64;
-    };
-} vtd_phmlimit_reg_t;
-
-typedef union {
     uint64_t raw;
     struct {
         uint64_t:4;
@@ -493,7 +485,7 @@ typedef union {
         uint32_t pis:1;
         uint32_t:31;
     };
-} vtd_pmintrsts_reg_t;
+} vtd_perfintrsts_reg_t;
 
 typedef union {
     uint32_t raw;
@@ -502,7 +494,7 @@ typedef union {
         uint32_t ip:1;
         uint32_t im:1;
     };
-} vtd_pmintrctl_reg_t;
+} vtd_perfintrctl_reg_t;
 
 typedef union {
     uint32_t raw;
@@ -510,36 +502,7 @@ typedef union {
         uint32_t imd:16;
         uint32_t:16;
     };
-} vtd_pmintrdata_reg_t;
-
-typedef union {
-    uint32_t raw;
-    struct {
-        uint32_t:2;
-        uint32_t ma:30;
-    };
-} vtd_pmintraddr_reg_t;
-
-typedef union {
-    uint32_t raw;
-    struct {
-        uint32_t mua:32;
-    };
-} vtd_pmintruaddr_reg_t;
-
-typedef union {
-    uint64_t raw;
-    struct {
-        uint64_t fs:64;
-    };
-} vtd_pmfrzsts_reg_t;
-
-typedef union {
-    uint64_t raw;
-    struct {
-        uint64_t os:64;
-    };
-} vtd_pmovfsts_reg_t;
+} vtd_perfintrdata_reg_t;
 
 typedef union {
     uint64_t raw;
@@ -750,10 +713,10 @@ typedef struct {
     pad_bytes(28);
 
     vtd_pmen_reg_t pmen;
-    vtd_plmbase_reg_t plmbase;
-    vtd_plmlimit_reg_t plmlimit;
-    vtd_phmbase_reg_t phmbase;
-    vtd_phmlimit_reg_t phmlimit;
+    uint32_t plmbase;
+    uint32_t plmlimit;
+    paddr_t phmbase;
+    paddr_t phmlimit;
     vtd_iqh_reg_t iqh;
     vtd_iqt_reg_t iqt;
     vtd_iqa_reg_t iqa;
@@ -803,11 +766,11 @@ typedef struct {
 
     pad_bytes(4);
 
-    vtd_pmintrsts_reg_t pmintrsts;
-    vtd_pmintrctl_reg_t pmintrctl;
-    vtd_pmintrdata_reg_t pmintrdata;
-    vtd_pmintraddr_reg_t pmintraddr;
-    vtd_pmintruaddr_reg_t pmintruaddr;
+    vtd_perfintrsts_reg_t perfintrsts;
+    vtd_perfintrctl_reg_t perfintrctl;
+    vtd_perfintrdata_reg_t perfintrdata;
+    uint32_t perfintraddr;
+    uint32_t perfintruaddr;
 
     pad_bytes(72);
 
