@@ -59,17 +59,25 @@ void ulprintf(const char* fmt, ...) {
     int len = sprintf(buf, "[T%d][%tm] ", lapic_id, system_clock_us());
     len += vsprintf(buf + len, fmt, args);
 
-#if SERIAL_LOGGING
+#if DEFERED_LOGGING
     buf[len] = '\n';
     buf[len+1] = '\0';
     for (size_t i = 0; buf[i]; i++) {
         bootloader_log[bootloader_log_idx++] = buf[i];
     }
 #else
+#if SERIAL_LOGGING
+    buf[len] = '\n';
+    buf[len+1] = '\0';
+    for (size_t i = 0; buf[i]; i++) {
+        outb(QEMU_DEBUGCON_PORT, buf[i]);
+    }
+#else
     buf[len] = '\r';
     buf[len+1] = '\n';
     buf[len+2] = '\0';
     uputs(buf);
+#endif
 #endif
 }
 
@@ -78,6 +86,8 @@ void bootloader_log_flush() {
     for (size_t i = 0; i < bootloader_log_idx; i++) {
         outb(QEMU_DEBUGCON_PORT, bootloader_log[i]);
     }
+#else
+    uputs(bootloader_log);
 #endif
 }
 

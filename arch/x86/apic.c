@@ -53,7 +53,7 @@ void __attribute__((noreturn)) ap_start() {
     efer_t efer = {.sce = 1, .lme = 1, .lma = 1, .nxe = 1};
     wrmsr(MSR_IA32_EFER, efer.raw);
 
-    pat_msr_t pat_msr = {.pat0 = PAT_WB, .pat1 = PAT_WT, .pat2 = PAT_WC, .pat3 = PAT_UC, .pat4 = PAT_WB, .pat5 = PAT_WT, .pat6 = PAT_UCM, .pat7 = PAT_UC};
+    pat_msr_t pat_msr = {.pat0 = PAT_WB, .pat1 = PAT_WT, .pat2 = PAT_UCM, .pat3 = PAT_UC, .pat4 = PAT_WB, .pat5 = PAT_WT, .pat6 = PAT_WC, .pat7 = PAT_UC};
     wrmsr(MSR_IA32_PAT, pat_msr.raw);
 
     xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};

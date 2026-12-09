@@ -153,8 +153,9 @@ static int xhc_initialise_dcbaa() {
 
 static void xhc_initialise_cmd_ring() {
     cmd_ring.buf = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
+    memset((void*)cmd_ring.buf, 0, PAGE_SIZE_4KB);
+
     paddr_t cmd_ring_paddr = get_paddr_mmio((void*)cmd_ring.buf);
-    cmd_ring.buf = get_vaddr_mmio(cmd_ring_paddr);
 
     // Set final slot in command ring to Link TRB pointing to start of command ring
     cmd_ring.buf[XHC_CMD_RING_ENTRIES - 1] = (xhc_link_trb_t){
@@ -201,6 +202,7 @@ static void xhc_initialise_interrupts(void* pcie_base, pci_bar_info_t* bars) {
 static void xhc_initialise_event_ring() {
     event_ring.buf = VMM_alloc_pages_mmio(1, PAGE_SIZE_4KB);
     paddr_t event_ring_paddr = get_paddr_mmio((void*)event_ring.buf);
+    memset((void*)event_ring.buf, 0, PAGE_SIZE_4KB);
 
     xhc_erst_entry_t* xhc_erst_mmio = get_vaddr_mmio(get_paddr_kernel((void*)&xhc_erst));
     VMM_map_region(get_paddr_kernel((void*)&xhc_erst), sizeof(xhc_erst_entry_t), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
@@ -345,12 +347,12 @@ xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb) {
     void* comp_addr = &completion;
     errorif(xhc_poll_completion_event(&event_ring, &completion) == -1,
         return (xhc_command_completion_event_trb_t){},
-        "USB: Command failed due to timeout.\nUSB: Command TRB: %x %x",
+        "USB: Command failed due to timeout.  Command TRB: %x %x",
         *(uint64_t*)trb_addr, *((uint64_t*)trb_addr + 1)
     );
     errorif(completion.completion_code != XHC_EVENT_CC_SUCCESS,
         return (xhc_command_completion_event_trb_t){},
-        "USB: xHC command failed with completion code %d.\nUSB: Command TRB: %x %x\nUSB: Completion Event TRB: %x %x",
+        "USB: xHC command failed with completion code %d.  Command TRB: %x %x.  Completion Event TRB: %x %x",
         completion.completion_code, *(uint64_t*)trb_addr, *((uint64_t*)trb_addr + 1),*(uint64_t*)comp_addr, *((uint64_t*)comp_addr + 1)
     );
 
@@ -409,10 +411,11 @@ static int xhc_reset_port(size_t port) {
     }
 
     // Clear any lingering status bits
-    portsc_write(port, .csc = 1, .pec = 1, .prc = 1, .wrc = 1);
+    portsc_write(port, .pec = 1, .prc = 1, .wrc = 1);
 
     // Reset port.  If USB3 port, use warn reset procedure
     if (port_info[port].major_version == 3) {
+        if (xhc_port_regs[port].portsc.ped == 1 && xhc_port_regs[port].portsc.pls == 0) return 0;
         portsc_write(port, .wpr = 1);
         kernel_log("USB: Warm resetting port %d.", port);
         spin_while_timeout_ms (xhc_port_regs[port].portsc.wrc == 0, 100);
@@ -494,7 +497,8 @@ static int xhc_initialise_devices() {
     kernel_log("USB: Detecting connected devices...");
 
     for (size_t i = 0; i < xhc_cap_regs->hcsparams1.maxports; i++) {
-        if (xhc_port_regs[i].portsc.ccs == 0 || xhc_port_regs[i].portsc.csc == 0) continue;
+        if (xhc_port_regs[i].portsc.csc) portsc_write(i, .csc = 1); // RW1C
+        if (xhc_port_regs[i].portsc.ccs == 0) continue;
 
         kernel_log("USB: USB %d.%d device found on port %d.", port_info[i].major_version, port_info[i].minor_version, i);
 

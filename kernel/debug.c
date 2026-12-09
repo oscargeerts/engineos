@@ -13,11 +13,13 @@
 #include "../arch/x86/time.h"
 
 static void debug_log_header();
-static void debug_log_output(char chr);
+static void debug_log_output(char* str);
+
+static bool is_valid_frame(stack_frame_t* frame);
 
 static volatile bool log_lock = 0;
 
-#if SERIAL_LOGGING
+#if DEFERED_LOGGING
 static __attribute__((noinit)) char debug_log_buf[PAGE_SIZE_2MB];
 static size_t debug_log_buf_idx = 0;
 #endif
@@ -26,59 +28,69 @@ void debug_log_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
+#if DEFERED_LOGGING
+    thread_locked (log_lock, __ATOMIC_RELAXED) {
+        debug_log_buf_idx += sprintf(debug_log_buf + debug_log_buf_idx, "[T%d][%tm] ", cpu_info.lapic_id, system_clock_us());
+        debug_log_buf_idx += vsprintf(debug_log_buf + debug_log_buf_idx, fmt, args);
+    }
+#else
     static thread_local char buf[MAX_KERNEL_PRINTF_LEN];
-    int len = vsprintf(buf, fmt, args);
+    vsprintf(buf, fmt, args);
 
     thread_locked (log_lock, __ATOMIC_RELAXED) {
         debug_log_header();
-        for (int i = 0; i < len; i++) {
-            debug_log_output(buf[i]);
-            if (buf[i] == '\n' && i != len - 1) debug_log_header();
-        }
+        debug_log_output(buf);
     }
+#endif
 }
 
 static void debug_log_header() {
     static thread_local char buf[64];
     sprintf(buf, "[T%d][%tm] ", cpu_info.lapic_id, system_clock_us());
+    debug_log_output(buf);
+}
 
-    for (int i = 0; buf[i]; i++) {
-        debug_log_output(buf[i]);
+static void debug_log_output(char* str) {
+    for (size_t i = 0; str[i]; i++) {
+#if SERIAL_LOGGING
+        outb(QEMU_DEBUGCON_PORT, str[i]);
+#else
+        kp_putc(str[i]);
+#endif
     }
 }
 
-static void debug_log_output(char chr) {
-#if SERIAL_LOGGING
-    debug_log_buf[debug_log_buf_idx++] = chr;
-#else
-    kp_putc(chr);
-#endif
-}
-
 void debug_log_flush() {
-#if SERIAL_LOGGING
-    thread_locked (log_lock, __ATOMIC_RELAXED) {
-        char* boot_log = get_vaddr_kernel((paddr_t)boot_info->bootloader_log);
-        for (size_t i = 0; boot_log[i]; i++) {
-            outb(QEMU_DEBUGCON_PORT, boot_log[i]);
-        }
+#if DEFERED_LOGGING
+    char* boot_log = get_vaddr_kernel((paddr_t)boot_info->bootloader_log);
 
-        for (size_t i = 0; i < debug_log_buf_idx; i++) {
-            outb(QEMU_DEBUGCON_PORT, debug_log_buf[i]);
-        }
+    thread_locked (log_lock, __ATOMIC_RELAXED) {
+        debug_log_output(boot_log);
+        debug_log_output(debug_log_buf);
     }
 #endif
 }
 
 void debug_log_registers(gp_regs_t* gp_regs) {
-    debug_log_printf("DEBUG: Register contents:\n" for_all_gp_regs(gp_reg_fmt) for_all_gp_regs(gp_reg_arg));
+    debug_log_printf("DEBUG: Register contents:\n");
+    for_all_gp_regs(log_reg);
+}
+
+static bool is_valid_frame(stack_frame_t* frame) {
+    // Check if frame is valid virtual address (i.e. bits 48-63 match bit 47)
+    if ((size_t)frame >> 47 != 0 && (size_t)frame >> 47 != 0x1ffff) return false;
+
+    // Check if frame is mapped
+    if (get_paddr(frame) == PADDR_INVALID) return false;
+
+    return true;
 }
 
 void debug_backtrace(gp_regs_t* gp_regs) {
     stack_frame_t* curr = (void*)gp_regs->rbp;
 
     debug_log_printf("DEBUG: Performing backtrace...\n");
-    for (size_t d = 1; get_paddr(curr) != PADDR_INVALID; d++) {
+    for (size_t d = 1; is_valid_frame(curr->next); d++) {
         debug_log_printf("Frame %d: %x\n", d, curr->return_addr);
         curr = curr->next;
     }

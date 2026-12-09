@@ -169,5 +169,7 @@ int vsprintf(char* buf, const char* fmt, va_list args) {
         i++;
     }
 
+    buf[len] = '\0';
+
     return len;
 }

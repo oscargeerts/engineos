@@ -9,12 +9,16 @@
 #define X2APIC_TRACE 0
 
 #if QEMU
+#define DEFERED_LOGGING 1
+
 #define KVM 1
 
 #define SERIAL_LOGGING 1
 
 #define ENABLE_ALL_CORES 1
 #else
+#define DEFERED_LOGGING 0
+
 #define ENABLE_EXITBOOTSERVICES 1
 
 #define MONITOR_MWAIT 1
