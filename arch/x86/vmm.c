@@ -45,7 +45,7 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
     // VMM_PHYS_MEM_BASE + phys_mem_size to VMM_KERNEL_BASE_ADDR is MMIO
     // etc.
 
-    panic("Unhandled Page Fault at %x.\nDetails: %s-mode %s %s page",
+    panic("Unhandled Page Fault at %x due to %s-mode %s %s page",
         vaddr,
         err.user ? "user" : "kernel",
         err.write ? "write to" : (err.instruction_fetch ? "instruction fetch at" : "read from"),

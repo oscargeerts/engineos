@@ -1,8 +1,8 @@
 ENTRY(kernel_main)
 
 MEMORY {
-    LOWMEM (rx): ORIGIN = 0x0, LENGTH = 1M
-    ROM (rx): ORIGIN = 0xffffffff80100000, LENGTH = 2047M
+    LOWMEM (rx): ORIGIN = 0x0, LENGTH = 20K
+    ROM (rx): ORIGIN = 0xffffffff80100000, LENGTH = 2097132K
 }
 
 PHDRS {
@@ -25,7 +25,7 @@ SECTIONS {
         *(.data_lowmem)
     } > LOWMEM : lowmem_code
 
-    . = 0xffffffff80100000;
+    . = 0xffffffff80005000;
 
     .text : ALIGN(0x1000) {
         _code = .;

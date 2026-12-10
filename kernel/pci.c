@@ -50,7 +50,7 @@ int PCIe_load_mmio_regions(acpi_mcfg_t* mcfg) {
 }
 
 uint32_t PCI_read_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
-    uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    volatile uint32_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     return *addr;
 }
 
@@ -60,24 +60,24 @@ static void PCI_write_at_offset(uint8_t bus, uint8_t dev, uint8_t func, uint8_t 
 }
 
 uint64_t PCI_read_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
-#if PCI_STRICT_IO_WIDTH
-    uint64_t low = PCI_read_at_offset(bus, dev, func, offset);
-    uint64_t high = PCI_read_at_offset(bus, dev, func, offset + 4);
-    return high << 32 | low;
-#else
-    uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+    if (PCI_STRICT_IO_WIDTH) {
+        uint64_t low = PCI_read_at_offset(bus, dev, func, offset);
+        uint64_t high = PCI_read_at_offset(bus, dev, func, offset + 4);
+        return high << 32 | low;
+    }
+
+    volatile uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
     return *addr;
-#endif
 }
 
 static void PCI_write_at_offset64(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint64_t val) {
-#if PCI_STRICT_IO_WIDTH
-    PCI_write_at_offset(bus, dev, func, offset, val & 0xffffffff);
-    PCI_write_at_offset(bus, dev, func, offset + 4, val >> 32);
-#else
-    volatile uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
-    *addr = val;
-#endif
+    if (PCI_STRICT_IO_WIDTH) {
+        PCI_write_at_offset(bus, dev, func, offset, val & 0xffffffff);
+        PCI_write_at_offset(bus, dev, func, offset + 4, val >> 32);
+    } else {
+        volatile uint64_t* addr = PCIe_mmio_base + (bus << 20 | dev << 15 | func << 12 | offset);
+        *addr = val;
+    }
 }
 
 static uint32_t PCI_get_vendor_device_info(uint8_t bus, uint8_t dev) {
@@ -263,12 +263,12 @@ static void PCI_probe_devices_on_bus(uint8_t bus) {
                 sched_queue_kernel_task(xhc_initialise, device_base, 0);
                 break;
             case PCI_DEVICE_NONE:
-#if QEMU // QEMU packs devices into the busses; we can safely return if there are none left.  Not so on real hardware.
-                kernel_log("PCI: Found all available devices on bus %d.", bus);
-                return;
-#else
+                // QEMU packs devices into the busses; we can safely return if there are none left.  Not so on real hardware.
+                if (QEMU) {
+                    kernel_log("PCI: Found all available devices on bus %d.", bus);
+                    return;
+                }
                 break;
-#endif
             default:
                 kernel_log("PCI: Found Unknown PCI device (Class %d, Subclass %d, Prog IF %d) at bus = %d, device = %d",
                         device_type.class, device_type.subclass, device_type.prog_IF, bus, dev);

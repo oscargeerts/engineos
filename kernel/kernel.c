@@ -39,26 +39,22 @@ __attribute__ ((noreturn)) void die() {
 __attribute__ ((noreturn)) void reboot() {
     kernel_log("SYSTEM: Rebooting.");
 
-#if ENABLE_EXITBOOTSERVICES
-    efi_system_table->RuntimeServices->ResetSystem(EfiResetCold, EFI_SUCCESS, 0, NULL);
-#else
     // Triple fault
     idtr_t null_idt = (idtr_t){.limit = 0};
     lidt(null_idt);
     __asm__ volatile("int 0x8");
-#endif
 
     die();
 }
 
 __attribute__ ((noreturn)) void shutdown() {
     kernel_log("SYSTEM: Shutting down.");
-#if QEMU
-    debug_log_flush();
-    outw(QEMU_POWER_PORT, QEMU_SHUTDOWN);
-#else
-    efi_system_table->RuntimeServices->ResetSystem(EfiResetShutdown, EFI_SUCCESS, 0, NULL);
-#endif
+
+    if (DEFERED_LOGGING) debug_log_flush();
+
+    if (QEMU) outw(QEMU_POWER_PORT, QEMU_SHUTDOWN);
+    else efi_system_table->RuntimeServices->ResetSystem(EfiResetShutdown, EFI_SUCCESS, 0, NULL);
+
     die();
 }
 

@@ -31,6 +31,7 @@ static bool xhc_advance_event_ring_tail(xhc_trb_ring_t* er);
 
 static int xhc_reset_port(size_t port);
 static int xhc_get_device_context(size_t port);
+static int xhc_initialise_device(int port);
 static int xhc_initialise_devices();
 
 bool xhc_is_initialised = false;
@@ -109,6 +110,8 @@ static int xhc_start_controller() {
 
     spin_while_timeout_ms (xhc_opp_regs->usbsts.hch, 100);
     error_if_timeout(return -1, "USB: Could not start controller.");
+
+    if (!QEMU) sleep_ms(100);
 
     kernel_log("USB: xHC started.");
     return 0;
@@ -425,9 +428,7 @@ static int xhc_reset_port(size_t port) {
         kernel_log("USB: Resetting port %d.", port);
         spin_while_timeout_ms (xhc_port_regs[port].portsc.prc == 0, 100);
         error_if_timeout(return -1, "USB: Could not reset port %d.", port);
-#if !QEMU
-        sleep_ms(10);
-#endif
+        if (!QEMU) sleep_ms(10);
     }
 
     // Clear status
@@ -493,22 +494,33 @@ static int xhc_get_device_context(size_t port) {
     return 0;
 }
 
+static int xhc_initialise_device(int port) {
+    // QEMU handles port events synchronously; if CCS is zero after controller start there's no device
+    if (QEMU && xhc_port_regs[port].portsc.ccs == 0) return -1;
+
+    spin_while_timeout_ms(xhc_port_regs[port].portsc.ccs == 0, 100);
+    error_if_timeout(return -1, "No device on port %d.", port);
+
+    if (xhc_port_regs[port].portsc.csc) portsc_write(port, .csc = 1); // RW1C
+
+    kernel_log("USB: USB %d.%d device found on port %d.", port_info[port].major_version, port_info[port].minor_version, port);
+
+    errorif(xhc_reset_port(port) == -1, return -1, "USB: Failed to reset port %d.");
+    errorif(xhc_enable_slot(port) == -1, return -1, "USB: Failed to enable port %d.");
+    errorif(xhc_allocate_transfer_ring(&port_info[port].transfer_ring) == -1, return -1, "USB: Failed to allocate transfer ring to port %d.");
+    errorif(xhc_get_device_context(port) == -1, return -1, "USB: Failed to get device context of port %d.");
+    errorif(usb_get_device_descriptor(port) == -1, return -1, "USB: Failed to get device descriptor of port %d.");
+    errorif(usb_get_configuration_descriptors(port) == -1, return -1, "USB: Failed to get configuration descriptors of port %d.");
+    errorif(usb_parse_device_descriptors(port) == -1, return -1, "USB: Failed to parse device descriptors of port %d.");
+
+    return 0;
+}
+
 static int xhc_initialise_devices() {
     kernel_log("USB: Detecting connected devices...");
 
     for (size_t i = 0; i < xhc_cap_regs->hcsparams1.maxports; i++) {
-        if (xhc_port_regs[i].portsc.csc) portsc_write(i, .csc = 1); // RW1C
-        if (xhc_port_regs[i].portsc.ccs == 0) continue;
-
-        kernel_log("USB: USB %d.%d device found on port %d.", port_info[i].major_version, port_info[i].minor_version, i);
-
-        if (xhc_reset_port(i) == -1) continue;
-        if (xhc_enable_slot(i) == -1) continue;
-        if (xhc_allocate_transfer_ring(&port_info[i].transfer_ring) == -1) continue;
-        if (xhc_get_device_context(i) == -1) continue;
-        if (usb_get_device_descriptor(i) == -1) continue;
-        if (usb_get_configuration_descriptors(i) == -1) continue;
-        if (usb_parse_device_descriptors(i) == -1) continue;
+        xhc_initialise_device(i);
     }
 
     kernel_log("USB: Found all connected devices.");

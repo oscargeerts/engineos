@@ -15,11 +15,15 @@
 
 #define SERIAL_LOGGING 1
 
-#define ENABLE_ALL_CORES 1
+#define ENABLE_SMP 1
+
+#define PCI_STRICT_IO_WIDTH 0
 #else
 #define DEFERED_LOGGING 0
 
 #define ENABLE_EXITBOOTSERVICES 1
+
+#define ENABLE_SMP 1
 
 #define MONITOR_MWAIT 1
 

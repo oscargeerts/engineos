@@ -18,7 +18,7 @@ static char* ap_wakeup_vectors[MAX_LAPICS];
 
 void __attribute__((noreturn)) sched_wait() {
     for (;;) {
-        thread_locked (__ATOMIC_RELAXED) ap_waiting_bitfield |= (1 << cpu_info.lapic_id);
+        thread_locked (__ATOMIC_SEQ_CST) ap_waiting_bitfield |= (1 << cpu_info.lapic_id);
 #if MONITOR_MWAIT
         ap_wakeup_vectors[cpu_info.lapic_id] = cpu_info.wakeup_vector;
         monitor(cpu_info.wakeup_vector);
@@ -26,7 +26,7 @@ void __attribute__((noreturn)) sched_wait() {
 #else
         sleep();
 #endif
-        if (kernel_task.task_ready) sched_run_kernel_task();
+        if (likely(kernel_task.task_ready)) sched_run_kernel_task();
     }
 }
 
@@ -34,11 +34,12 @@ int sched_run_kernel_task() {
     kernel_task_t task;
     int ret = -1;
 
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked (__ATOMIC_SEQ_CST) {
         task = kernel_task;
         kernel_task.task_ready = 0;
     }
 
+    errorif(task.task_ready == 0, return -1, "SCHED: Attempted to run non-ready task.");
     errorif(task.function == NULL, goto done, "SCHED: Invalid kernel task.");
 
     kernel_log("SCHED: Starting kernel task %x", task.function);
@@ -48,20 +49,25 @@ done:
     return ret;
 }
 
+static void sched_wakeup(size_t id) {
+#if KVM
+        vmcall(KVM_HC_KICK_CPU, 0, id, 0, 0);
+#else
+        *ap_wakeup_vectors[id] = 0;
+#endif
+}
+
 int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size) {
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked (__ATOMIC_SEQ_CST) {
         size_t next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;
         if (next_ap == -1ull) goto none_available;
 
         ap_waiting_bitfield ^= 1 << next_ap;
 
-        spin_while (kernel_task.task_ready);
+        spin_while (unlikely(kernel_task.task_ready));
         kernel_task = (kernel_task_t){.task_ready = 1, .function = task, .args = args, .args_size = args_size};
-#if KVM
-        vmcall(KVM_HC_KICK_CPU, 0, next_ap, 0, 0);
-#else
-        *ap_wakeup_vectors[next_ap] = 0;
-#endif
+
+        sched_wakeup(next_ap);
         return 0;
     }
 
