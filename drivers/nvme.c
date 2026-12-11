@@ -219,7 +219,7 @@ int nvme_initialise(void* pcie_base) {
     kernel_log("NVMe: Initialising.");
 
     dev_nvme_t* drive = VMM_alloc_pages_kernelmode(num_pages(sizeof(dev_nvme_t)), PAGE_SIZE_4KB);
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked (__ATOMIC_SEQ_CST) {
         drive->id = drive_id;
         nvme_drives[drive_id++] = drive;
     }
