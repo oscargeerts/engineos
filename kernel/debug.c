@@ -37,7 +37,7 @@ void debug_log_printf(const char* fmt, ...) {
     static thread_local char buf[MAX_KERNEL_PRINTF_LEN];
     vsprintf(buf, fmt, args);
 
-    thread_locked (log_lock, __ATOMIC_RELAXED) {
+    thread_locked (__ATOMIC_RELAXED) {
         debug_log_header();
         debug_log_output(buf);
     }
@@ -91,7 +91,11 @@ void debug_backtrace(gp_regs_t* gp_regs) {
 
     debug_log_printf("DEBUG: Performing backtrace...\n");
     for (size_t d = 1; is_valid_frame(curr->next); d++) {
-        debug_log_printf("Frame %d: %x\n", d, curr->return_addr);
+        elf_sym_t symbol;
+        char* name = elf_find_symbol_name(&symbol, boot_info->kernel, curr->return_addr);
+        size_t offset = (size_t)curr->return_addr - symbol.value;
+
+        debug_log_printf("Frame %d: %x (%s+%d)\n", d, curr->return_addr, name, offset);
         curr = curr->next;
     }
 }

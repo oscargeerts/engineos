@@ -88,5 +88,9 @@ typedef struct __attribute__((packed)) {
     uint64_t size;
 } elf_sym_t;
 
+void* elf_load_program(pcb_t* pcb, void* buf, size_t size);
 void* elf_load_file(pcb_t* pcb, const char* path);
+
 void elf_load_tls(elf_phdr_t* tls_phdr);
+
+char* elf_find_symbol_name(elf_sym_t* ret_info, void* filebuf, void* addr);

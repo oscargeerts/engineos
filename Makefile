@@ -129,7 +129,6 @@ engineos.bin: $(BUILD_DIR)/efi.img $(BUILD_DIR)/kernel.elf $(LIBC_INSTALL_DIR)/l
 $(BUILD_DIR)/kernel.elf: $(LDSCRIPT) $(KERNEL_ASM_OBJS_BUILT) $(KERNEL_OBJS_BUILT) | mkdirs
 	@$(LD) $(KERNEL_LDFLAGS) $(KERNEL_ASM_OBJS_BUILT) $(KERNEL_OBJS_BUILT) -o $@
 	@objcopy --only-keep-debug $(BUILD_DIR)/kernel.elf $(BUILD_DIR)/kernel.sym
-	@strip $(BUILD_DIR)/kernel.elf
 
 $(BUILD_DIR)/%.o: %.c $(KERNEL_HDRS) $(UEFI_HDRS) | mkdirs
 	@$(CC) $(KERNEL_CFLAGS) -c $< -o $@
@@ -167,7 +166,7 @@ $(LIBC_BUILD_DIR)/%.o: $(LIBC_DIR)/%.asm | mkdirs
 
 # Programs
 $(PROGRAM_BUILD_DIR)/%: $(PROGRAM_DIR)/%.c libc | mkdirs
-	@$(CC) -masm=intel $< -o $@
+	@$(CC) -O3 -march=native -masm=intel $< -o $@
 
 # Root filesystem
 $(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) libc | mkdirs

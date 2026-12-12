@@ -87,7 +87,7 @@ void unmap_dev_tty(tty_t* t) {
 }
 
 void __attribute__((section("dev_tty_text"))) tty_clear(tty_t* this, uint32_t* fb) {
-    this->display->fb_memset_non_temporal(fb, 0, this->display->framebuffer_size);
+    this->display->fb_memset_non_temporal(fb, 0, *this->display->framebuffer_size);
     memset(this->frame_contents, 0, this->mode->cols*this->mode->rows);
 }
 

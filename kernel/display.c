@@ -19,11 +19,12 @@ extern char __start_dev_display_data, __stop_dev_display_data;
 static dev_section_t sections[DISPLAY_NUM_DEVICE_SECTIONS];
 
 uint32_t* framebuffer;
+size_t __attribute__((section("dev_display_data"))) framebuffer_size = 0;
 video_mode_t __attribute__((section("dev_display_data"))) video_mode;
 
 display_t __attribute__((section("dev_display_data"))) display = (display_t) {
     .framebuffer = NULL,
-    .framebuffer_size = 0,
+    .framebuffer_size = &framebuffer_size,
     .video_mode = &video_mode,
 
     .fb_memset_non_temporal = fb_memset_non_temporal,
@@ -39,7 +40,7 @@ void display_initialise() {
         .stride = gop_mode->Info->PixelsPerScanLine,
     };
 
-    display.framebuffer_size = video_mode.stride * video_mode.yres * sizeof(uint32_t);
+    framebuffer_size = video_mode.stride * video_mode.yres * sizeof(uint32_t);
 
     // Map framebuffer
     paddr_t fb_paddr = gop_mode->FrameBufferBase;
@@ -72,7 +73,7 @@ display_t* map_dev_display() {
     };
 
     paddr_t fb_paddr = get_paddr(framebuffer);
-    VMM_map_region(fb_paddr, display.framebuffer_size, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
+    VMM_map_region(fb_paddr, *display.framebuffer_size, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
 
     return (display_t*)map_device(sections, DISPLAY_NUM_DEVICE_SECTIONS, (void**)&display, sizeof(display_t));
 }

@@ -58,7 +58,7 @@ void efi_map_high_2gb() {
     pt_entry_t* uefi_pml4t = (void*)get_reg(cr3);
 
     // We can't place the PDPT at uefi_pml4t[511] as UEFI places its PML4T in read-only pages.
-    memmove(pml4t, uefi_pml4t, sizeof(pml4t));
+    memcpy(pml4t, uefi_pml4t, sizeof(pml4t));
     pml4t[PT_ENTRIES - 1] = (pt_entry_t){.p = 1, .rw = 1, .addr = (size_t)high_mem_pdpt >> 12};
 
     set_reg(cr3, pml4t);

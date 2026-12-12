@@ -53,8 +53,8 @@ void* elf_load_kernel(void* kernelbuf, size_t* restrict kernel_loaded_size) {
 
         if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
 
-        memset(load_addr, 0, phdrs[i].memsz);
         memcpy(load_addr, file_addr, phdrs[i].filesz);
+        memset(load_addr + phdrs[i].filesz, 0, phdrs[i].memsz - phdrs[i].filesz);
     }
 
 #if SERIAL_LOGGING

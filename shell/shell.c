@@ -269,8 +269,10 @@ static void sh_handle_key_presses() {
         for (int j = 0; j < USB_HID_BOOT_NUM_KEYS; j++) {
             if (event.keys[i] == prev_state.event.keys[j]) continue outer;
         }
+
         sh_key_update(event.keys[i]);
-        repeat_key = event.keys[i];
+
+        repeat_key = (event.keys[i] != KEY_ENTER) ? event.keys[i] : KEY_NONE;
         repeat_at_tsc = rdtsc() + ms_to_cycles(KEY_REPEAT_DELAY_MS);
     }
 

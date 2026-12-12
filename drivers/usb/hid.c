@@ -6,6 +6,7 @@
 #include "xhc.h"
 
 #include "../../kernel/device.h"
+#include "../../kernel/memory.h"
 #include "../../kernel/print.h"
 
 #include "../../arch/x86/time.h"
