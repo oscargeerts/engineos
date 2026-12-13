@@ -74,16 +74,12 @@ void __attribute__((naked)) syscall_entry() {
 }
 
 size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t r10, size_t r8, size_t r9) {
-    volatile size_t vector;
-    __asm__ volatile("mov %0, rax" : "=m"(vector));
+    volatile size_t vector = get_reg(rax);
 
     switch (vector) {
         case SYS_EXEC: return sys_exec((const char*)rdi, (int)rsi, (char**)rdx);
         case SYS_EXIT: return sys_exit(rdi);
         case SYS_PRINT: return sys_print(rdi, (char*)rsi);
-        case SYS_GETTIME: return sys_gettime();
-        case SYS_SLEEP_NS: return sys_sleep_ns(rdi);
-        case SYS_CLEAR_LINE: return sys_clear_line();
         case SYS_REBOOT: return sys_reboot();
         case SYS_MAP_DEVICE: return sys_map_device(rdi, (void*)rsi);
         case SYS_UNMAP_DEVICE: return sys_unmap_device(rdi, (void**)rsi);
@@ -91,9 +87,9 @@ size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t 
         case SYS_FCLOSE: return sys_fclose((FILE*)rdi);
         case SYS_ALLOC_PAGES: return sys_alloc_pages(rdi);
         case SYS_FREE_PAGES: return sys_free_pages((void*)rdi, rsi);
+        case SYS_RDMSR: return sys_rdmsr(rdi);
     }
 
-    (void)rdx;
     (void)r10;
     (void)r8;
     (void)r9;
@@ -116,20 +112,6 @@ size_t sys_print(size_t location, char* str) {
     (void)location;
     sh_printf("%s", str);
 
-    return 0;
-}
-
-size_t sys_gettime() {
-    return system_clock_ms();
-}
-
-size_t sys_sleep_ns(size_t ns) {
-    sleep_ns(ns);
-    return 0;
-}
-
-size_t sys_clear_line() {
-    sh_clear_current_line();
     return 0;
 }
 
@@ -180,4 +162,9 @@ size_t sys_alloc_pages(size_t n) {
 size_t sys_free_pages(void* base, size_t n) {
     VMM_free_pages_usermode(base, n);
     return 0;
+}
+
+size_t sys_rdmsr(uint32_t msr) {
+    // Completely insecure; TODO only allow MSRs granted by some sort of process capability
+    return rdmsr(msr);
 }

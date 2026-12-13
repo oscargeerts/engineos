@@ -82,6 +82,7 @@ static bool is_valid_frame(stack_frame_t* frame) {
 
     // Check if frame is mapped
     if (get_paddr(frame) == PADDR_INVALID) return false;
+    if (get_paddr(frame->return_addr) == PADDR_INVALID) return false;
 
     return true;
 }
@@ -90,7 +91,7 @@ void debug_backtrace(gp_regs_t* gp_regs) {
     stack_frame_t* curr = (void*)gp_regs->rbp;
 
     debug_log_printf("DEBUG: Performing backtrace...\n");
-    for (size_t d = 1; is_valid_frame(curr->next); d++) {
+    for (size_t d = 1; is_valid_frame(curr); d++) {
         elf_sym_t symbol;
         char* name = elf_find_symbol_name(&symbol, boot_info->kernel, curr->return_addr);
         size_t offset = (size_t)curr->return_addr - symbol.value;

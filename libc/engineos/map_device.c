@@ -2,11 +2,6 @@
 
 void* sc_map_device(size_t device_id, void* args) {
     void* ret;
-    __asm__ volatile (
-        "mov rax, %3;"
-        "syscall;"
-        : "=a"(ret)
-        : "D"(device_id), "S"(args), "i"(SYS_MAP_DEVICE)
-    );
+    __asm__ volatile("syscall" : "=a"(ret) : "a"(SYS_MAP_DEVICE), "D"(device_id), "S"(args));
     return ret;
 }

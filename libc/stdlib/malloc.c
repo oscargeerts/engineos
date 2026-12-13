@@ -1,18 +1,12 @@
 #include <stdlib.h>
 
+#include <engineos/syscalls.h>
+
 #define FRAME_SIZE 0x1000
 
 static malloc_hdr_t* alloc_pages(size_t n) {
     malloc_hdr_t* ret;
-
-    __asm__ volatile(
-        "mov eax, 11;"
-        "syscall;"
-        : "=a"(ret)
-        : "D"(n)
-        : "rcx", "r11", "memory"
-    );
-
+    __asm__ volatile("syscall" : "=a"(ret) : "a"(SYS_ALLOC_PAGES), "D"(n) : "rcx", "r11", "memory");
     return ret;
 }
 

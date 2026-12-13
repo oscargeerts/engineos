@@ -121,13 +121,6 @@ static void sh_backspace() {
     cursor_idx--;
 }
 
-void sh_clear_current_line() {
-    while (vterm_buf[cursor_idx - 1] != '\n' && cursor_idx > 0) {
-        vterm_buf[--cursor_idx] = '\0';
-    }
-    sh_draw_frame();
-}
-
 void sh_set_wd(const char* new_wd) {
     strmove(wd, new_wd);
     kernel_log("Shell: Set working directory to \"%s\".", wd);
@@ -195,7 +188,19 @@ void sh_printf(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
+    size_t old_idx = cursor_idx;
     cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
+
+    for (size_t i = old_idx; i < cursor_idx; i++) {
+        if (vterm_buf[i] != '\r') continue;
+
+        size_t line_start = i;
+        while (vterm_buf[line_start - 1] != '\n') line_start--;
+
+        memmove(vterm_buf + line_start, vterm_buf + i + 1, strlen(vterm_buf + i) + 1);
+        cursor_idx -= (i + 1 - line_start);
+        i = line_start;
+    }
 
     if (cursor_idx >= VTERM_BUF_SIZE) sh_scroll_vterm_buffer();
 
@@ -206,7 +211,19 @@ void sh_printf_no_draw(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
+    size_t old_idx = cursor_idx;
     cursor_idx += vsprintf(vterm_buf + cursor_idx, fmt, args);
+
+    for (size_t i = old_idx; i < cursor_idx; i++) {
+        if (vterm_buf[i] != '\r') continue;
+
+        size_t line_start = i;
+        while (vterm_buf[line_start - 1] != '\n') line_start--;
+
+        memmove(vterm_buf + line_start, vterm_buf + i + 1, strlen(vterm_buf + i) + 1);
+        cursor_idx -= (i + 1 - line_start);
+        i = line_start;
+    }
 
     if (cursor_idx >= VTERM_BUF_SIZE) sh_scroll_vterm_buffer();
 }

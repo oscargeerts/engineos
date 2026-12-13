@@ -22,7 +22,7 @@
 #define set_stack(ptr) __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(ptr) : "memory")
 
 #define cpuid(leaf, subleaf, reg) ({ \
-    uint32_t eax = leaf, ebx = subleaf, ecx = 0, edx = 0; \
+    uint32_t eax = leaf, ebx = 0, ecx = subleaf, edx = 0; \
     cpuid_raw(&eax, &ebx, &ecx, &edx); \
     reg; \
 })

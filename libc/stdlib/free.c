@@ -1,15 +1,11 @@
 #include <stdlib.h>
 
+#include <engineos/syscalls.h>
+
 #define FRAME_SIZE 0x1000
 
 static void free_pages(void* base, size_t n) {
-    __asm__ volatile(
-        "mov eax, 12;"
-        "syscall;"
-        :
-        : "D"(base), "S"(n)
-        : "rcx", "r11", "memory"
-    );
+    __asm__ volatile("syscall" :: "a"(SYS_FREE_PAGES), "D"(base), "S"(n) : "rcx", "r11", "memory");
 }
 
 void free(void* p) {

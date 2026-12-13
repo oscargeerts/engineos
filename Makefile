@@ -64,9 +64,10 @@ WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 			-Wno-trigraphs
 
 KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
-		  -nostdlib -fno-common -masm=intel -mno-red-zone -fno-omit-frame-pointer \
-		  -fwrapv -fno-strict-aliasing -fstrict-volatile-bitfields \
-		  --sysroot $(SYSROOT) -I/usr/include/efi $(WARNINGS)
+		  -nostdlib -fno-common -masm=intel -mno-red-zone -mno-avx -mno-sse \
+		  -fno-omit-frame-pointer -fwrapv -fno-strict-aliasing \
+		  -fstrict-volatile-bitfields --sysroot $(SYSROOT) -I/usr/include/efi \
+		  $(WARNINGS)
 
 KERNEL_LDFLAGS := -T $(KERNEL_LDSCRIPT) -nostdlib
 
@@ -166,7 +167,7 @@ $(LIBC_BUILD_DIR)/%.o: $(LIBC_DIR)/%.asm | mkdirs
 
 # Programs
 $(PROGRAM_BUILD_DIR)/%: $(PROGRAM_DIR)/%.c libc | mkdirs
-	@$(CC) -O3 -march=native -masm=intel $< -o $@
+	@$(CC) -O3 -march=native -masm=intel -fno-strict-aliasing $< -o $@
 
 # Root filesystem
 $(BUILD_DIR)/root.img: $(SYSROOT) $(SYSROOT_CONTENTS) libc | mkdirs
