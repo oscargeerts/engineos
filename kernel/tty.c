@@ -3,151 +3,99 @@
 
 #include "tty.h"
 #include "debug.h"
-#include "device.h"
 #include "display.h"
 #include "kernel.h"
 #include "macros.h"
 #include "memory.h"
 #include "panic.h"
 
-static __attribute__((section("dev_tty_rodata"))) tty_mode_t mode;
-static __attribute__((section("dev_tty_data"))) tty_cursor_t cursor;
-static __attribute__((section("dev_tty_data"))) char frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
+#include "../arch/x86/asm.h"
 
-extern char __start_dev_tty_text, __stop_dev_tty_text;
-extern char __start_dev_tty_data, __stop_dev_tty_data;
-extern char __start_dev_tty_rodata, __stop_dev_tty_rodata;
-extern char __start_dev_tty_bss, __stop_dev_tty_bss;
-
-static dev_section_t sections[TTY_NUM_DEVICE_SECTIONS];
+tty_mode_t tty_mode;
+static tty_cursor_t tty_cursor;
+static char frame_contents[TTY_MAX_COLS * TTY_MAX_ROWS];
 
 const char font_buf[] = {
 #embed "../root/font/inconsolata.bin"
 };
-font_t* const font = (font_t*)font_buf;
-
-__attribute__((section("dev_tty_data"))) tty_t tty = {
-    .font = (font_t*)font_buf,
-    .mode = &mode,
-    .display = &display,
-
-    .frame_contents = frame_contents,
-    .cursor = &cursor,
-
-    .clear = tty_clear,
-    .scroll = tty_scroll,
-
-    .get_pos_fb_offset = tty_get_pos_fb_offset,
-    .putc_at_pos = tty_putc_at_pos,
-    .set_cursor_draw_pos = tty_set_cursor_draw_pos,
-
-    .toggle_cursor = tty_toggle_cursor,
-    .enable_cursor = tty_enable_cursor,
-    .disable_cursor = tty_disable_cursor
-};
+const font_t* const font = (font_t*)font_buf;
 
 void tty_initialise() {
-    mode = (tty_mode_t){
-        .cols = (boot_info->gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / tty.font->glyph_width,
-        .rows = (boot_info->gop_mode->Info->VerticalResolution - 2*TTY_PADDING) / tty.font->glyph_height,
+    tty_mode = (tty_mode_t){
+        .cols = (boot_info->gop_mode->Info->HorizontalResolution - 2*TTY_PADDING) / font->glyph_width,
+        .rows = (boot_info->gop_mode->Info->VerticalResolution - 2*TTY_PADDING) / font->glyph_height,
     };
 
     kernel_log("TTY: Initialised with dimensions %dx%d characters (Font size %dx%d px)",
-            tty.mode->cols, tty.mode->rows, tty.font->glyph_width, tty.font->glyph_height);
+            tty_mode.cols, tty_mode.rows, font->glyph_width, font->glyph_height);
 }
 
-tty_t* map_dev_tty(display_t* dp) {
-    sections[0] = (dev_section_t){
-        .base = get_paddr_kernel(&__start_dev_tty_text),
-        .size = (size_t)&__stop_dev_tty_text - (size_t)&__start_dev_tty_text,
-        .flags = (pt_entry_t){.p = 1, .us = 1},
-    };
-    sections[1] = (dev_section_t){
-        .base = get_paddr_kernel(&__start_dev_tty_data),
-        .size = (size_t)&__stop_dev_tty_data - (size_t)&__start_dev_tty_data,
-        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
-    };
-    sections[2] = (dev_section_t){
-        .base = get_paddr_kernel(&__start_dev_tty_rodata),
-        .size = (size_t)&__stop_dev_tty_rodata - (size_t)&__start_dev_tty_rodata,
-        .flags = (pt_entry_t){.p = 1, .us = 1},
-    };
-    sections[3] = (dev_section_t){
-        .base = get_paddr_kernel(&__start_dev_tty_rodata),
-        .size = (size_t)&__stop_dev_tty_rodata - (size_t)&__start_dev_tty_rodata,
-        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
-    };
-
-    tty.display = dp;
-    return (tty_t*)map_device(sections, TTY_NUM_DEVICE_SECTIONS, (void**)&tty, sizeof(tty));
+void tty_clear() {
+    display.fb_memset_non_temporal(framebuffer, 0, *display.framebuffer_size);
+    memset(frame_contents, 0, tty_mode.cols*tty_mode.rows);
 }
 
-void unmap_dev_tty(tty_t* t) {
-    return unmap_device((void**)t, sizeof(tty_t), sections, TTY_NUM_DEVICE_SECTIONS);
-}
-
-void __attribute__((section("dev_tty_text"))) tty_clear(tty_t* this, uint32_t* fb) {
-    this->display->fb_memset_non_temporal(fb, 0, *this->display->framebuffer_size);
-    memset(this->frame_contents, 0, this->mode->cols*this->mode->rows);
-}
-
-void __attribute__((section("dev_tty_text"))) tty_scroll(tty_t* this, uint32_t* fb) {
-    char* new_frame_contents = this->frame_contents + this->mode->cols;
+void tty_scroll() {
+    char* new_frame_contents = frame_contents + tty_mode.cols;
 
     // memmove() can't be used here; reading from framebuffer is extremely slow.
-    for (size_t i = 0; i < this->mode->rows; i++) {
-        for (size_t j = 0; j < this->mode->cols; j++) {
-            if (new_frame_contents[this->mode->cols * i + j] == '\0') new_frame_contents[this->mode->cols * i + j] = ' ';
-            this->putc_at_pos(this, fb, new_frame_contents[this->mode->cols * i + j], j, i);
+    for (size_t i = 0; i < tty_mode.rows; i++) {
+        for (size_t j = 0; j < tty_mode.cols; j++) {
+            if (new_frame_contents[tty_mode.cols * i + j] == '\0') new_frame_contents[tty_mode.cols * i + j] = ' ';
+            tty_putc_at_pos(new_frame_contents[tty_mode.cols * i + j], j, i);
         }
     }
 }
 
-size_t __attribute__((section("dev_tty_text"))) tty_get_pos_fb_offset(tty_t* this, size_t x, size_t y) {
-    size_t px = TTY_PADDING + x * this->font->glyph_width;
-    size_t py = TTY_PADDING + y * this->font->glyph_height;
+size_t tty_get_pos_fb_offset(size_t x, size_t y) {
+    size_t px = TTY_PADDING + x * font->glyph_width;
+    size_t py = TTY_PADDING + y * font->glyph_height;
 
-    return this->display->video_mode->stride*py + px;
+    return display.video_mode->stride*py + px;
 }
 
-void __attribute__((section("dev_tty_text"))) tty_putc_at_pos(tty_t* this, uint32_t* fb, char chr, size_t x, size_t y) {
+void tty_putc_at_pos(char chr, size_t x, size_t y) {
     if (!is_printable_char(chr)) return;
 
-    if (this->frame_contents[y * this->mode->cols + x] == chr) return;
-    this->frame_contents[y * this->mode->cols + x] = chr;
+    if (frame_contents[y * tty_mode.cols + x] == chr) return;
+    frame_contents[y * tty_mode.cols + x] = chr;
 
-    size_t fb_offset = this->get_pos_fb_offset(this, x, y);
-    size_t font_offset = (chr-32) * this->font->glyph_width;
-    size_t font_image_width = NUM_PRINT_CHARS * this->font->glyph_width;
+    size_t fb_offset = tty_get_pos_fb_offset(x, y);
+    size_t font_offset = (chr-32) * font->glyph_width;
+    size_t font_image_width = NUM_PRINT_CHARS * font->glyph_width;
 
-    for (size_t i = 0; i < this->font->glyph_height; i++) {
-        for (size_t j = 0; j < this->font->glyph_width; j++) {
-            fb[fb_offset + this->display->video_mode->stride * i + j] = this->font->font_data[font_image_width * i + font_offset + j];
+    for (size_t i = 0; i < font->glyph_height; i++) {
+        for (size_t j = 0; j < font->glyph_width; j++) {
+            uint32_t* addr = &framebuffer[fb_offset + display.video_mode->stride * i + j];
+            uint32_t pixel = font->font_data[font_image_width * i + font_offset + j];
+            movnti(addr, pixel);
         }
     }
 }
 
-void __attribute__((section("dev_tty_text"))) tty_set_cursor_draw_pos(tty_t* this, size_t x, size_t y) {
-    this->cursor->x = x;
-    this->cursor->y = y;
+void tty_set_cursor_draw_pos(size_t x, size_t y) {
+    tty_cursor.x = x;
+    tty_cursor.y = y;
 }
 
-void __attribute__((section("dev_tty_text"))) tty_toggle_cursor(tty_t* this, uint32_t* fb) {
-    uint64_t fb_offset = this->get_pos_fb_offset(this, this->cursor->x, this->cursor->y);
+void tty_toggle_cursor() {
+    uint64_t fb_offset = tty_get_pos_fb_offset(tty_cursor.x, tty_cursor.y);
 
-    for (size_t i = this->font->glyph_height - TTY_CURSOR_HEIGHT; i < this->font->glyph_height; i++) {
-        for (size_t j = 0; j < this->font->glyph_width; j++) {
-            fb[this->display->video_mode->stride * i + fb_offset + j] = ~fb[this->display->video_mode->stride * i + fb_offset + j];
+    for (size_t i = font->glyph_height - TTY_CURSOR_HEIGHT; i < font->glyph_height; i++) {
+        for (size_t j = 0; j < font->glyph_width; j++) {
+            uint32_t* addr = &framebuffer[display.video_mode->stride * i + fb_offset + j];
+            uint32_t pixel = ~framebuffer[display.video_mode->stride * i + fb_offset + j];
+            movnti(addr, pixel);
         }
     }
 
-    this->cursor->lit ^= 1;
+    tty_cursor.lit ^= 1;
 }
 
-void __attribute__((section("dev_tty_text"))) tty_enable_cursor(tty_t* this, uint32_t* fb) {
-    if (!this->cursor->lit) this->toggle_cursor(this, fb);
+void tty_enable_cursor() {
+    if (!tty_cursor.lit) tty_toggle_cursor();
 }
 
-void __attribute__((section("dev_tty_text"))) tty_disable_cursor(tty_t* this, uint32_t* fb) {
-    if (this->cursor->lit) this->toggle_cursor(this, fb);
+void tty_disable_cursor() {
+    if (tty_cursor.lit) tty_toggle_cursor();
 }

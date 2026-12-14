@@ -88,6 +88,9 @@ size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t 
         case SYS_ALLOC_PAGES: return sys_alloc_pages(rdi);
         case SYS_FREE_PAGES: return sys_free_pages((void*)rdi, rsi);
         case SYS_RDMSR: return sys_rdmsr(rdi);
+
+        case SYS_NOP: return 0;
+        case SYS_DEBUG: return sys_debug((char*)rdi, rsi);
     }
 
     (void)r10;
@@ -124,9 +127,9 @@ size_t sys_map_device(size_t device_id, void* args) {
     switch (device_id) {
         case DEVICE_ID_KEYBOARD: return (size_t)map_dev_keyboard();
         case DEVICE_ID_DISPLAY: return (size_t)map_dev_display();
-        case DEVICE_ID_TTY: return (size_t)map_dev_tty(args);
     }
 
+    (void)args;
     kernel_log("SYSCALL: Cannot map invalid device with ID %d.", device_id);
     return -1ULL;
 }
@@ -137,7 +140,6 @@ size_t sys_unmap_device(size_t device_id, void** device) {
     switch (device_id) {
         case DEVICE_ID_KEYBOARD: unmap_dev_keyboard((keyboard_t*)device); break;
         case DEVICE_ID_DISPLAY: unmap_dev_display((display_t*)device); break;
-        case DEVICE_ID_TTY: unmap_dev_tty((tty_t*)device); break;
     }
 
     return 0;
@@ -167,4 +169,15 @@ size_t sys_free_pages(void* base, size_t n) {
 size_t sys_rdmsr(uint32_t msr) {
     // Completely insecure; TODO only allow MSRs granted by some sort of process capability
     return rdmsr(msr);
+}
+
+size_t sys_debug(char* str, size_t n) {
+    static thread_local char buf[MAX_PRINTF_LEN + 1];
+
+    size_t len = min(n, MAX_PRINTF_LEN);
+    memcpy(buf, str, len);
+    buf[len] = '\0';
+
+    kernel_log("P%d: %s", curr_proc->pid, buf);
+    return 0;
 }

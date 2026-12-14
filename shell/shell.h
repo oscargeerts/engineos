@@ -3,8 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../kernel/tty.h"
-
 #define CURSOR_BLINK_DURATION_MS 400
 
 #define MAX_CMD_LEN 256

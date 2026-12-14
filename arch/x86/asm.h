@@ -212,3 +212,7 @@ static inline uint64_t vmcall(uint64_t rax, uint64_t rbx, uint64_t rcx, uint64_t
     );
     return rax;
 }
+
+static inline void movnti(uint32_t* dst, uint32_t val) {
+    __asm__ volatile("movnti dword ptr [%0], %1" :: "D"(dst), "S"(val));
+}

@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// ABI
 #define SYS_EXEC 0
 #define SYS_EXIT 1
 #define SYS_PRINT 2
@@ -15,9 +16,12 @@
 #define SYS_FREE_PAGES 9
 #define SYS_RDMSR 10
 
+// Debugging
+#define SYS_NOP -1ull
+#define SYS_DEBUG -2ull
+
 #define DEVICE_ID_KEYBOARD 0
 #define DEVICE_ID_DISPLAY 1
-#define DEVICE_ID_TTY 2
 
 #define MSR_HV_X64_TSC_FREQUENCY 0x40000022
 

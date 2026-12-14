@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdarg.h>
 
-#define MAX_PRINTF_LEN 4096
+#define MAX_PRINTF_LEN 0x1000ull
 #define U64_MAX_HEX_DIGITS 18
 #define U64_MAX_DECIMAL_DIGITS 20
 

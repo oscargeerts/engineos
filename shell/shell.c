@@ -67,7 +67,7 @@ static volatile uint8_t sh_cmd_ready = 0;
 static void sh_key_update(uint8_t key) {
     if (key == KEY_NONE) return;
 
-    tty.disable_cursor(&tty, framebuffer);
+    tty_disable_cursor();
 
     if (key_get_char(&keyboard, key) == '\0') {sh_handle_control_keys(key); goto done;}
 
@@ -82,7 +82,7 @@ static void sh_key_update(uint8_t key) {
     cursor_idx++;
 done:
     sh_draw_frame();
-    tty.enable_cursor(&tty, framebuffer);
+    tty_enable_cursor();
 }
 
 static void sh_handle_control_keys(uint8_t key) {
@@ -231,12 +231,12 @@ void sh_printf_no_draw(const char* fmt, ...) {
 static size_t sh_find_frame_idx() {
     size_t num_newlines = 0;
     size_t idx;
-    for (idx = cursor_idx; idx > 0 && num_newlines < tty.mode->rows + scroll_lines; idx--) {
+    for (idx = cursor_idx; idx > 0 && num_newlines < tty_mode.rows + scroll_lines; idx--) {
         if (vterm_buf[idx] == '\n') num_newlines++;
     }
 
     // Place idx at leftmost corner of frame i.e. after the final newline found (unless idx == 0)
-    if (num_newlines == tty.mode->rows + scroll_lines) idx += 2;
+    if (num_newlines == tty_mode.rows + scroll_lines) idx += 2;
 
     return idx;
 }
@@ -245,29 +245,29 @@ static void sh_draw_frame() {
     size_t idx = sh_find_frame_idx();
     size_t cursor_x = 0, cursor_y = 0, y;
 
-    for (y = 0; y < tty.mode->rows && vterm_buf[idx] != '\0'; y++, idx++) {
+    for (y = 0; y < tty_mode.rows && vterm_buf[idx] != '\0'; y++, idx++) {
         size_t x;
-        for (x = 0; x < tty.mode->cols && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
-            tty.putc_at_pos(&tty, framebuffer, vterm_buf[idx], x, y);
+        for (x = 0; x < tty_mode.cols && vterm_buf[idx] != '\0' && vterm_buf[idx] != '\n'; x++, idx++) {
+            tty_putc_at_pos(vterm_buf[idx], x, y);
             if (idx < cursor_idx) cursor_x = x + 1;
         }
-        for (; x < tty.mode->cols; x++) {
-            tty.putc_at_pos(&tty, framebuffer, ' ', x, y);
+        for (; x < tty_mode.cols; x++) {
+            tty_putc_at_pos(' ', x, y);
         }
         cursor_y = y;
     }
-    for (; y < tty.mode->rows; y++) {
-        for (size_t x = 0; x < tty.mode->cols; x++) {
-            tty.putc_at_pos(&tty, framebuffer, ' ', x, y);
+    for (; y < tty_mode.rows; y++) {
+        for (size_t x = 0; x < tty_mode.cols; x++) {
+            tty_putc_at_pos(' ', x, y);
         }
     }
 
-    if (cursor_x == tty.mode->cols) {
+    if (cursor_x == tty_mode.cols) {
         cursor_x = 0;
         cursor_y++;
     }
 
-    tty.set_cursor_draw_pos(&tty, cursor_x, cursor_y);
+    tty_set_cursor_draw_pos(cursor_x, cursor_y);
 }
 
 static void sh_handle_key_presses() {
@@ -314,9 +314,9 @@ static void sh_recieve_input() {
         if (system_clock_ms() < last_blink_ms + CURSOR_BLINK_DURATION_MS) continue;
 
         last_blink_ms = system_clock_ms();
-        tty.toggle_cursor(&tty, framebuffer);
+        tty_toggle_cursor();
     }
-    tty_disable_cursor(&tty, framebuffer);
+    tty_disable_cursor();
 }
 
 static int sh_exit() {
@@ -325,7 +325,7 @@ static int sh_exit() {
 }
 
 static void sh_clear() {
-    tty.clear(&tty, framebuffer);
+    tty_clear();
     memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);
     cursor_idx = 0;
 }
@@ -422,7 +422,7 @@ int sh_main(void*) {
     kernel_log("Shell: Exiting.");
 
     keyboard_halt_input();
-    tty.clear(&tty, framebuffer);
+    tty_clear();
 
     shutdown();
 }
