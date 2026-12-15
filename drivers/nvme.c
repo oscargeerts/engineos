@@ -224,11 +224,11 @@ int nvme_initialise(void* pcie_base) {
         nvme_drives[drive_id++] = drive;
     }
 
-    pci_bar_info_t nvme_base_bar = {.size = NVME_BAR_SIZE, .is_64bit = 1};
-    PCI_map_device_bars(pcie_base, &nvme_base_bar, 1);
+    drive->base_bar = (pci_bar_info_t){.size = NVME_BAR_SIZE, .is_64bit = 1};
+    PCI_map_device_bars(pcie_base, &drive->base_bar, 1);
 
     drive->pcie_base = pcie_base;
-    drive->nvme_regs = get_vaddr_mmio(nvme_base_bar.base);
+    drive->nvme_regs = get_vaddr_mmio(drive->base_bar.base);
     drive->nvme_doorbells = (void*)drive->nvme_regs + NVME_DB_OFFSET;
 
     drive->queue_id = 1;

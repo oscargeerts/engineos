@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "../kernel/pci.h"
 #include "../kernel/macros.h"
 
 #include "../arch/x86/pmm.h"
@@ -295,6 +296,8 @@ typedef struct {
     size_t id;
 
     void* pcie_base;
+
+    pci_bar_info_t base_bar;
 
     volatile nvme_regs_t* nvme_regs;
     volatile nvme_doorbell_t* nvme_doorbells;

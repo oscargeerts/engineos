@@ -21,7 +21,7 @@ void efi_set_control_registers() {
     cr0_t cr0 = {.pe = 1, .mp = 1, .et = 1, .ne = 1, .wp = 1, .pg = 1};
     set_reg(cr0, cr0.raw);
 
-    cr4_t cr4 = {.de = 1, .pae = 1, .mce = 1, .pge = 1, .osfxsr = 1, .osxmmexcpt = 1, .fsgsbase = 1, .pcide = 1, .osxsave = 1};
+    cr4_t cr4 = {.de = 1, .pae = 1, .mce = 1, .pge = 1, .osfxsr = 1, .osxmmexcpt = 1, .fsgsbase = 1, .pcide = 1, .osxsave = 1, .smep = 1, .smap = 1};
     set_reg(cr4, cr4.raw);
 
     efer_t efer = {.sce = 1, .lme = 1, .lma = 1, .nxe = 1};
@@ -32,6 +32,9 @@ void efi_set_control_registers() {
 
     xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
     xsetbv(0, xcr0.raw);
+
+    disable_interrupts();
+    disable_user_mem_access();
 }
 
 size_t TSC_get_frequency() {

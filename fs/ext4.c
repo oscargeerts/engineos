@@ -223,13 +223,14 @@ FILE* ext4_read_file(const char* path) {
 }
 
 int ext4_list_directory_contents(const char* path) {
+    static thread_local char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
+
     errorif(!ext4_is_directory(path), return -1, "EXT4: Error: cannot list contents of non-directory \"%s\"", path);
 
     FILE* dir = ext4_read_file(path);
     errorif(file_is_invalid(dir), return -1, "EXT4: Could not read directory \"%s\"", path);
 
     ext4_file_t* directory = (void*)dir->buf;
-    char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
     while (directory->inode != 0) {
         memset(filename_buf, 0, EXT4_MAX_FILENAME_LEN + 1);
         memcpy(filename_buf, directory + 1, directory->name_len);

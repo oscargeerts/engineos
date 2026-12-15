@@ -14,6 +14,7 @@
 #include "../../kernel/panic.h"
 
 #include "../../shell/shell.h"
+#include "x86_64/efibind.h"
 
 #define VMM_trace_log(fmt, ...) do { \
     if (VMM_TRACE) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
@@ -28,13 +29,20 @@ static volatile bool page_table_lock = 0;
 
 void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stack_frame_t* stack_frame, uint64_t err_raw) {
     (void)stack_frame;
-    pf_err_code_t err = {err_raw};
 
+    pf_err_code_t err = {err_raw};
     vaddr_t vaddr = {get_reg(cr2)};
 
     if (err.user) {
         sh_printf("Killed.  Memory access violation at %x.\n", vaddr);
-        kernel_log("Process %d killed due to memory access violation at %x.", curr_proc->pid, vaddr);
+        kernel_log("VMM: Process %d killed due to memory access violation at %x.", curr_proc->pid, vaddr);
+        sys_exit(-1);
+    }
+
+    if (vaddr.raw < VMM_PHYS_MEM_BASE) {
+        const char* violation = err.instruction_fetch ? "SMEP" : "SMAP";
+        sh_printf("Killed.  %s violation at %x.\n", violation, vaddr);
+        kernel_log("VMM: Process %d killed due to %s violation at %x.", curr_proc->pid, violation, vaddr);
         sys_exit(-1);
     }
 
@@ -101,9 +109,9 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t base) {
     kernel_log("VMM: Mapping physical memory starting at %x", base);
 
     // Direct-map physical memory via 1GB pages
-    pml4t[base.pml4] = (pt_entry_t){.addr = get_paddr_kernel((void*)pdpt) >> 12, .p = 1, .rw = 1};
+    pml4t[base.pml4] = (pt_entry_t){.addr = get_paddr_kernel((void*)pdpt) >> 12, .p = 1, .rw = 1, .xd = 1};
     for (size_t i = 0; i <= PMM_state.total_frames >> 18; i++) {
-        pdpt[i] = (pt_entry_t){.addr = i << 18, .p = 1, .rw = 1, .ps = 1};
+        pdpt[i] = (pt_entry_t){.addr = i << 18, .p = 1, .rw = 1, .ps = 1, .xd = 1};
     }
 }
 

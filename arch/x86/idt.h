@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "registers.h"
+
 #define IDT_MAX_INTERRUPTS 0x100
 #define IDT_ALIGNMENT 0x10
 
@@ -20,7 +22,10 @@
 
 typedef struct {
     uint64_t rip;
-    uint64_t cs;
+
+    segment_selector_t cs;
+    uint64_t:48;
+
     uint64_t rflags;
     uint64_t rsp;
     uint64_t ss;

@@ -47,7 +47,7 @@ void __attribute__((noreturn)) ap_start() {
     cr0_t cr0 = {.pe = 1, .mp = 1, .et = 1, .ne = 1, .wp = 1, .pg = 1};
     set_reg(cr0, cr0.raw);
 
-    cr4_t cr4 = {.de = 1, .pae = 1, .mce = 1, .pge = 1, .osfxsr = 1, .osxmmexcpt = 1, .fsgsbase = 1, .pcide = 1, .osxsave = 1};
+    cr4_t cr4 = {.de = 1, .pae = 1, .mce = 1, .pge = 1, .osfxsr = 1, .osxmmexcpt = 1, .fsgsbase = 1, .pcide = 1, .osxsave = 1, .smep = 1, .smap = 1};
     set_reg(cr4, cr4.raw);
 
     efer_t efer = {.sce = 1, .lme = 1, .lma = 1, .nxe = 1};
@@ -58,6 +58,9 @@ void __attribute__((noreturn)) ap_start() {
 
     xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
     xsetbv(0, xcr0.raw);
+
+    disable_interrupts();
+    disable_user_mem_access();
 
     set_reg(cr3, kernel_cr3);
     lidt(kernel_idtr);
@@ -74,7 +77,7 @@ void __attribute__((noreturn)) ap_start() {
 
     wrmsr(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
     wrmsr(MSR_IA32_LSTAR, (size_t)syscall_entry);
-    wrmsr(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
+    wrmsr(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1, .ac = 1}.raw);
 
     wrmsr(MSR_LAPIC_BASE, rdmsr(MSR_LAPIC_BASE) | X2APIC_ENABLED);
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));

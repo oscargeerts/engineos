@@ -14,7 +14,7 @@ void* nv_bar0_addr;
 int nv_initialise(void* pcie_base) {
     kernel_log("NVIDIA: Initialising.");
 
-    pci_bar_info_t nv_base_bars[PCI_MAX_BARS];
+    static pci_bar_info_t nv_base_bars[PCI_MAX_BARS];
     nv_base_bars[0] = (pci_bar_info_t){.is_64bit = 0, .size = TU102_BAR0_SIZE};
     nv_base_bars[1] = (pci_bar_info_t){.is_64bit = 1, .size = TU102_BAR12_SIZE};
     nv_base_bars[3] = (pci_bar_info_t){.is_64bit = 1, .size = TU102_BAR34_SIZE};

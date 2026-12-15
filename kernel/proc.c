@@ -27,7 +27,7 @@ static char** proc_populate_argv(pcb_t* pcb, int argc, char** argv);
 static size_t proc_spawn(pcb_t* new);
 
 static pcb_t kernel_proc;
-pcb_t* curr_proc = &kernel_proc;
+thread_local pcb_t* curr_proc = &kernel_proc;
 
 static pid_t next_free_pid = 1;
 
@@ -36,7 +36,7 @@ void proc_initialise() {
 
     wrmsr(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
     wrmsr(MSR_IA32_LSTAR, (size_t)syscall_entry);
-    wrmsr(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1}.raw);
+    wrmsr(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1, .ac = 1}.raw);
 
     kernel_proc.xsaves_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
     memset(kernel_proc.xsaves_buf, 0, PAGE_SIZE_4KB);

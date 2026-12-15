@@ -52,7 +52,7 @@ struct __attribute__((aligned(32))) pcb {
     void* xsaves_buf;
 };
 
-extern pcb_t* curr_proc;
+extern thread_local pcb_t* curr_proc;
 
 void proc_initialise();
 

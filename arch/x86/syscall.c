@@ -102,7 +102,10 @@ size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t 
 }
 
 size_t sys_exec(const char* path, int argc, char** argv) {
-    return proc_exec(path, argc, argv);
+    enable_user_mem_access();
+    size_t ret = proc_exec(path, argc, argv);
+    disable_user_mem_access();
+    return ret;
 }
 
 size_t __attribute__((naked)) sys_exit(size_t) {
@@ -113,7 +116,9 @@ size_t sys_print(size_t location, char* str) {
     errorif(str == NULL, return -1, "PRINT: Invalid string pointer");
 
     (void)location;
+    enable_user_mem_access();
     sh_printf("%s", str);
+    disable_user_mem_access();
 
     return 0;
 }
@@ -146,14 +151,20 @@ size_t sys_unmap_device(size_t device_id, void** device) {
 }
 
 size_t sys_fopen(const char* path) {
+    enable_user_mem_access();
+
     kernel_log("SYSCALL: Attempting to open file %s", path);
     FILE* file = ext4_read_file(path);
     errorif(file == NULL, return (size_t)NULL, "SYSCALL: Could not open file %s.", path);
+
+    disable_user_mem_access();
     return (size_t)file;
 }
 
 size_t sys_fclose(FILE* file) {
+    enable_user_mem_access();
     ext4_close_file(file);
+    disable_user_mem_access();
     return 0;
 }
 
@@ -167,7 +178,8 @@ size_t sys_free_pages(void* base, size_t n) {
 }
 
 size_t sys_rdmsr(uint32_t msr) {
-    // Completely insecure; TODO only allow MSRs granted by some sort of process capability
+    // TODO: Replace with some sort of capability mechanism
+    if (msr != MSR_HV_X64_TSC_FREQUENCY) return 0;
     return rdmsr(msr);
 }
 
@@ -175,7 +187,9 @@ size_t sys_debug(char* str, size_t n) {
     static thread_local char buf[MAX_PRINTF_LEN + 1];
 
     size_t len = min(n, MAX_PRINTF_LEN);
+    enable_user_mem_access();
     memcpy(buf, str, len);
+    disable_user_mem_access();
     buf[len] = '\0';
 
     kernel_log("P%d: %s", curr_proc->pid, buf);

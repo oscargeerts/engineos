@@ -331,6 +331,8 @@ static void sh_clear() {
 }
 
 static int sh_execute_command(char* cmd, int argc, char** argv) {
+    static thread_local char path_buf[EXT4_MAX_PATH_LEN];
+
     if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "q") == 0) return sh_exit();
     if (strcmp(cmd, "reboot") == 0) sys_reboot();
     if (strcmp(cmd, "c") == 0) {sh_clear(); return 0;}
@@ -346,7 +348,6 @@ static int sh_execute_command(char* cmd, int argc, char** argv) {
     if (strcmp(cmd, "cmp") == 0) return sh_cmp(argc, argv);
     if (strcmp(cmd, "pciprobe") == 0) return sh_pciprobe(argc, argv);
 
-    char path_buf[MAX_CMD_LEN];
     strcpy(path_buf, "/bin/");
     strcat(path_buf, cmd);
 
@@ -354,12 +355,12 @@ static int sh_execute_command(char* cmd, int argc, char** argv) {
 }
 
 static void sh_process_command(char* cmd) {
+    static thread_local char cmd_buf[MAX_CMD_LEN + 1];
+    static thread_local char* argv[MAX_ARGS + 1];
+
     kernel_log("Shell: Recieved command \"%s\".", cmd);
 
-    char cmd_buf[MAX_CMD_LEN + 1];
     memset(cmd_buf, 0, MAX_CMD_LEN + 1);
-
-    char* argv[MAX_ARGS + 1];
     memset(argv, 0, (MAX_ARGS + 1) * sizeof(char*));
 
     if (*cmd == '\0') {sh_printf("\n"); return;}

@@ -58,16 +58,16 @@ UEFI_LD := x86_64-w64-mingw32-ld
 WARNINGS := -Werror -fmax-errors=0 -Wno-fatal-errors \
 			-Wall -Wextra -Wshadow -Wcast-align -Wwrite-strings \
 			-Wmissing-prototypes -Wmissing-declarations -Wredundant-decls \
-			-Wnested-externs -Winline -Wno-long-long -Wstrict-prototypes \
-			-Wno-unused-function -Wno-pointer-arith -Wno-implicit-fallthrough \
-			-Wno-multichar -Wno-empty-body -Wno-dangling-else -Wno-inline \
-			-Wno-trigraphs
+			-Wnested-externs -Winline -Wstack-usage=256 \
+			-Wno-long-long -Wstrict-prototypes -Wno-unused-function \
+			-Wno-pointer-arith -Wno-implicit-fallthrough -Wno-multichar \
+			-Wno-empty-body -Wno-dangling-else -Wno-inline -Wno-trigraphs
 
 KERNEL_CFLAGS := -O3 -march=native -ggdb3 -ffreestanding -mcmodel=kernel \
 		  -nostdlib -fno-common -masm=intel -mno-red-zone -mno-avx -mno-sse \
 		  -fno-omit-frame-pointer -fwrapv -fno-strict-aliasing \
-		  -fstrict-volatile-bitfields --sysroot $(SYSROOT) -I/usr/include/efi \
-		  $(WARNINGS)
+		  -fstrict-volatile-bitfields --sysroot $(SYSROOT) \
+		  -I/usr/include/efi $(WARNINGS)
 
 KERNEL_LDFLAGS := -T $(KERNEL_LDSCRIPT) -nostdlib
 

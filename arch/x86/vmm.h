@@ -165,6 +165,5 @@ __attribute__((alloc_size(1, 2), alloc_align(2))) void* VMM_alloc_pages_kernelmo
 void VMM_free_pages_kernelmode(vaddr_t base, size_t n);
 void* VMM_alloc_pages_usermode(size_t n);
 void VMM_free_pages_usermode(vaddr_t base, size_t n);
-__attribute__((alloc_size(1, 2), alloc_align(2)))
-void* VMM_alloc_pages_mmio(size_t n, page_size_t size);
+__attribute__((alloc_size(1, 2), alloc_align(2))) void* VMM_alloc_pages_mmio(size_t n, page_size_t size);
 void VMM_free_pages_mmio(vaddr_t base, size_t n);

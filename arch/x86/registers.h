@@ -77,6 +77,15 @@ typedef union {
 } rflags_t;
 
 typedef union {
+    uint16_t raw;
+    struct {
+        uint16_t rpl:2;
+        uint16_t ti:1;
+        uint16_t index:13;
+    };
+} segment_selector_t;
+
+typedef union {
     uint64_t raw;
     struct {
         uint64_t pe:1;
@@ -122,7 +131,7 @@ typedef union {
         uint64_t:1;
         uint64_t smep:1;
         uint64_t smap:1;
-        uint64_t pxe:1;
+        uint64_t pke:1;
         uint64_t cet:1;
         uint64_t pks:1;
         uint64_t:39;
