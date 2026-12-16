@@ -13,6 +13,7 @@
 #include "../../kernel/display.h"
 #include "../../kernel/macros.h"
 #include "../../kernel/memory.h"
+#include "../../kernel/print.h"
 #include "../../kernel/proc.h"
 
 #include "../../drivers/ps2.h"
@@ -103,9 +104,11 @@ size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t 
 
 size_t sys_exec(const char* path, int argc, char** argv) {
     enable_user_mem_access();
-    size_t ret = proc_exec(path, argc, argv);
+    static thread_local char path_buf[EXT4_MAX_PATH_LEN + 1];
+    user_strncpy(path_buf, path, EXT4_MAX_PATH_LEN);
     disable_user_mem_access();
-    return ret;
+
+    return proc_exec(path_buf, argc, argv);
 }
 
 size_t __attribute__((naked)) sys_exit(size_t) {
@@ -114,12 +117,12 @@ size_t __attribute__((naked)) sys_exit(size_t) {
 
 size_t sys_print(size_t location, char* str) {
     errorif(str == NULL, return -1, "PRINT: Invalid string pointer");
+    static thread_local char buf[MAX_KERNEL_PRINTF_LEN + 1];
+    user_strncpy(buf, str, MAX_KERNEL_PRINTF_LEN);
+
+    sh_printf("%s", buf);
 
     (void)location;
-    enable_user_mem_access();
-    sh_printf("%s", str);
-    disable_user_mem_access();
-
     return 0;
 }
 
@@ -152,19 +155,32 @@ size_t sys_unmap_device(size_t device_id, void** device) {
 
 size_t sys_fopen(const char* path) {
     enable_user_mem_access();
-
-    kernel_log("SYSCALL: Attempting to open file %s", path);
-    FILE* file = ext4_read_file(path);
-    errorif(file == NULL, return (size_t)NULL, "SYSCALL: Could not open file %s.", path);
-
+    static thread_local char path_buf[EXT4_MAX_PATH_LEN + 1];
+    user_strncpy(path_buf, path, EXT4_MAX_PATH_LEN);
     disable_user_mem_access();
+
+    kernel_log("SYSCALL: Attempting to open file %s", path_buf);
+    FILE* kernel_file = ext4_read_file(path_buf);
+    errorif(kernel_file == NULL, return (size_t)NULL, "SYSCALL: Could not open file %s.", path_buf);
+
+    FILE* file = VMM_alloc_pages_usermode(num_pages(sizeof(FILE)));
+    void* buf = VMM_alloc_pages_usermode(kernel_file->pages);
+    user_memcpy(buf, kernel_file->buf, kernel_file->size);
+
+    enable_user_mem_access();
+    *file = (FILE){.buf = buf, .pages = kernel_file->pages, .size = kernel_file->size};
+    disable_user_mem_access();
+
+    ext4_close_file(kernel_file);
     return (size_t)file;
 }
 
 size_t sys_fclose(FILE* file) {
     enable_user_mem_access();
-    ext4_close_file(file);
+    VMM_free_pages_usermode(file->buf, file->pages);
     disable_user_mem_access();
+
+    VMM_free_pages_usermode(file, num_pages(sizeof(FILE)));
     return 0;
 }
 
@@ -184,13 +200,8 @@ size_t sys_rdmsr(uint32_t msr) {
 }
 
 size_t sys_debug(char* str, size_t n) {
-    static thread_local char buf[MAX_PRINTF_LEN + 1];
-
-    size_t len = min(n, MAX_PRINTF_LEN);
-    enable_user_mem_access();
-    memcpy(buf, str, len);
-    disable_user_mem_access();
-    buf[len] = '\0';
+    static thread_local char buf[MAX_KERNEL_PRINTF_LEN + 1];
+    user_memcpy(buf, str, min(n, MAX_KERNEL_PRINTF_LEN));
 
     kernel_log("P%d: %s", curr_proc->pid, buf);
     return 0;

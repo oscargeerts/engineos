@@ -47,8 +47,9 @@ size_t proc_exec(const char* path, int argc, char** argv) {
 
     pcb_t* new = proc_new_pcb(argc, argv);
 
-    new->entry = elf_load_file(new, path);
-    errorif(new->entry == NULL, proc_free_pcb(new); return SH_NOT_FOUND, "PROC: Could not execute %s.", path);
+    new->file = ext4_read_file(path);
+    errorif(new->file == NULL, proc_free_pcb(new); return SH_NOT_FOUND, "PROC: Could not execute %s.", path);
+    errorif(elf_check_header(new->file->buf) == -1, proc_free_pcb(new); return SH_NOT_FOUND, "PROC: Could not execute %s.", path);
 
     return proc_spawn(new);
 }
@@ -85,6 +86,7 @@ static pcb_t* proc_new_pcb(int argc, char** argv) {
 }
 
 static char** proc_populate_argv(pcb_t* pcb, int argc, char** argv) {
+    enable_user_mem_access();
     size_t argv_len = 0;
     for (int i = 0; i < argc; i++) {
         argv_len += strlen(argv[i]) + 1;
@@ -96,17 +98,19 @@ static char** proc_populate_argv(pcb_t* pcb, int argc, char** argv) {
         new_argv[i] = (void*)strcpy(curr, argv[i]) - pcb->proc_stack + (void*)PROC_STACK_BASE;
         curr += strlen(curr) + 1;
     }
+    disable_user_mem_access();
 
     return (void*)new_argv - pcb->proc_stack + (void*)PROC_STACK_BASE;
 }
 
 static void proc_free_pcb(pcb_t* pcb) {
-    VMM_free_pages_kernelmode(pcb->proc_code, num_pages(pcb->proc_code_size));
     VMM_free_pages_kernelmode(pcb->proc_stack, num_pages(pcb->proc_stack_size));
     VMM_free_pages_kernelmode(pcb->proc_kernel_stack, num_pages(pcb->proc_kernel_stack_size));
     VMM_free_pages_kernelmode(pcb->proc_allocations, num_pages(pcb->proc_allocations_size));
     VMM_free_pages_kernelmode(pcb->pml4t, 1);
     VMM_free_pages_kernelmode(pcb->xsaves_buf, 1);
+
+    ext4_close_file(pcb->file);
 
     VMM_free_pages_kernelmode(pcb, 1);
 }
@@ -141,10 +145,10 @@ static size_t proc_spawn(pcb_t* new) {
     set_reg(cr3, new->cr3);
     curr_proc = new;
 
-    paddr_t proc_paddr = get_paddr_direct(new->proc_code);
-    VMM_map_region(proc_paddr, new->proc_code_size, PROC_CODE_BASE - proc_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
+    new->entry = elf_load_program(new);
+
     paddr_t stack_paddr = get_paddr_direct(new->proc_stack);
-    VMM_map_region(stack_paddr, new->proc_stack_size, PROC_STACK_BASE - stack_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
+    VMM_map_region(stack_paddr, new->proc_stack_size, PROC_STACK_BASE - stack_paddr, (pt_entry_t){.p = 1, .rw = 1, .us = 1, .xd = 1});
 
     set_stack(align_down((size_t)new->argv, 0x10));
 

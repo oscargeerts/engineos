@@ -15,7 +15,7 @@ typedef struct {
     void* buf;
     size_t pages;
 
-    long size;
+    size_t size;
     long curr_pos;
 
     char eof;

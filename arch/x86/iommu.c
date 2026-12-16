@@ -13,7 +13,7 @@ static volatile vtd_regs_t* vtd_regs = NULL;
 
 static int vtd_parse_drhd(vtd_drhd_t* drhd) {
     vtd_regs = get_vaddr_mmio(drhd->base);
-    VMM_map_region(drhd->base, sizeof(vtd_regs_t), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
+    VMM_map_region(drhd->base, sizeof(vtd_regs_t), VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1, .xd = 1});
 
     vtd_dss_t* curr_dss = &drhd->dss_arr[0];
     void* drhd_end = (void*)drhd + drhd->length;

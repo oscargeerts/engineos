@@ -402,9 +402,9 @@ int sh_main(void*) {
     keyboard_request_input();
 #endif
 
-    vterm_buf = VMM_alloc_pages(num_pages(VTERM_BUF_SIZE + VTERM_PADDING), PAGE_SIZE_4KB);
+    vterm_buf = VMM_alloc_pages_kernelmode(num_pages(VTERM_BUF_SIZE + VTERM_PADDING), PAGE_SIZE_4KB);
     memset(vterm_buf, 0, VTERM_BUF_SIZE + VTERM_PADDING);
-    cmd_history = VMM_alloc_pages(num_pages(MAX_CMD_LEN * MAX_CMD_HISTORY), PAGE_SIZE_4KB);
+    cmd_history = VMM_alloc_pages_kernelmode(num_pages(MAX_CMD_LEN * MAX_CMD_HISTORY), PAGE_SIZE_4KB);
     memset(cmd_history, 0, MAX_CMD_LEN * MAX_CMD_HISTORY);
 
     sh_set_wd("/");

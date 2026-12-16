@@ -6,7 +6,7 @@
 
 #define U64_MAX_HEX_DIGITS 16
 
-#define MAX_KERNEL_PRINTF_LEN 0x1000
+#define MAX_KERNEL_PRINTF_LEN 0x1000ull
 
 void kp_set_pos(uint32_t x, uint32_t y);
 

@@ -5,6 +5,7 @@
 #include "debug.h"
 #include "display.h"
 
+#include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
 void* memset(void* s, int c, size_t n) {
@@ -48,7 +49,7 @@ void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
 }
 
 void* memmove(void* dst, const void* src, size_t n) {
-    if ((uint64_t)src == (uint64_t)dst) return dst;
+    if (src == dst) return dst;
     if (n == 0) return dst;
 
     if ((uint64_t)src > (uint64_t)dst) {
@@ -74,13 +75,23 @@ int memcmp(const void* s1, const void* s2, size_t n) {
 }
 
 size_t strlen(const char* str) {
-    uint64_t i;
+    size_t i;
     for (i = 0; str[i] != '\0'; i++);
+    return i;
+}
+
+size_t strnlen(const char* str, size_t n) {
+    size_t i;
+    for (i = 0; str[i] != '\0' && i < n; i++);
     return i;
 }
 
 char* strcpy(char* restrict dst, const char* restrict src) {
     return memcpy(dst, src, strlen(src) + 1);
+}
+
+char* strncpy(char* restrict dst, const char* restrict src, size_t n) {
+    return memcpy(dst, src, strnlen(src, n-1) + 1);
 }
 
 char* strmove(char* restrict dst, const char* restrict src) {
@@ -100,4 +111,25 @@ int strncmp(const char* s1, const char* s2, size_t n) {
 
 char* strcat(char* restrict s1, const char* restrict s2) {
     return strcpy(s1 + strlen(s1), s2) - strlen(s1);
+}
+
+void* user_memset(void* s, int c, size_t n) {
+    enable_user_mem_access();
+    void* ret = memset(s, c, n);
+    disable_user_mem_access();
+    return ret;
+}
+
+void* user_memcpy(void* restrict dst, const void* restrict src, size_t n) {
+    enable_user_mem_access();
+    void* ret = memcpy(dst, src, n);
+    disable_user_mem_access();
+    return ret;
+}
+
+void* user_strncpy(void* restrict dst, const void* restrict src, size_t n) {
+    enable_user_mem_access();
+    void* ret = strncpy(dst, src, n);
+    disable_user_mem_access();
+    return ret;
 }

@@ -14,7 +14,6 @@
 #include "../../kernel/panic.h"
 
 #include "../../shell/shell.h"
-#include "x86_64/efibind.h"
 
 #define VMM_trace_log(fmt, ...) do { \
     if (VMM_TRACE) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
@@ -39,7 +38,7 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
         sys_exit(-1);
     }
 
-    if (vaddr.raw < VMM_PHYS_MEM_BASE) {
+    if (err.present && vaddr.raw < VMM_PHYS_MEM_BASE) {
         const char* violation = err.instruction_fetch ? "SMEP" : "SMAP";
         sh_printf("Killed.  %s violation at %x.\n", violation, vaddr);
         kernel_log("VMM: Process %d killed due to %s violation at %x.", curr_proc->pid, violation, vaddr);
@@ -243,6 +242,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
             pt_entry_t* pdpt = get_vaddr(pml4t[curr.pml4].raw & PT_ENTRY_ADDR_MASK);
             if (pdpt == VADDR_NULL) pdpt = VMM_alloc_page_table(pml4t + curr.pml4, flags);
             pml4t[curr.pml4].raw |= flags.raw;
+            pml4t[curr.pml4].xd = 0;
             do {
                 if (!curr.pd && !curr.pt && curr.addr + PAGE_SIZE_1GB <= vlimit.addr) {
                     pdpt[curr.pdp].raw = (curr.raw - offset.raw) | flags.raw;
@@ -252,6 +252,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
                 pt_entry_t* pdt = get_vaddr(pdpt[curr.pdp].raw & PT_ENTRY_ADDR_MASK);
                 if (pdt == VADDR_NULL || pdpt[curr.pdp].ps) pdt = VMM_alloc_page_table(pdpt + curr.pdp, flags);
                 pdpt[curr.pdp].raw |= flags.raw;
+                pdpt[curr.pdp].xd = 0;
                 do {
                     if (!curr.pt && curr.addr + PAGE_SIZE_2MB <= vlimit.addr) {
                         pdt[curr.pd].raw = (curr.raw - offset.raw) | flags.raw;
@@ -261,6 +262,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
                     pt_entry_t* pt = get_vaddr(pdt[curr.pd].raw & PT_ENTRY_ADDR_MASK);
                     if (pt == VADDR_NULL || pdt[curr.pd].ps) pt = VMM_alloc_page_table(pdt + curr.pd, flags);
                     pdt[curr.pd].raw |= flags.raw;
+                    pdt[curr.pd].xd = 0;
                     do { // 4KB page
                         pt[curr.pt].raw = (curr.raw - offset.raw) | flags.raw;
                     } while (++curr.pt && curr.addr < vlimit.addr);
@@ -305,24 +307,13 @@ void VMM_unmap_region(vaddr_t vbase, size_t size) {
 }
 
 __attribute__((alloc_size(1, 2), alloc_align(2)))
-void* VMM_alloc_pages(size_t n, page_size_t size) {
-    if (curr_proc->pid) return VMM_alloc_pages_usermode(n * size / FRAME_SIZE);
-    return VMM_alloc_pages_kernelmode(n, size);
-}
-
-void VMM_free_pages(vaddr_t base, size_t n) {
-    if (curr_proc->pid) return VMM_free_pages_usermode(base, n * PAGE_SIZE_4KB / FRAME_SIZE);
-    return VMM_free_pages_kernelmode(base, n);
-}
-
-__attribute__((alloc_size(1, 2), alloc_align(2)))
 void* VMM_alloc_pages_kernelmode(size_t n, page_size_t size) {
     return get_vaddr(PMM_alloc_frames_aligned(num_frames(n*size), size));
 }
 
 void* VMM_alloc_pages_usermode(size_t n) {
     paddr_t base = PMM_alloc_frames(n);
-    VMM_map_region(base, n * FRAME_SIZE, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1});
+    VMM_map_region(base, n * FRAME_SIZE, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1, .xd = 1});
 
     proc_frame_allocation_t* alloc_table = curr_proc->proc_allocations;
     for (size_t i = 0; i < curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
@@ -359,7 +350,7 @@ void VMM_free_pages_usermode(vaddr_t base, size_t n) {
 __attribute__((alloc_size(1, 2), alloc_align(2)))
 void* VMM_alloc_pages_mmio(size_t n, page_size_t size) {
     paddr_t paddr = PMM_alloc_frames_aligned(num_frames(n*size), size);
-    VMM_map_region(paddr, n*size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1});
+    VMM_map_region(paddr, n*size, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1, .xd = 1});
     return get_vaddr_mmio(paddr);
 }
 

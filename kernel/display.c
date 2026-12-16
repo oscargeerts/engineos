@@ -50,7 +50,7 @@ void display_initialise() {
     // The framebuffer must be handled separately to other mappings as it's write-combining.
     // We use PAT[2] == PAT[0b010] for this, so need to set .pat1
     pt_entry_t* pdpt = (void*)(pml4t[fb_base.pml4].raw & PT_ENTRY_ADDR_MASK);
-    pdpt[fb_base.pdp] = (pt_entry_t){.addr = fb_paddr >> 12, .p = 1, .rw = 1, .pat1 = 1, .g = 1, .ps = 1};
+    pdpt[fb_base.pdp] = (pt_entry_t){.addr = fb_paddr >> 12, .p = 1, .rw = 1, .pat1 = 1, .g = 1, .ps = 1, .xd = 1};
     framebuffer = fb_base.ptr;
 
 #if QEMU
@@ -68,11 +68,11 @@ display_t* map_dev_display() {
     sections[1] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_display_data),
         .size = (size_t)&__stop_dev_display_data - (size_t)&__start_dev_display_data,
-        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
+        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1, .xd = 1},
     };
 
     paddr_t fb_paddr = get_paddr(framebuffer);
-    VMM_map_region(fb_paddr, *display.framebuffer_size, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1, .pat1 = 1});
+    VMM_map_region(fb_paddr, *display.framebuffer_size, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1, .pat1 = 1, .xd = 1});
 
     return (display_t*)map_device(sections, DISPLAY_NUM_DEVICE_SECTIONS, (void**)&display, sizeof(display_t));
 }

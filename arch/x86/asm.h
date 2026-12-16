@@ -17,6 +17,7 @@
 #define enable_interrupts() __asm__ volatile("sti");
 #define disable_user_mem_access() __asm__ volatile("clac");
 #define enable_user_mem_access() __asm__ volatile("stac");
+
 #define pause() __asm__ volatile("pause" ::: "memory")
 #define sleep() __asm__ volatile("sti; hlt; nop"); // nop present so idle threads appear sleeping to GDB
 

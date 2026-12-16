@@ -175,12 +175,12 @@ keyboard_t* map_dev_keyboard() {
     sections[1] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_data),
         .size = (size_t)&__stop_dev_keyboard_data - (size_t)&__start_dev_keyboard_data,
-        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1},
+        .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1, .xd = 1},
     };
     sections[2] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_keyboard_rodata),
         .size = (size_t)&__stop_dev_keyboard_rodata - (size_t)&__start_dev_keyboard_rodata,
-        .flags = (pt_entry_t){.p = 1, .us = 1},
+        .flags = (pt_entry_t){.p = 1, .us = 1, .xd = 1},
     };
 
     return (keyboard_t*)map_device(sections, KEYBOARD_NUM_DEVICE_SECTIONS, (void**)&keyboard, sizeof(keyboard));

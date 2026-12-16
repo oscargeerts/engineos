@@ -54,7 +54,7 @@ void ioapic_redtbl_unmask_irq(size_t vector) {
 int ioapic_initialise(void*) {
     kernel_log("IOAPIC: Initialising...");
 
-    VMM_map_region(ioapic_info->ioapic_addr, PAGE_SIZE_4KB, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat1 = 1});
+    VMM_map_region(ioapic_info->ioapic_addr, PAGE_SIZE_4KB, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1, .xd = 1});
     ioapic_base = get_vaddr(ioapic_info->ioapic_addr);
     ioregsel = ioapic_base;
     ioregwin = ioapic_base + IOAPIC_REGWIN_OFFSET;

@@ -67,7 +67,7 @@ int ext4_initialise(dev_nvme_t* root_drive, size_t partition_start_lba) {
 }
 
 static int ext4_load_inode_table() {
-    inode_table = VMM_alloc_pages(num_pages(superblock->num_inodes * sizeof(ext4_inode_t)), PAGE_SIZE_4KB);
+    inode_table = VMM_alloc_pages_kernelmode(num_pages(superblock->num_inodes * sizeof(ext4_inode_t)), PAGE_SIZE_4KB);
 
     size_t lba = ext4_lba_from_block(bg_desc->inode_table_addr_low);
     size_t sectors = (superblock->inode_size * superblock->num_inodes_per_group) / NVME_SECTOR_SIZE;
@@ -125,7 +125,7 @@ static ext4_file_t* ext4_find_file_in_directory(ext4_file_t* directory, const ch
 }
 
 static size_t ext4_inode_from_path(const char* path) {
-    ext4_file_t* directory_buf = VMM_alloc_pages(1, PAGE_SIZE_4KB);
+    ext4_file_t* directory_buf = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
 
     static char path_copy[EXT4_MAX_PATH_LEN] = {};
     static char* path_split[EXT4_MAX_FILE_DEPTH + 1] = {};
@@ -151,7 +151,7 @@ static size_t ext4_inode_from_path(const char* path) {
     }
 
     kernel_log("EXT4: \"%s\" identified as inode %d", path, curr_inode);
-    VMM_free_pages(directory_buf, 1);
+    VMM_free_pages_kernelmode(directory_buf, 1);
     return curr_inode;
 }
 
@@ -177,7 +177,7 @@ static FILE* ext4_read_inode(int inode) {
 
     size_t size = ext4_get_inode_size(inode);
     size_t pages = num_pages(size);
-    void* buf = VMM_alloc_pages(pages, PAGE_SIZE_4KB);
+    void* buf = VMM_alloc_pages_kernelmode(pages, PAGE_SIZE_4KB);
     void* curr_buf_ptr = buf;
 
     nvme_read_recipt_t* read_recipts = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB);
@@ -204,8 +204,8 @@ static FILE* ext4_read_inode(int inode) {
     errorif(nvme_accept_reads(drive, read_recipts, extent_header->entries) == -1, return NULL, "EXT4: Failed to read inode %d", inode);
     VMM_free_pages_kernelmode(read_recipts, 1);
 
-    FILE* file = VMM_alloc_pages(num_pages(sizeof(FILE)), PAGE_SIZE_4KB);
-    *file = (FILE){.pages = pages, .buf = buf, .size = size};
+    FILE* file = VMM_alloc_pages_kernelmode(num_pages(sizeof(FILE)), PAGE_SIZE_4KB);
+    *file = (FILE){.buf = buf, .pages = pages, size = size};
     return file;
 }
 
@@ -218,7 +218,7 @@ FILE* ext4_read_file(const char* path) {
     FILE* ret = ext4_read_inode(file_inode);
     errorif(file_is_invalid(ret), return NULL, "EXT4: Could not read %s", path);
 
-    kernel_log("EXT4: Successfully Read %s to %x.", path, ret->buf);
+    kernel_log("EXT4: Successfully read %s.", path);
     return ret;
 }
 
@@ -245,6 +245,6 @@ int ext4_list_directory_contents(const char* path) {
 }
 
 void ext4_close_file(FILE* file) {
-    VMM_free_pages(file->buf, file->pages);
-    VMM_free_pages(file, num_pages(sizeof(FILE)));
+    VMM_free_pages_kernelmode(file->buf, file->pages);
+    VMM_free_pages_kernelmode(file, num_pages(sizeof(FILE)));
 }

@@ -4,6 +4,8 @@
 
 #include "../arch/x86/vmm.h"
 
+#include "../fs/ext4.h"
+
 #define PROC_CODE_BASE 0x200000ul
 #define PROC_STACK_BASE 0x7fc00000ul
 #define PROC_KERNEL_STACK_BASE 0xffffffff7ffff000ul
@@ -31,8 +33,7 @@ struct __attribute__((aligned(32))) pcb {
     int argc;
     char** argv;
 
-    void* proc_code;
-    size_t proc_code_size;
+    FILE* file;
 
     void* proc_stack;
     size_t proc_stack_size;

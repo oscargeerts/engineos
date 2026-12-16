@@ -12,17 +12,15 @@
 
 #include "../fs/ext4.h"
 
-static int elf_check_header(elf_hdr_t* hdr);
-
 static size_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs);
 static size_t elf_find_load_frames(elf_hdr_t* hdr, elf_phdr_t* phdrs, size_t filesize);
 
 static elf_shdr_t* elf_find_section(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label);
 static size_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_shdr_t* symtab_section, elf_shdr_t* strtab_section, const char* label);
 
-static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
+static int elf_load_psegments(pcb_t* pcb, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
 
-static int elf_check_header(elf_hdr_t* hdr) {
+int elf_check_header(elf_hdr_t* hdr) {
     errorif(hdr->magic != ELF_MAGIC, return -1, "ELF: Not an ELF executable.");
     errorif(hdr->word_size != ELF_WS_64, return -1, "ELF: Unsupported word size.");
     errorif(hdr->endian != ELF_LITTLE_ENDIAN, return -1, "ELF: Unsupported endian-ness.");
@@ -42,23 +40,6 @@ static size_t elf_get_base_addr(elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     }
 
     return base;
-}
-
-static size_t elf_find_load_frames(elf_hdr_t* hdr, elf_phdr_t* phdrs, size_t filesize) {
-    size_t base = elf_get_base_addr(hdr, phdrs);
-    size_t load_size = 0;
-
-    for (int i = 0; i < hdr->phdr_num_entries; i++) {
-        if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
-
-        errorif(phdrs[i].filesz > phdrs[i].memsz, return -1ull, "ELF: Invalid program header: filesz > memsz.");
-        errorif(phdrs[i].offset + phdrs[i].filesz > filesize, return -1ull, "ELF: Invalid program header: filesz larger than file size.");
-
-        size_t limit = (size_t)phdrs[i].vaddr + phdrs[i].memsz;
-        load_size = max(limit - base, load_size);
-    }
-
-    return (load_size + (FRAME_SIZE - 1)) / FRAME_SIZE;
 }
 
 static elf_shdr_t* elf_find_section(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label) {
@@ -83,49 +64,39 @@ static size_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_shdr
     return -1ULL;
 }
 
-static int elf_load_psegments(void* progbuf, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
-    size_t base = elf_get_base_addr(hdr, phdrs);
-
+static int elf_load_psegments(pcb_t* pcb, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
         if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
 
-        void* load_addr = progbuf + (size_t)phdrs[i].vaddr - base;
+        void* load_addr = phdrs[i].vaddr;
         void* file_addr = filebuf + (size_t)phdrs[i].offset;
 
-        memcpy(load_addr, file_addr, phdrs[i].filesz);
-        memset(load_addr + phdrs[i].filesz, 0, phdrs[i].memsz - phdrs[i].filesz);
+        errorif(phdrs[i].filesz > phdrs[i].memsz, return -1, "ELF: Invalid program header: filesz > memsz.");
+        errorif(phdrs[i].offset + phdrs[i].filesz > pcb->file->size, return -1, "ELF: Invalid program header: filesz larger than file size.");
+
+        size_t frames = num_frames(phdrs[i].memsz);
+        paddr_t paddr = PMM_alloc_frames(frames);
+        pcb->proc_allocations[pcb->proc_num_allocated_frames++] = (proc_frame_allocation_t){.base = paddr, .n = frames};
+
+        pt_entry_t flags = {.p = phdrs[i].flags.r, .rw = phdrs[i].flags.w, .us = 1, .xd = !phdrs[i].flags.x};
+        VMM_map_region(paddr, phdrs[i].memsz, load_addr - paddr, flags);
+
+        // Briefly allow write access to read-only pages
+        set_reg(cr0, get_reg(cr0) & ~(cr0_t){.wp = 1}.raw);
+        user_memcpy(load_addr, file_addr, phdrs[i].filesz);
+        user_memset(load_addr + phdrs[i].filesz, 0, phdrs[i].memsz - phdrs[i].filesz);
+        set_reg(cr0, get_reg(cr0) | (cr0_t){.wp = 1}.raw);
     }
 
     return 0;
 }
 
-void* elf_load_program(pcb_t* pcb, void* buf, size_t size) {
-    errorif(elf_check_header(buf) == -1, return NULL, "ELF: Load failed due to invalid header.");
-
-    elf_hdr_t* hdr = (elf_hdr_t*)buf;
+void* elf_load_program(pcb_t* pcb) {
+    elf_hdr_t* hdr = (elf_hdr_t*)pcb->file->buf;
     elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
 
-    size_t load_frames = elf_find_load_frames(hdr, phdrs, size);
-    errorif(load_frames == -1ull, return NULL, "ELF: Invalid program headers.");
-    pcb->proc_code = VMM_alloc_pages_kernelmode(load_frames, PAGE_SIZE_4KB);
-    pcb->proc_code_size = load_frames * PAGE_SIZE_4KB;
-
-    errorif(elf_load_psegments(pcb->proc_code, buf, hdr, phdrs) == -1, return NULL, "ELF: Failed to load program segments.");
+    errorif(elf_load_psegments(pcb, pcb->file->buf, hdr, phdrs) == -1, return NULL, "ELF: Failed to load program segments.");
     return hdr->pentry_offset;
-}
-
-void* elf_load_file(pcb_t* pcb, const char* path) {
-    kernel_log("ELF: Attempting to load %s.", path);
-
-    FILE* file = ext4_read_file(path);
-    errorif(file_is_invalid(file), return NULL, "ELF: Failed to read file %s.", path);
-
-    void* ret = elf_load_program(pcb, file->buf, file->size);
-    errorif(ret == NULL, return NULL, "ELF: Failed to load file %s.", path);
-
-    kernel_log("ELF: Successfully loaded executable %s to %x.", path, pcb->proc_code);
-    ext4_close_file(file);
-    return ret;
 }
 
 void elf_load_tls(elf_phdr_t* tls_phdr) {

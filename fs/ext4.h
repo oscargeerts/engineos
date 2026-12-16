@@ -3,8 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <stdio.h>
-
 #include "../kernel/macros.h"
 
 #include "../drivers/nvme.h"
@@ -34,8 +32,6 @@
 #define EXT4_FILETYPE_FIFO 5
 #define EXT4_FILETYPE_SOCKET 6
 #define EXT4_FILETYPE_SYMLINK 7
-
-static inline int file_is_invalid(FILE* file) {return file == NULL || file->pages == 0 || file->buf == NULL;}
 
 typedef struct __attribute__((packed)) {
     uint32_t num_inodes;
@@ -253,7 +249,19 @@ typedef struct __attribute__((packed)) {
     uint8_t type;
 } ext4_file_t;
 
+typedef struct {
+    void* buf;
+    size_t pages;
+
+    size_t size;
+    long curr_pos;
+
+    char eof;
+} FILE;
+
 extern bool ext4_is_initialised;
+
+static inline int file_is_invalid(FILE* file) {return file == NULL || file->pages == 0 || file->buf == NULL;}
 
 int ext4_initialise(dev_nvme_t* root_drive, size_t partition_start_lba);
 

@@ -97,7 +97,7 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
     kernel_cr3 = get_reg(cr3);
     kernel_idtr = sidt();
 
-    ap_stacks = VMM_alloc_pages(num_lapics, PAGE_SIZE_4KB);
+    ap_stacks = VMM_alloc_pages_kernelmode(num_lapics, PAGE_SIZE_4KB);
 }
 
 static void x2apic_broadcast_init_ipi() {

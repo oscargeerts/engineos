@@ -33,13 +33,15 @@
 #define ELF_WRITEABLE (1<<1)
 #define ELF_READABLE (1<<2)
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint32_t magic;
     uint8_t word_size;
     uint8_t endian;
     uint8_t header_version;
     uint8_t abi;
+
     pad_bytes(8);
+
     uint16_t type;
     uint16_t instruction_set;
     uint32_t elf_version;
@@ -55,9 +57,21 @@ typedef struct __attribute__((packed)) {
     uint16_t shdr_strings_idx;
 } elf_hdr_t;
 
-typedef struct __attribute__((packed)) {
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t x:1;
+        uint32_t w:1;
+        uint32_t r:1;
+        uint32_t:17;
+        uint32_t mask_os:8;
+        uint32_t mask_proc:4;
+    };
+} elf_phdr_flags_t;
+
+typedef struct {
     uint32_t type;
-    uint32_t flags;
+    elf_phdr_flags_t flags;
     uint64_t offset;
     void* vaddr;
     void* paddr;
@@ -66,7 +80,7 @@ typedef struct __attribute__((packed)) {
     uint64_t alignment;
 } elf_phdr_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint32_t name_idx;
     uint32_t type;
     uint64_t flags;
@@ -79,7 +93,7 @@ typedef struct __attribute__((packed)) {
     uint64_t entry_size;
 } elf_shdr_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint32_t name;
     uint8_t info;
     uint8_t other;
@@ -88,8 +102,9 @@ typedef struct __attribute__((packed)) {
     uint64_t size;
 } elf_sym_t;
 
-void* elf_load_program(pcb_t* pcb, void* buf, size_t size);
-void* elf_load_file(pcb_t* pcb, const char* path);
+int elf_check_header(elf_hdr_t* hdr);
+
+void* elf_load_program(pcb_t* pcb);
 
 void elf_load_tls(elf_phdr_t* tls_phdr);
 
