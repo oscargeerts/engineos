@@ -38,11 +38,6 @@ SECTIONS {
         . = ALIGN(0x1000);
     } > ROM : code
 
-    dev_display_text : ALIGN(0x1000) {
-        *(dev_display_text)
-        . = ALIGN(0x1000);
-    } > ROM : code
-
     dev_keyboard_rodata : ALIGN(0x1000) {
         *(dev_keyboard_rodata)
         . = ALIGN(0x1000);

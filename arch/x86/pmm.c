@@ -38,15 +38,25 @@ static int PMM_load_kernel_frame_allocations();
 
 static int PMM_initialise_memory_frame_bitmap();
 
-pmm_state_t PMM_state;
+size_t PMM_total_frames;
+
+size_t PMM_total_bytes_free;
+size_t PMM_total_bytes_reserved;
+
+uint8_t* PMM_frame_bitmap;
+size_t PMM_frame_bitmap_length_frames;
+size_t PMM_first_free_frame;
+
+size_t PMM_frames_allocated;
+
 static volatile bool PMM_lock = 0;
 
 static void PMM_set_frame_used(size_t frame) {
-    PMM_state.frame_bitmap[frame / 8] |= (1ULL << (frame % 8));
+    PMM_frame_bitmap[frame / 8] |= (1ULL << (frame % 8));
 }
 
 static void PMM_set_frame_unused(size_t frame) {
-    PMM_state.frame_bitmap[frame / 8] &= ~(1ULL << (frame % 8));
+    PMM_frame_bitmap[frame / 8] &= ~(1ULL << (frame % 8));
 }
 
 static void PMM_set_frames_used(size_t base, size_t n) {
@@ -72,7 +82,7 @@ static void PMM_set_frames_used(size_t base, size_t n) {
         PMM_set_frame_used(base + n - end_offset + i);
     }
 
-    memset(PMM_state.frame_bitmap + (base + start_offset)/8, 0xff, whole_entries);
+    memset(PMM_frame_bitmap + (base + start_offset)/8, 0xff, whole_entries);
 }
 
 static void PMM_set_frames_unused(size_t base, size_t n) {
@@ -98,20 +108,20 @@ static void PMM_set_frames_unused(size_t base, size_t n) {
         PMM_set_frame_unused(base + n - end_offset + i);
     }
 
-    memset(PMM_state.frame_bitmap + (base + start_offset)/8, 0, whole_entries);
+    memset(PMM_frame_bitmap + (base + start_offset)/8, 0, whole_entries);
 }
 
 static size_t PMM_get_frame_status(size_t frame) {
-    return PMM_state.frame_bitmap[frame / 8] >> (frame % 8) & 1;
+    return PMM_frame_bitmap[frame / 8] >> (frame % 8) & 1;
 }
 
 static size_t PMM_get_contiguous_frames(size_t n, size_t alignment) {
-    if (n >= PMM_state.total_frames) return -1;
+    if (n >= PMM_total_frames) return -1;
 
     size_t frame_alignment = alignment >> 12;
-    size_t start = align_up(PMM_state.first_free_frame, frame_alignment);
+    size_t start = align_up(PMM_first_free_frame, frame_alignment);
 
-    outer: for (size_t i = start; i <= PMM_state.total_frames - n; i = align_up(i, frame_alignment)) {
+    outer: for (size_t i = start; i <= PMM_total_frames - n; i = align_up(++i, frame_alignment)) {
         for (size_t j = 0; j < n; j++) {
             if (PMM_get_frame_status(i+j)) {
                 i += j;
@@ -134,8 +144,8 @@ paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment) {
 
         PMM_set_frames_used(base_frame, n);
 
-        PMM_state.first_free_frame = PMM_get_contiguous_frames(1, FRAME_SIZE);
-        PMM_state.frames_allocated += n;
+        PMM_first_free_frame = PMM_get_contiguous_frames(1, FRAME_SIZE);
+        PMM_frames_allocated += n;
     }
 
     PMM_trace_log("PMM: Allocated %d frames at %x.", n, base_frame << 12);
@@ -151,8 +161,8 @@ void PMM_free_frames(paddr_t base, size_t n) {
     thread_locked (PMM_lock, __ATOMIC_RELAXED) {
         PMM_set_frames_unused(base_frame, n);
 
-        if (base_frame < PMM_state.first_free_frame) PMM_state.first_free_frame = base_frame;
-        PMM_state.frames_allocated -= n;
+        if (base_frame < PMM_first_free_frame) PMM_first_free_frame = base_frame;
+        PMM_frames_allocated -= n;
     }
 
     PMM_trace_log("PMM: Freed %d frames at %x.", n, base);
@@ -179,7 +189,7 @@ static void PMM_allocate_frame_bitmap() {
     const efi_mmap_t* memory_map = &boot_info->memory_map;
 
     // (max_paddr / 4096) total frames; each frame in bitmap can record 4096*8 = 32768 frames
-    PMM_state.frame_bitmap_length_frames = ((PMM_state.total_frames >> 12) >> 3) + 1;
+    PMM_frame_bitmap_length_frames = ((PMM_total_frames >> 12) >> 3) + 1;
 
     size_t kernel_loaded_size = boot_info->kernel_loaded_size;
     for (size_t i = 0; i < memory_map->num_entries; i++) {
@@ -191,10 +201,10 @@ static void PMM_allocate_frame_bitmap() {
         if (curr_entry->Type != EfiLoaderCode && curr_entry->Type != EfiLoaderData &&
             curr_entry->Type != EfiBootServicesCode && curr_entry->Type != EfiBootServicesData &&
             curr_entry->Type != EfiConventionalMemory) continue;
-        if (curr_entry->NumberOfPages < PMM_state.frame_bitmap_length_frames) continue;
+        if (curr_entry->NumberOfPages < PMM_frame_bitmap_length_frames) continue;
 
-        PMM_state.frame_bitmap = get_vaddr_kernel(base);
-        kernel_log("PMM: Memory frame allocation bitmap allocated at %x.", PMM_state.frame_bitmap);
+        PMM_frame_bitmap = get_vaddr_kernel(base);
+        kernel_log("PMM: Memory frame allocation bitmap allocated at %x.", PMM_frame_bitmap);
         return;
     }
 
@@ -209,17 +219,17 @@ static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry) {
         case EfiLoaderCode: case EfiLoaderData:
         case EfiBootServicesCode: case EfiBootServicesData:
         case EfiConventionalMemory:
-            PMM_state.total_bytes_free += entry->NumberOfPages * FRAME_SIZE;
+            PMM_total_bytes_free += entry->NumberOfPages * FRAME_SIZE;
             PMM_set_frames_unused(base >> 12, entry->NumberOfPages);
             break;
         // Reserved or inaccessible memory
         case EfiRuntimeServicesCode: case EfiRuntimeServicesData:
         case EfiACPIMemoryNVS: case EfiACPIReclaimMemory:
         case EfiReservedMemoryType: case EfiMemoryMappedIO:
-            PMM_state.total_bytes_reserved += entry->NumberOfPages * FRAME_SIZE;
+            PMM_total_bytes_reserved += entry->NumberOfPages * FRAME_SIZE;
     }
 
-    PMM_state.total_frames += entry->NumberOfPages;
+    PMM_total_frames += entry->NumberOfPages;
     return 0;
 }
 
@@ -241,8 +251,8 @@ static int PMM_load_kernel_frame_allocations() {
     PMM_set_frames_used(0, uint_div_ceil(boot_info->kernel_loaded_size, FRAME_SIZE));
 
     // Frame bitmap ostensibly located after kernel BSS
-    size_t frame_bitmap_base_frame = get_paddr_kernel(PMM_state.frame_bitmap) >> 12;
-    PMM_set_frames_used(frame_bitmap_base_frame, PMM_state.frame_bitmap_length_frames);
+    size_t frame_bitmap_base_frame = get_paddr_kernel(PMM_frame_bitmap) >> 12;
+    PMM_set_frames_used(frame_bitmap_base_frame, PMM_frame_bitmap_length_frames);
 
     return 0;
 }
@@ -250,17 +260,17 @@ static int PMM_load_kernel_frame_allocations() {
 static int PMM_initialise_memory_frame_bitmap() {
     kernel_log("PMM: Initialising memory frame allocation bitmap...");
 
-    memset(PMM_state.frame_bitmap, 0xff, PMM_state.total_frames / 8);
+    memset(PMM_frame_bitmap, 0xff, PMM_total_frames / 8);
     PMM_parse_EFI_memory_map();
 
-    kernel_log("PMM: Total memory: %d bytes free (%d bytes reserved)", PMM_state.total_bytes_free, PMM_state.total_bytes_reserved);
+    kernel_log("PMM: Total memory: %d bytes free (%d bytes reserved)", PMM_total_bytes_free, PMM_total_bytes_reserved);
     return 0;
 }
 
 int PMM_initialise() {
     kernel_log("PMM: Initialising...");
 
-    PMM_state.total_frames = PMM_get_total_frames();
+    PMM_total_frames = PMM_get_total_frames();
 
     PMM_allocate_frame_bitmap();
 
@@ -269,8 +279,8 @@ int PMM_initialise() {
     PMM_load_kernel_frame_allocations();
 
     // Locate first free frame
-    PMM_state.first_free_frame = 0;
-    while (PMM_get_frame_status(++PMM_state.first_free_frame));
+    PMM_first_free_frame = 0;
+    while (PMM_get_frame_status(++PMM_first_free_frame));
 
     kernel_log("PMM: Initialised.");
     return 0;

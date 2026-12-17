@@ -1,9 +1,13 @@
 #include <stdint.h>
 
 #include "pci.h"
-#include "config.h"
-#include "memory.h"
-#include "sched.h"
+#include "nvme.h"
+#include "nvidia_experimental.h"
+#include "usb/xhc.h"
+
+#include "../kernel/config.h"
+#include "../kernel/memory.h"
+#include "../kernel/sched.h"
 
 #include "../arch/x86/acpi.h"
 #include "../arch/x86/apic.h"
@@ -11,10 +15,6 @@
 #include "../arch/x86/pmm.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
-
-#include "../drivers/nvme.h"
-#include "../drivers/nvidia_experimental.h"
-#include "../drivers/usb/xhc.h"
 
 static void* PCIe_mmio_base = NULL;
 

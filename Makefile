@@ -12,7 +12,7 @@ UEFI_DIR := uefi
 UEFI_BUILD_DIR := $(addprefix $(BUILD_DIR)/, $(UEFI_DIR))
 
 LIBC_DIR := libc
-LIBC_SUBDIRS := stdio stdlib string strings errno ctype sys engineos/time engineos/
+LIBC_SUBDIRS := stdio stdlib string strings errno ctype sys engineos/ engineos/time engineos/display
 LIBC_BUILD_DIR := $(addprefix $(BUILD_DIR)/, $(LIBC_DIR))
 LIBC_BUILD_SUBDIRS := $(addprefix $(BUILD_DIR)/$(LIBC_DIR)/, $(LIBC_SUBDIRS))
 LIBC_INSTALL_DIR := root/libc

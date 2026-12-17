@@ -105,7 +105,7 @@ int main() {
     keyboard_t* kb = map_keyboard();
     display_t* dp = map_display();
 
-    dp->fb_memset_non_temporal(dp->framebuffer, 0, *dp->framebuffer_size);
+    memset_non_temporal(dp->framebuffer, 0, *dp->framebuffer_size);
 
     for (int i = 0;; i++) {
         render_frame(dp, (double)i * PI / 360);

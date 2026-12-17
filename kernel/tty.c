@@ -31,7 +31,7 @@ void tty_initialise() {
 }
 
 void tty_clear() {
-    display.fb_memset_non_temporal(framebuffer, 0, *display.framebuffer_size);
+    memset_nt(framebuffer, 0, *display.framebuffer_size);
     memset(frame_contents, 0, tty_mode.cols*tty_mode.rows);
 }
 

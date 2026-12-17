@@ -1,19 +1,20 @@
 #include <stdint.h>
 
 #include "xhc.h"
-#include "usb.h"
 #include "hid.h"
+#include "usb.h"
 #include "xhc_trbs.h"
 
 #include "../../kernel/debug.h"
 #include "../../kernel/memory.h"
-#include "../../kernel/pci.h"
 #include "../../kernel/print.h"
 
 #include "../../arch/x86/apic.h"
 #include "../../arch/x86/asm.h"
 #include "../../arch/x86/time.h"
 #include "../../arch/x86/vmm.h"
+
+#include "../pci.h"
 
 static int xhc_reset_controller();
 static int xhc_start_controller();

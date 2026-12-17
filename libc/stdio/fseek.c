@@ -8,7 +8,7 @@ int fseek(FILE* stream, long offset, int whence) {
     }
 
     if (offset < 0) return -1;
-    if (offset >= stream->size) {stream->eof = 1; return -1;}
+    if (offset >= (long)stream->size) {stream->eof = 1; return -1;}
 
     stream->curr_pos = offset;
     stream->eof = 0;

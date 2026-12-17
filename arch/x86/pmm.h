@@ -14,20 +14,7 @@ typedef uintptr_t paddr_t;
 #define PADDR_NULL ((paddr_t)0ull)
 #define PADDR_INVALID ((paddr_t){-1ull})
 
-typedef struct {
-    size_t total_frames;
-
-    size_t total_bytes_free;
-    size_t total_bytes_reserved;
-
-    uint8_t* frame_bitmap;
-    size_t frame_bitmap_length_frames;
-    size_t first_free_frame;
-
-    size_t frames_allocated;
-} pmm_state_t;
-
-extern pmm_state_t PMM_state;
+extern size_t PMM_total_frames;
 
 paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment);
 paddr_t PMM_alloc_frames(size_t n);

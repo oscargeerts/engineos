@@ -5,12 +5,12 @@
 #include "shell.h"
 
 #include "../kernel/memory.h"
-#include "../kernel/pci.h"
 #include "../kernel/print.h"
 
 #include "../arch/x86/time.h"
 
 #include "../drivers/nvme.h"
+#include "../drivers/pci.h"
 
 #include "../fs/ext4.h"
 

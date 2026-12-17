@@ -1,11 +1,11 @@
 #include <stdint.h>
 
 #include "nvidia_experimental.h"
+#include "pci.h"
 
 #include "../kernel/debug.h"
 #include "../kernel/macros.h"
 #include "../kernel/memory.h"
-#include "../kernel/pci.h"
 
 #include "../arch/x86/vmm.h"
 

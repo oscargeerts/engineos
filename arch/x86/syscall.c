@@ -103,10 +103,8 @@ size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t 
 }
 
 size_t sys_exec(const char* path, int argc, char** argv) {
-    enable_user_mem_access();
     static thread_local char path_buf[EXT4_MAX_PATH_LEN + 1];
     user_strncpy(path_buf, path, EXT4_MAX_PATH_LEN);
-    disable_user_mem_access();
 
     return proc_exec(path_buf, argc, argv);
 }
@@ -117,6 +115,7 @@ size_t __attribute__((naked)) sys_exit(size_t) {
 
 size_t sys_print(size_t location, char* str) {
     errorif(str == NULL, return -1, "PRINT: Invalid string pointer");
+
     static thread_local char buf[MAX_KERNEL_PRINTF_LEN + 1];
     user_strncpy(buf, str, MAX_KERNEL_PRINTF_LEN);
 
@@ -154,10 +153,8 @@ size_t sys_unmap_device(size_t device_id, void** device) {
 }
 
 size_t sys_fopen(const char* path) {
-    enable_user_mem_access();
     static thread_local char path_buf[EXT4_MAX_PATH_LEN + 1];
     user_strncpy(path_buf, path, EXT4_MAX_PATH_LEN);
-    disable_user_mem_access();
 
     kernel_log("SYSCALL: Attempting to open file %s", path_buf);
     FILE* kernel_file = ext4_read_file(path_buf);
@@ -177,9 +174,11 @@ size_t sys_fopen(const char* path) {
 
 size_t sys_fclose(FILE* file) {
     enable_user_mem_access();
-    VMM_free_pages_usermode(file->buf, file->pages);
+    void* buf = file->buf;
+    size_t pages = file->pages;
     disable_user_mem_access();
 
+    VMM_free_pages_usermode(buf, pages);
     VMM_free_pages_usermode(file, num_pages(sizeof(FILE)));
     return 0;
 }

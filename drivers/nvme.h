@@ -2,11 +2,11 @@
 
 #include <stdint.h>
 
-#include "../kernel/pci.h"
+#include "pci.h"
+
 #include "../kernel/macros.h"
 
 #include "../arch/x86/pmm.h"
-#include "../arch/x86/vmm.h"
 
 #define NVME_MAX_DRIVES 8
 

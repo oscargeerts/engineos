@@ -13,7 +13,6 @@
 #include "../../kernel/elf.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
-#include "../../kernel/pci.h"
 #include "../../kernel/sched.h"
 
 extern void ap_trampoline();

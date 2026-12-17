@@ -109,7 +109,7 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t base) {
 
     // Direct-map physical memory via 1GB pages
     pml4t[base.pml4] = (pt_entry_t){.addr = get_paddr_kernel((void*)pdpt) >> 12, .p = 1, .rw = 1, .xd = 1};
-    for (size_t i = 0; i <= PMM_state.total_frames >> 18; i++) {
+    for (size_t i = 0; i <= PMM_total_frames >> 18; i++) {
         pdpt[i] = (pt_entry_t){.addr = i << 18, .p = 1, .rw = 1, .ps = 1, .xd = 1};
     }
 }

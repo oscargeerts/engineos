@@ -13,7 +13,6 @@
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
-extern char __start_dev_display_text, __stop_dev_display_text;
 extern char __start_dev_display_data, __stop_dev_display_data;
 
 static dev_section_t sections[DISPLAY_NUM_DEVICE_SECTIONS];
@@ -26,9 +25,6 @@ display_t __attribute__((section("dev_display_data"))) display = (display_t) {
     .framebuffer = NULL,
     .framebuffer_size = &framebuffer_size,
     .video_mode = &video_mode,
-
-    .fb_memset_non_temporal = fb_memset_non_temporal,
-    .fb_memcpy_non_temporal = fb_memcpy_non_temporal
 };
 
 void display_initialise() {
@@ -61,11 +57,6 @@ void display_initialise() {
 
 display_t* map_dev_display() {
     sections[0] = (dev_section_t){
-        .base = get_paddr_kernel(&__start_dev_display_text),
-        .size = (size_t)&__stop_dev_display_text - (size_t)&__start_dev_display_text,
-        .flags = (pt_entry_t){.p = 1, .us = 1},
-    };
-    sections[1] = (dev_section_t){
         .base = get_paddr_kernel(&__start_dev_display_data),
         .size = (size_t)&__stop_dev_display_data - (size_t)&__start_dev_display_data,
         .flags = (pt_entry_t){.p = 1, .rw = 1, .us = 1, .xd = 1},
@@ -81,36 +72,4 @@ void unmap_dev_display(display_t* dp) {
     tty_clear();
 
     unmap_device((void**)dp, sizeof(display_t), sections, DISPLAY_NUM_DEVICE_SECTIONS);
-}
-
-void __attribute__((section("dev_display_text"), naked)) fb_memset_non_temporal(void*, uint8_t, size_t) {
-    __asm__ volatile(
-        "mov eax, esi;"
-        "vmovd xmm0, eax;"
-        "vpbroadcastb ymm0, xmm0;"
-
-        "1:;"
-        "vmovntdq [rdi], ymm0;"
-        "add rdi, 32;"
-        "sub rdx, 32;"
-        "jnz 1b;"
-
-        "sfence;"
-        "ret;"
-    );
-}
-
-void __attribute__((section("dev_display_text"), naked)) fb_memcpy_non_temporal(void*, void*, size_t){
-    __asm__ volatile(
-        "1:;"
-        "vmovdqu ymm0, [rsi];"
-        "vmovntdq [rdi], ymm0;"
-        "add rdi, 32;"
-        "add rsi, 32;"
-        "sub rdx, 32;"
-        "jnz 1b;"
-
-        "sfence;"
-        "ret;"
-    );
 }

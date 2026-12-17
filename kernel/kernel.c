@@ -6,7 +6,6 @@
 #include "debug.h"
 #include "display.h"
 #include "panic.h"
-#include "pci.h"
 #include "proc.h"
 #include "sched.h"
 #include "tty.h"
@@ -21,6 +20,7 @@
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
+#include "../drivers/pci.h"
 #include "../drivers/ps2.h"
 
 #include "../fs/ext4.h"

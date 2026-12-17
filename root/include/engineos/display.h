@@ -14,10 +14,10 @@ struct display {
     uint32_t* framebuffer;
     size_t* framebuffer_size;
     video_mode_t* video_mode;
-
-    void (*fb_memset_non_temporal)(void*, uint8_t, size_t);
-    void (*fb_memcpy_non_temporal)(void*, void*, size_t);
 };
 
 display_t* map_display();
 void unmap_display(display_t* display);
+
+void __attribute__((naked)) memset_non_temporal(void*, int, size_t);
+void __attribute__((naked)) memcpy_non_temporal(void*, void*, size_t);

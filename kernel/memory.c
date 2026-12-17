@@ -2,15 +2,13 @@
 #include <stdint.h>
 
 #include "memory.h"
-#include "debug.h"
-#include "display.h"
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/vmm.h"
 
 void* memset(void* s, int c, size_t n) {
     if (n >= PAGE_SIZE_2MB) {
-        fb_memset_non_temporal(s, c, n);
+        memset_nt(s, c, n);
         return s;
     }
 
@@ -111,6 +109,38 @@ int strncmp(const char* s1, const char* s2, size_t n) {
 
 char* strcat(char* restrict s1, const char* restrict s2) {
     return strcpy(s1 + strlen(s1), s2) - strlen(s1);
+}
+
+void __attribute__((naked)) memset_nt(void*, int, size_t) {
+    __asm__ volatile(
+        "mov eax, esi;"
+        "vmovd xmm0, eax;"
+        "vpbroadcastb ymm0, xmm0;"
+
+        "1:;"
+        "vmovntdq [rdi], ymm0;"
+        "add rdi, 32;"
+        "sub rdx, 32;"
+        "jnz 1b;"
+
+        "sfence;"
+        "ret;"
+    );
+}
+
+void __attribute__((naked)) memcpy_nt(void*, void*, size_t){
+    __asm__ volatile(
+        "1:;"
+        "vmovdqu ymm0, [rsi];"
+        "vmovntdq [rdi], ymm0;"
+        "add rdi, 32;"
+        "add rsi, 32;"
+        "sub rdx, 32;"
+        "jnz 1b;"
+
+        "sfence;"
+        "ret;"
+    );
 }
 
 void* user_memset(void* s, int c, size_t n) {

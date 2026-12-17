@@ -1,11 +1,11 @@
 #include <stdint.h>
 
 #include "nvme.h"
+#include "pci.h"
 
 #include "../kernel/config.h"
 #include "../kernel/macros.h"
 #include "../kernel/memory.h"
-#include "../kernel/pci.h"
 
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"

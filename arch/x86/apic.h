@@ -7,7 +7,8 @@
 
 #include "../../kernel/debug.h"
 #include "../../kernel/macros.h"
-#include "../../kernel/pci.h"
+
+#include "../../drivers/pci.h"
 
 #define MAX_LAPICS 64
 

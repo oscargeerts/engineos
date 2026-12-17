@@ -110,7 +110,7 @@ static void proc_free_pcb(pcb_t* pcb) {
     VMM_free_pages_kernelmode(pcb->pml4t, 1);
     VMM_free_pages_kernelmode(pcb->xsaves_buf, 1);
 
-    ext4_close_file(pcb->file);
+    if (pcb->file) ext4_close_file(pcb->file);
 
     VMM_free_pages_kernelmode(pcb, 1);
 }

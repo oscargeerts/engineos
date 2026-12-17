@@ -49,7 +49,7 @@ static inline void void_args(...) {return;}
 
 #define uint_div_ceil(n, d) ((n) == 0 ? 0 : 1 + (((n) - 1) / (d)))
 
-#define align_up(n, pow2) ({typeof(n) _n = (n); typeof(pow2) _pow2 = (pow2); ((_n) & ~(_pow2-1)) + _pow2;})
+#define align_up(n, pow2) ({typeof(n) _n = (n); typeof(pow2) _pow2 = (pow2); (_n + _pow2 - 1) & ~(_pow2-1);})
 #define align_down(n, pow2) ({typeof(n) _n = (n); typeof(pow2) _pow2 = (pow2); (_n) & ~(_pow2-1);})
 
 #define num_pages(bytes) uint_div_ceil(bytes, PAGE_SIZE_4KB)
