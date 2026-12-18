@@ -130,7 +130,13 @@ typedef union {
         uint32_t delivery_status:1;
         uint32_t:3;
         uint32_t mask:1;
-        uint32_t timer_mode:2;
+
+        enum : uint32_t {
+            ONE_SHOT = 0b00,
+            PERIODIC = 0b01,
+            TSC_DEADLINE = 0b10,
+        } timer_mode:2;
+
         uint32_t:0;
     };
 } lapic_lvt_timer_t;
@@ -149,6 +155,17 @@ typedef union {
         uint32_t:0;
     };
 } lapic_lvt_lint_t;
+
+typedef enum : uint32_t {
+    DIVIDE_BY_2 = 0b0000,
+    DIVIDE_BY_4 = 0b0001,
+    DIVIDE_BY_8 = 0b0010,
+    DIVIDE_BY_16 = 0b0011,
+    DIVIDE_BY_32 = 0b1000,
+    DIVIDE_BY_64 = 0b1001,
+    DIVIDE_BY_128 = 0b1010,
+    DIVIDE_BY_1 = 0b1011,
+} lapic_tcdr_t;
 
 #define lapic_reg(type_and_name) union { \
     struct {pad_bytes(16);}; \
@@ -198,12 +215,12 @@ typedef struct __attribute__((packed)) {
     lapic_reg(lapic_lvt_lint_t lvt_lint1);
     lapic_reg(uint32_t lvt_error);
 
-    lapic_reg(uint32_t timer_init_count);
-    lapic_reg(uint32_t timer_curr_count);
+    lapic_reg(uint32_t icnt);
+    lapic_reg(uint32_t ccnt);
 
     pad_bytes(0x40);
 
-    lapic_reg(uint32_t timer_div_config);
+    lapic_reg(lapic_tcdr_t tcdr);
 
     pad_bytes(0x50);
 } lapic_regs_t;
@@ -221,3 +238,5 @@ void x2apic_send_ipi(size_t lapic_id, uint8_t vector);
 void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest);
 void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t vector);
 void x2apic_send_eoi();
+
+void __attribute__((interrupt, target("general-regs-only"))) timer_interrupt_handler(isr_stack_frame_t* stack_frame);

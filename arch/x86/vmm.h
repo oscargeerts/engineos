@@ -35,7 +35,7 @@
 #define PAT_WB 0x6
 #define PAT_UCM 0x7
 
-typedef enum {
+typedef enum : size_t {
     PAGE_SIZE_4KB = 0x1000ul,
     PAGE_SIZE_2MB = 0x200000ul,
     PAGE_SIZE_1GB = 0x40000000ul,

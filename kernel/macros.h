@@ -3,7 +3,8 @@
 #include "config.h"
 #include "debug.h"
 
-#define CONCAT(a, b) a##b
+#define CONCAT_RAW(a, b) a##b
+#define CONCAT(a, b) CONCAT_RAW(a, b)
 
 #define ARG_SLIDE(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, N, ...) N
 #define NARGS(...) ARG_SLIDE(__VA_ARGS__ __VA_OPT__(,) 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
@@ -42,7 +43,7 @@ static inline void void_args(...) {return;}
     } \
 } while (0)
 
-#define pad_bytes(bytes) _BitInt(bytes*8):(bytes*8)
+#define pad_bytes(bytes) struct {uint8_t CONCAT(pad, __COUNTER__)[bytes];}; uint8_t:0
 
 #define min(a, b) ({typeof(a) _a = (a); typeof(b) _b = (b); _a < _b ? _a : _b;})
 #define max(a, b) ({typeof(a) _a = (a); typeof(b) _b = (b); _a > _b ? _a : _b;})

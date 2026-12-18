@@ -52,63 +52,59 @@ size_t PMM_frames_allocated;
 static volatile bool PMM_lock = 0;
 
 static void PMM_set_frame_used(size_t frame) {
-    PMM_frame_bitmap[frame / 8] |= (1ULL << (frame % 8));
+    PMM_frame_bitmap[frame / 8] |= (1ull << (frame % 8));
 }
 
 static void PMM_set_frame_unused(size_t frame) {
-    PMM_frame_bitmap[frame / 8] &= ~(1ULL << (frame % 8));
+    PMM_frame_bitmap[frame / 8] &= ~(1ull << (frame % 8));
 }
 
 static void PMM_set_frames_used(size_t base, size_t n) {
-    size_t entry_width = 8;
-
     // If huge region, align for non-temporal memset
-    if (n > 8*PAGE_SIZE_2MB) entry_width = 128;
+    size_t memset_align = (n > 8*PAGE_SIZE_2MB) ? 256 : 8;
 
-    if (n < entry_width) {
+    if (n < memset_align) {
         for (size_t i = 0; i < n; i++) PMM_set_frame_used(base + i);
         return;
     }
 
-    size_t start_offset = (base % entry_width) ? entry_width - (base % entry_width) : 0;
-    size_t end_offset = (base + n) % entry_width;
-    size_t whole_entries = (n - start_offset - end_offset) / entry_width;
+    size_t base_aligned = align_up(base, memset_align);
+    size_t end_aligned = align_down(base + n, memset_align);
 
-    for (size_t i = 0; i < start_offset; i++) {
-        PMM_set_frame_used(base + i);
+    for (size_t i = base; i < base_aligned; i++) {
+        PMM_set_frame_used(i);
     }
 
-    for (size_t i = 0; i < end_offset; i++) {
-        PMM_set_frame_used(base + n - end_offset + i);
+    for (size_t i = end_aligned; i < base + n; i++) {
+        PMM_set_frame_used(i);
     }
 
-    memset(PMM_frame_bitmap + (base + start_offset)/8, 0xff, whole_entries);
+    size_t whole_entries = (end_aligned - base_aligned) / 8;
+    memset(PMM_frame_bitmap + base_aligned / 8, 0xff, whole_entries);
 }
 
 static void PMM_set_frames_unused(size_t base, size_t n) {
-    size_t entry_width = 8;
-
     // If huge region, align for non-temporal memset
-    if (n > 8*PAGE_SIZE_2MB) entry_width = 128;
+    size_t memset_align = (n > 8*PAGE_SIZE_2MB) ? 256 : 8;
 
-    if (n < entry_width) {
+    if (n < memset_align) {
         for (size_t i = 0; i < n; i++) PMM_set_frame_unused(base + i);
         return;
     }
 
-    size_t start_offset = (base % entry_width) ? entry_width - (base % entry_width) : 0;
-    size_t end_offset = (base + n) % entry_width;
-    size_t whole_entries = (n - start_offset - end_offset) / entry_width;
+    size_t base_aligned = align_up(base, memset_align);
+    size_t end_aligned = align_down(base + n, memset_align);
 
-    for (size_t i = 0; i < start_offset; i++) {
-        PMM_set_frame_unused(base + i);
+    for (size_t i = base; i < base_aligned; i++) {
+        PMM_set_frame_unused(i);
     }
 
-    for (size_t i = 0; i < end_offset; i++) {
-        PMM_set_frame_unused(base + n - end_offset + i);
+    for (size_t i = end_aligned; i < base + n; i++) {
+        PMM_set_frame_unused(i);
     }
 
-    memset(PMM_frame_bitmap + (base + start_offset)/8, 0, whole_entries);
+    size_t whole_entries = (end_aligned - base_aligned) / 8;
+    memset(PMM_frame_bitmap + base_aligned/8, 0, whole_entries);
 }
 
 static size_t PMM_get_frame_status(size_t frame) {
@@ -121,10 +117,10 @@ static size_t PMM_get_contiguous_frames(size_t n, size_t alignment) {
     size_t frame_alignment = alignment >> 12;
     size_t start = align_up(PMM_first_free_frame, frame_alignment);
 
-    outer: for (size_t i = start; i <= PMM_total_frames - n; i = align_up(++i, frame_alignment)) {
+    outer: for (size_t i = start; i <= PMM_total_frames - n; i = align_up(i, frame_alignment)) {
         for (size_t j = 0; j < n; j++) {
             if (PMM_get_frame_status(i+j)) {
-                i += j;
+                i += j + 1;
                 continue outer;
             }
         }

@@ -11,6 +11,7 @@
 #define IDT_GATE_TYPE_TRAP 0xf
 
 #define XHC_VECTOR 0x30
+#define TIMER_VECTOR 0x38
 #define AP_DIE_VECTOR 0xfe
 #define SPURIOUS_VECTOR 0xff
 

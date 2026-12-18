@@ -170,3 +170,10 @@ void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t 
 void x2apic_send_eoi() {
     x2apic_write(eoi, 0);
 }
+
+void __attribute__((interrupt, target("general-regs-only"))) timer_interrupt_handler(isr_stack_frame_t* stack_frame) {
+    kernel_log("timer");
+
+    (void)stack_frame;
+    x2apic_send_eoi();
+}

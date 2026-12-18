@@ -5,6 +5,7 @@
 #include "config.h"
 #include "debug.h"
 #include "display.h"
+#include "memory.h"
 #include "panic.h"
 #include "proc.h"
 #include "sched.h"
@@ -93,6 +94,11 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 #if PS2
     sched_queue_kernel_task(PS2_initialise, NULL, 0);
 #endif
+
+    x2apic_write(tcdr, DIVIDE_BY_1);
+    x2apic_write(lvt_timer, ((lapic_lvt_timer_t){.vector = TIMER_VECTOR, .timer_mode = ONE_SHOT}.raw));
+    x2apic_write(icnt, 1000000000);
+    kernel_log("timer start");
 
     sched_queue_kernel_task(sh_main, NULL, 0);
 
