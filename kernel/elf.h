@@ -104,7 +104,7 @@ typedef struct {
 
 int elf_check_header(elf_hdr_t* hdr);
 
-void* elf_load_program(pcb_t* pcb);
+void* elf_load_program(tcb_t* tcb);
 
 void elf_load_tls(elf_phdr_t* tls_phdr);
 

@@ -3,6 +3,7 @@
 #include "syscall.h"
 
 #include "asm.h"
+#include "cpu_info.h"
 #include "gdt.h"
 #include "time.h"
 #include "vmm.h"
@@ -202,6 +203,6 @@ size_t sys_debug(char* str, size_t n) {
     static thread_local char buf[MAX_KERNEL_PRINTF_LEN + 1];
     user_memcpy(buf, str, min(n, MAX_KERNEL_PRINTF_LEN));
 
-    kernel_log("P%d: %s", curr_proc->pid, buf);
+    kernel_log("P%d: %s", cpu_info->curr_proc->pid, buf);
     return 0;
 }

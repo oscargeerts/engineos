@@ -11,6 +11,7 @@
 
 #include "../arch/x86/acpi.h"
 #include "../arch/x86/apic.h"
+#include "../arch/x86/cpu_info.h"
 #include "../arch/x86/msr.h"
 #include "../arch/x86/pmm.h"
 #include "../arch/x86/time.h"
@@ -184,7 +185,7 @@ int PCI_install_MSI_interrupt(pci_addr_t base, size_t vector) {
     PCI_write_at_offset(bus, dev, func, PCI_STATUS_COMMAND_OFFSET, status_command | (1 << 10) | (1 << 2));
 
     uint64_t lapic_base = rdmsr(MSR_LAPIC_BASE) & ~0xfff;
-    msi_cap.msg_addr.raw = (lapic_base | cpu_info.lapic_id << 12);
+    msi_cap.msg_addr.raw = (lapic_base | cpu_info->lapic_id << 12);
     msi_cap.msg_data = (msi_msg_data_t){.vector = vector};
 
     msi_cap.msg_ctrl.multiple_msg_enable = msi_cap.msg_ctrl.multiple_msg_capable;

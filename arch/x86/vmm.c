@@ -3,6 +3,7 @@
 #include <efi.h>
 
 #include "vmm.h"
+#include "cpu_info.h"
 #include "idt.h"
 #include "syscall.h"
 #include "time.h"
@@ -33,15 +34,17 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
     vaddr_t vaddr = {get_reg(cr2)};
 
     if (err.user) {
+        swapgs();
         sh_printf("Killed.  Memory access violation at %x.\n", vaddr);
-        kernel_log("VMM: Process %d killed due to memory access violation at %x.", curr_proc->pid, vaddr);
+        kernel_log("VMM: Process %d killed due to memory access violation at %x.", cpu_info->curr_proc->pid, vaddr);
         sys_exit(-1);
     }
 
     if (err.present && vaddr.raw < VMM_PHYS_MEM_BASE) {
+        swapgs();
         const char* violation = err.instruction_fetch ? "SMEP" : "SMAP";
         sh_printf("Killed.  %s violation at %x.\n", violation, vaddr);
-        kernel_log("VMM: Process %d killed due to %s violation at %x.", curr_proc->pid, violation, vaddr);
+        kernel_log("VMM: Process %d killed due to %s violation at %x.", cpu_info->curr_proc->pid, violation, vaddr);
         sys_exit(-1);
     }
 
@@ -315,12 +318,12 @@ void* VMM_alloc_pages_usermode(size_t n) {
     paddr_t base = PMM_alloc_frames(n);
     VMM_map_region(base, n * FRAME_SIZE, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1, .xd = 1});
 
-    proc_frame_allocation_t* alloc_table = curr_proc->proc_allocations;
-    for (size_t i = 0; i < curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
+    proc_frame_allocation_t* alloc_table = cpu_info->curr_proc->proc_allocations;
+    for (size_t i = 0; i < cpu_info->curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
         if (alloc_table[i].n) continue;
 
         alloc_table[i] = (proc_frame_allocation_t){.base = base, .n = n};
-        curr_proc->proc_num_allocated_frames += n;
+        cpu_info->curr_proc->proc_num_allocated_frames += n;
         break;
     }
 
@@ -334,12 +337,12 @@ void VMM_free_pages_kernelmode(vaddr_t base, size_t n) {
 void VMM_free_pages_usermode(vaddr_t base, size_t n) {
     paddr_t base_paddr = get_paddr_user(base);
 
-    proc_frame_allocation_t* alloc_table = curr_proc->proc_allocations;
-    for (size_t i = 0; i < curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
+    proc_frame_allocation_t* alloc_table = cpu_info->curr_proc->proc_allocations;
+    for (size_t i = 0; i < cpu_info->curr_proc->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
         if (alloc_table[i].base != base_paddr) continue;
 
         alloc_table[i] = (proc_frame_allocation_t){};
-        curr_proc->proc_num_allocated_frames -= n;
+        cpu_info->curr_proc->proc_num_allocated_frames -= n;
         break;
     }
 

@@ -9,6 +9,7 @@
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
+#include "../arch/x86/cpu_info.h"
 #include "../arch/x86/registers.h"
 #include "../arch/x86/time.h"
 
@@ -30,14 +31,14 @@ void debug_log_printf(const char* fmt, ...) {
 
 #if DEFERED_LOGGING
     thread_locked (log_lock, __ATOMIC_RELAXED) {
-        debug_log_buf_idx += sprintf(debug_log_buf + debug_log_buf_idx, "[T%d][%tm] ", cpu_info.lapic_id, system_clock_us());
+        debug_log_buf_idx += sprintf(debug_log_buf + debug_log_buf_idx, "[T%d][%tm] ", cpu_info->lapic_id, system_clock_us());
         debug_log_buf_idx += vsprintf(debug_log_buf + debug_log_buf_idx, fmt, args);
     }
 #else
-    static thread_local char buf[MAX_KERNEL_PRINTF_LEN];
-    vsprintf(buf, fmt, args);
-
     thread_locked (__ATOMIC_RELAXED) {
+        static char buf[MAX_KERNEL_PRINTF_LEN];
+        vsprintf(buf, fmt, args);
+
         debug_log_header();
         debug_log_output(buf);
     }
@@ -45,8 +46,8 @@ void debug_log_printf(const char* fmt, ...) {
 }
 
 static void debug_log_header() {
-    static thread_local char buf[64];
-    sprintf(buf, "[T%d][%tm] ", cpu_info.lapic_id, system_clock_us());
+    static char buf[64];
+    sprintf(buf, "[T%d][%tm] ", cpu_info->lapic_id, system_clock_us());
     debug_log_output(buf);
 }
 

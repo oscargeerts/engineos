@@ -18,7 +18,7 @@ static size_t elf_find_load_frames(elf_hdr_t* hdr, elf_phdr_t* phdrs, size_t fil
 static elf_shdr_t* elf_find_section(char* string_table, elf_hdr_t* hdr, elf_shdr_t* shdrs, const char* label);
 static size_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_shdr_t* symtab_section, elf_shdr_t* strtab_section, const char* label);
 
-static int elf_load_psegments(pcb_t* pcb, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
+static int elf_load_psegments(tcb_t* tcb, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs);
 
 int elf_check_header(elf_hdr_t* hdr) {
     errorif(hdr->magic != ELF_MAGIC, return -1, "ELF: Not an ELF executable.");
@@ -64,7 +64,7 @@ static size_t elf_find_symbol_offset(elf_hdr_t* hdr, elf_phdr_t* phdrs, elf_shdr
     return -1ULL;
 }
 
-static int elf_load_psegments(pcb_t* pcb, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
+static int elf_load_psegments(tcb_t* tcb, void* filebuf, elf_hdr_t* hdr, elf_phdr_t* phdrs) {
     for (int i = 0; i < hdr->phdr_num_entries; i++) {
         if (phdrs[i].type != ELF_PHDR_TYPE_LOAD) continue;
 
@@ -72,11 +72,11 @@ static int elf_load_psegments(pcb_t* pcb, void* filebuf, elf_hdr_t* hdr, elf_phd
         void* file_addr = filebuf + (size_t)phdrs[i].offset;
 
         errorif(phdrs[i].filesz > phdrs[i].memsz, return -1, "ELF: Invalid program header: filesz > memsz.");
-        errorif(phdrs[i].offset + phdrs[i].filesz > pcb->file->size, return -1, "ELF: Invalid program header: filesz larger than file size.");
+        errorif(phdrs[i].offset + phdrs[i].filesz > tcb->file->size, return -1, "ELF: Invalid program header: filesz larger than file size.");
 
         size_t frames = num_frames(phdrs[i].memsz);
         paddr_t paddr = PMM_alloc_frames(frames);
-        pcb->proc_allocations[pcb->proc_num_allocated_frames++] = (proc_frame_allocation_t){.base = paddr, .n = frames};
+        tcb->proc_allocations[tcb->proc_num_allocated_frames++] = (proc_frame_allocation_t){.base = paddr, .n = frames};
 
         pt_entry_t flags = {.p = phdrs[i].flags.r, .rw = phdrs[i].flags.w, .us = 1, .xd = !phdrs[i].flags.x};
         VMM_map_region(paddr, phdrs[i].memsz, load_addr - paddr, flags);
@@ -91,11 +91,11 @@ static int elf_load_psegments(pcb_t* pcb, void* filebuf, elf_hdr_t* hdr, elf_phd
     return 0;
 }
 
-void* elf_load_program(pcb_t* pcb) {
-    elf_hdr_t* hdr = (elf_hdr_t*)pcb->file->buf;
+void* elf_load_program(tcb_t* tcb) {
+    elf_hdr_t* hdr = (elf_hdr_t*)tcb->file->buf;
     elf_phdr_t* phdrs = (void*)hdr + (size_t)hdr->phdr_offset;
 
-    errorif(elf_load_psegments(pcb, pcb->file->buf, hdr, phdrs) == -1, return NULL, "ELF: Failed to load program segments.");
+    errorif(elf_load_psegments(tcb, tcb->file->buf, hdr, phdrs) == -1, return NULL, "ELF: Failed to load program segments.");
     return hdr->pentry_offset;
 }
 

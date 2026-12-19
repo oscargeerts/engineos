@@ -3,6 +3,7 @@
 #include "apic.h"
 #include "acpi.h"
 #include "asm.h"
+#include "cpu_info.h"
 #include "gdt.h"
 #include "idt.h"
 #include "syscall.h"
@@ -22,8 +23,6 @@ static void x2apic_enable();
 
 static void x2apic_broadcast_init_ipi();
 static void x2apic_broadcast_sipi();
-
-thread_local cpu_info_t cpu_info;
 
 static size_t bsp_lapic_id;
 
@@ -64,13 +63,22 @@ void __attribute__((noreturn)) ap_start() {
     set_reg(cr3, kernel_cr3);
     lidt(kernel_idtr);
 
+    cpu_info_t* cpu_info_ptr = VMM_alloc_pages_kernelmode(num_pages(sizeof(cpu_info_t)), PAGE_SIZE_4KB);
+    wrgsbase_kernel(0);
+    wrgsbase(cpu_info_ptr);
+
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
-    set_stack(ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB);
+    void* stack_top = ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB;
+
+    cpu_info->is_bsp = false;
+    cpu_info->lapic_id = lapic_id;
+    cpu_info->kernel_rsp = stack_top;
+    cpu_info->curr_proc = &kernel_proc;
+
+    set_stack(stack_top);
 
     elf_phdr_t* tls_phdr = get_vaddr_kernel((paddr_t)boot_info->tls_phdr);
     elf_load_tls(tls_phdr);
-
-    cpu_info = (cpu_info_t){.is_bsp = false, .lapic_id = lapic_id};
 
     GDT_initialise();
 
@@ -91,7 +99,7 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
         ap_bitfield |= 1 << lapics[i];
     }
 
-    ap_initialised_bitfield |= (1 << cpu_info.lapic_id);
+    ap_initialised_bitfield |= (1 << cpu_info->lapic_id);
 
     kernel_cr3 = get_reg(cr3);
     kernel_idtr = sidt();
@@ -102,7 +110,7 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
 static void x2apic_broadcast_init_ipi() {
 #if KVM
     lapic_icr_t init_ipi = {.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
-    vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info.lapic_id), 0, 0, init_ipi.raw);
+    vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info->lapic_id), 0, 0, init_ipi.raw);
 #else
     lapic_icr_t init_ipi = {.dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, init_ipi.raw);
@@ -113,7 +121,7 @@ static void x2apic_broadcast_sipi() {
     paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
 #if KVM
     lapic_icr_t sipi = {.vector = vector, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
-    vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info.lapic_id), 0, 0, sipi.raw);
+    vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info->lapic_id), 0, 0, sipi.raw);
 #else
     lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
     x2apic_write(icr, sipi.raw);
@@ -162,7 +170,7 @@ void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest) {
 
 void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t vector) {
     uint64_t lapic_base = rdmsr(MSR_LAPIC_BASE) & ~0xfff;
-    entry->msg_addr = (void*)(lapic_base | cpu_info.lapic_id << 12);
+    entry->msg_addr = (void*)(lapic_base | cpu_info->lapic_id << 12);
     entry->msg_data = vector;
     entry->vector_ctrl.raw = 0;
 }
@@ -176,4 +184,11 @@ void __attribute__((interrupt, target("general-regs-only"))) timer_interrupt_han
 
     (void)stack_frame;
     x2apic_send_eoi();
+}
+
+void x2apic_set_timer(size_t cycles) {
+    x2apic_write(lvt_timer, ((lapic_lvt_timer_t){.vector = TIMER_VECTOR, .timer_mode = TSC_DEADLINE}.raw));
+    wrmsr(MSR_IA32_TSC_DEADLINE, rdtsc() + cycles);
+
+    kernel_log("APIC: Set timer for %d cycles.", cycles);
 }

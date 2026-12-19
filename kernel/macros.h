@@ -27,7 +27,7 @@ static inline void void_args(...) {return;}
 #endif
 
 #define bsp_log(fmt, ...) do { \
-    if (cpu_info.is_bsp) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
+    if (cpu_info->is_bsp) kernel_log(fmt __VA_OPT__(,) __VA_ARGS__); \
 } while (0)
 
 #define errorif(exp, action, fmt, ...) do { \
@@ -101,9 +101,9 @@ static inline void tl_cleanup(tl_lock_t* tl_lock) {
 // }
 #define thread_locked(...) MACRO_DISPATCH(THREAD_LOCKED_, NARGS(__VA_ARGS__))(__COUNTER__, __VA_ARGS__)
 
-// 'startID' and 'endID' must be static in case stack is switched during timing
+// Won't work if stack is changed by timed code
 #define TIME_UNIQUE(conversion, id) \
-    CONCAT(outer, id): for (static thread_local size_t CONCAT(start, id), CONCAT(end, id);;) \
+    CONCAT(outer, id): for (size_t CONCAT(start, id), CONCAT(end, id);;) \
         if (1) { \
             CONCAT(start, id) = rdtsc(); \
             goto CONCAT(body, id); \

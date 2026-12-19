@@ -7,6 +7,7 @@
 
 #include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
+#include "../arch/x86/cpu_info.h"
 #include "../arch/x86/time.h"
 
 static volatile kernel_task_t kernel_task;
@@ -18,7 +19,7 @@ static char* ap_wakeup_vectors[MAX_LAPICS];
 
 void __attribute__((noreturn)) sched_wait() {
     for (;;) {
-        thread_locked (__ATOMIC_SEQ_CST) ap_waiting_bitfield |= (1 << cpu_info.lapic_id);
+        thread_locked (__ATOMIC_SEQ_CST) ap_waiting_bitfield |= (1 << cpu_info->lapic_id);
 #if MONITOR_MWAIT
         ap_wakeup_vectors[cpu_info.lapic_id] = cpu_info.wakeup_vector;
         monitor(cpu_info.wakeup_vector);

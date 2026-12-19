@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-#include "asm.h"
+#include "idt.h"
 #include "msr.h"
 
 #include "../../kernel/debug.h"
@@ -38,15 +38,6 @@
 #define x2apic_read(reg) rdmsr(X2APIC_REG_MSR(reg))
 #define x2apic_write(reg, val) wrmsr(X2APIC_REG_MSR(reg), val)
 #endif
-
-typedef struct {
-    bool is_bsp;
-    size_t lapic_id;
-
-#if !QEMU
-    char __attribute__((aligned(MONITOR_ALIGNMENT))) wakeup_vector[64];
-#endif
-} cpu_info_t;
 
 typedef enum {
     DEST_NONE = 0b00,
@@ -225,8 +216,6 @@ typedef struct __attribute__((packed)) {
     pad_bytes(0x50);
 } lapic_regs_t;
 
-extern thread_local cpu_info_t cpu_info;
-
 bool all_aps_initialised();
 bool no_aps_initialised();
 
@@ -240,3 +229,4 @@ void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t 
 void x2apic_send_eoi();
 
 void __attribute__((interrupt, target("general-regs-only"))) timer_interrupt_handler(isr_stack_frame_t* stack_frame);
+void x2apic_set_timer(size_t cycles);

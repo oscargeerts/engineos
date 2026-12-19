@@ -19,14 +19,11 @@ typedef struct {
     size_t n;
 } proc_frame_allocation_t;
 
-typedef struct pcb pcb_t;
-struct __attribute__((aligned(32))) pcb {
-    void* kernel_rsp;
-    void* user_rsp;
-
+typedef struct tcb tcb_t;
+struct __attribute__((aligned(32))) tcb {
     pid_t pid;
-    pcb_t* next;
-    pcb_t* parent;
+    tcb_t* next;
+    tcb_t* parent;
 
     void* entry;
 
@@ -53,7 +50,7 @@ struct __attribute__((aligned(32))) pcb {
     void* xsaves_buf;
 };
 
-extern thread_local pcb_t* curr_proc;
+extern tcb_t kernel_proc;
 
 void proc_initialise();
 

@@ -14,6 +14,7 @@
 #include "../arch/x86/acpi.h"
 #include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
+#include "../arch/x86/cpu_info.h"
 #include "../arch/x86/gdt.h"
 #include "../arch/x86/idt.h"
 #include "../arch/x86/ioapic.h"
@@ -31,15 +32,14 @@
 boot_info_t* boot_info;
 EFI_SYSTEM_TABLE* efi_system_table;
 
+static cpu_info_t bsp_cpu_info;
+
 __attribute__ ((noreturn)) void die() {
-    kernel_log("SYSTEM: Dead.");
     for (;;) __asm__ volatile("cli; hlt");
     unreachable();
 }
 
 __attribute__ ((noreturn)) void reboot() {
-    kernel_log("SYSTEM: Rebooting.");
-
     // Triple fault
     idtr_t null_idt = (idtr_t){.limit = 0};
     lidt(null_idt);
@@ -67,7 +67,10 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     boot_info = get_vaddr_kernel((paddr_t)boot_info_ptr);
     boot_info->kernel = get_vaddr_kernel((paddr_t)boot_info->kernel);
 
-    cpu_info = (cpu_info_t){.is_bsp = true, .lapic_id = cpuid(1, 0, ebx) >> 24};
+    wrgsbase(&bsp_cpu_info);
+    cpu_info->is_bsp = true;
+    cpu_info->lapic_id = cpuid(1, 0, ebx) >> 24;
+    cpu_info->kernel_rsp = init_stack + PAGE_SIZE_4KB;
 
     display_initialise();
     tty_initialise();
@@ -94,11 +97,6 @@ int kernel_main(boot_info_t* boot_info_ptr) {
 #if PS2
     sched_queue_kernel_task(PS2_initialise, NULL, 0);
 #endif
-
-    x2apic_write(tcdr, DIVIDE_BY_1);
-    x2apic_write(lvt_timer, ((lapic_lvt_timer_t){.vector = TIMER_VECTOR, .timer_mode = ONE_SHOT}.raw));
-    x2apic_write(icnt, 1000000000);
-    kernel_log("timer start");
 
     sched_queue_kernel_task(sh_main, NULL, 0);
 

@@ -18,6 +18,8 @@
 #define disable_user_mem_access() __asm__ volatile("clac");
 #define enable_user_mem_access() __asm__ volatile("stac");
 
+#define swapgs() __asm__ volatile("swapgs");
+
 #define pause() __asm__ volatile("pause" ::: "memory")
 #define sleep() __asm__ volatile("sti; hlt; nop"); // nop present so idle threads appear sleeping to GDB
 
@@ -159,8 +161,20 @@ static inline uint16_t str() {
     return ret;
 }
 
+static inline vaddr_t rdfsbase() {
+    vaddr_t ret;
+    __asm__ volatile("rdfsbase %0" : "=r"(ret));
+    return ret;
+}
+
 static inline void wrfsbase(vaddr_t val) {
     __asm__ volatile("wrfsbase %0" :: "r"(val));
+}
+
+static inline vaddr_t rdgsbase() {
+    vaddr_t ret;
+    __asm__ volatile("rdgsbase %0" : "=r"(ret));
+    return ret;
 }
 
 static inline void wrgsbase(vaddr_t val) {
@@ -192,16 +206,16 @@ static inline void mwait(sleep_state_t sleep_state) {
     __asm__ volatile("mwait" :: "a"(sleep_state), "c"(0));
 }
 
-static inline void cpu_save_state(pcb_t* pcb) {
+static inline void cpu_save_state(tcb_t* tcb) {
     for_all_callee_saved_regs(push_gp_reg);
     push_flags();
-    save_stack(pcb->rsp);
-    xsaves(pcb->xsaves_buf);
+    save_stack(tcb->rsp);
+    xsaves(tcb->xsaves_buf);
 }
 
-static inline void cpu_load_state(pcb_t* pcb) {
-    xrstors(pcb->xsaves_buf);
-    set_stack(pcb->rsp);
+static inline void cpu_load_state(tcb_t* tcb) {
+    xrstors(tcb->xsaves_buf);
+    set_stack(tcb->rsp);
     pop_flags();
     for_all_callee_saved_regs(pop_gp_reg);
 }
