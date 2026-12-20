@@ -76,7 +76,7 @@ static int elf_load_psegments(tcb_t* tcb, void* filebuf, elf_hdr_t* hdr, elf_phd
 
         size_t frames = num_frames(phdrs[i].memsz);
         paddr_t paddr = PMM_alloc_frames(frames);
-        tcb->proc_allocations[tcb->proc_num_allocated_frames++] = (proc_frame_allocation_t){.base = paddr, .n = frames};
+        proc_register_allocation(tcb, paddr, frames);
 
         pt_entry_t flags = {.p = phdrs[i].flags.r, .rw = phdrs[i].flags.w, .us = 1, .xd = !phdrs[i].flags.x};
         VMM_map_region(paddr, phdrs[i].memsz, load_addr - paddr, flags);
@@ -99,7 +99,7 @@ void* elf_load_program(tcb_t* tcb) {
     return hdr->pentry_offset;
 }
 
-void elf_load_tls(elf_phdr_t* tls_phdr) {
+void elf_load_tls(tcb_t* tcb, elf_phdr_t* tls_phdr) {
     // Extra page to store fs_base
     void* load_addr = VMM_alloc_pages_kernelmode(num_pages(tls_phdr->memsz) + 1, PAGE_SIZE_4KB);
 
@@ -107,9 +107,12 @@ void elf_load_tls(elf_phdr_t* tls_phdr) {
     memset(load_addr, 0, tls_phdr->memsz);
     memcpy(load_addr, file_addr, tls_phdr->filesz);
 
-    void** tcb = load_addr + tls_phdr->memsz;
-    *tcb = tcb;
-    wrfsbase(*tcb);
+    tcb->tls = load_addr;
+    tcb->tls_size = tls_phdr->memsz;
+
+    void** tls = load_addr + tls_phdr->memsz;
+    *tls = tls;
+    wrfsbase(*tls);
 }
 
 char* elf_find_symbol_name(elf_sym_t* ret_info, void* filebuf, void* addr) {

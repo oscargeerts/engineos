@@ -29,7 +29,6 @@ static size_t bsp_lapic_id;
 static size_t ap_bitfield;
 static size_t ap_initialised_bitfield;
 
-static void* ap_stacks = NULL;
 static paddr_t kernel_cr3;
 static idtr_t kernel_idtr;
 
@@ -68,17 +67,13 @@ void __attribute__((noreturn)) ap_start() {
     wrgsbase(cpu_info_ptr);
 
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
-    void* stack_top = ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB;
 
     cpu_info->is_bsp = false;
     cpu_info->lapic_id = lapic_id;
-    cpu_info->kernel_rsp = stack_top;
+    cpu_info->kernel_rsp = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB) + PAGE_SIZE_4KB;
     cpu_info->curr_proc = &kernel_proc;
 
-    set_stack(stack_top);
-
-    elf_phdr_t* tls_phdr = get_vaddr_kernel((paddr_t)boot_info->tls_phdr);
-    elf_load_tls(tls_phdr);
+    set_stack(cpu_info->kernel_rsp);
 
     GDT_initialise();
 
@@ -103,8 +98,6 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
 
     kernel_cr3 = get_reg(cr3);
     kernel_idtr = sidt();
-
-    ap_stacks = VMM_alloc_pages_kernelmode(num_lapics, PAGE_SIZE_4KB);
 }
 
 static void x2apic_broadcast_init_ipi() {

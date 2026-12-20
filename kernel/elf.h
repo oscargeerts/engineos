@@ -106,6 +106,6 @@ int elf_check_header(elf_hdr_t* hdr);
 
 void* elf_load_program(tcb_t* tcb);
 
-void elf_load_tls(elf_phdr_t* tls_phdr);
+void elf_load_tls(tcb_t* tcb, elf_phdr_t* tls_phdr);
 
 char* elf_find_symbol_name(elf_sym_t* ret_info, void* filebuf, void* addr);

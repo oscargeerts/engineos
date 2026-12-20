@@ -223,7 +223,7 @@ FILE* ext4_read_file(const char* path) {
 }
 
 int ext4_list_directory_contents(const char* path) {
-    static thread_local char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
+    static char filename_buf[EXT4_MAX_FILENAME_LEN + 1];
 
     errorif(!ext4_is_directory(path), return -1, "EXT4: Error: cannot list contents of non-directory \"%s\"", path);
 

@@ -38,6 +38,9 @@ struct __attribute__((aligned(32))) tcb {
     void* proc_kernel_stack;
     size_t proc_kernel_stack_size;
 
+    void* tls;
+    size_t tls_size;
+
     proc_frame_allocation_t* proc_allocations;
     size_t proc_allocations_size;
     size_t proc_num_allocated_frames;
@@ -56,3 +59,6 @@ void proc_initialise();
 
 size_t proc_exec(const char* path, int argc, char** argv);
 extern size_t (*proc_exit(size_t));
+
+void proc_register_allocation(tcb_t* tcb, paddr_t base, size_t n);
+void proc_unregister_allocation(tcb_t* tcb, paddr_t base, size_t n);

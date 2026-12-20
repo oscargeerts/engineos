@@ -60,7 +60,6 @@ EFI_STATUS efi_main(EFI_HANDLE i_handle, EFI_SYSTEM_TABLE *s_table) {
 
     boot_info->system_table = system_table;
     boot_info->kernel = efi_read_esp_file(esp_root, L"\\engineos\\kernel.elf", &boot_info->kernel_size);
-    boot_info->tls_phdr = elf_load_kernel_tls(boot_info->kernel);
     boot_info->bootloader_log = bootloader_log;
     boot_info->display_edid = efi_get_display_edid(&boot_info->display_edid_size);
     boot_info->gop_mode = efi_get_gop_mode(boot_info->display_edid);

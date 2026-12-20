@@ -104,10 +104,13 @@ size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t 
 }
 
 size_t sys_exec(const char* path, int argc, char** argv) {
-    static thread_local char path_buf[EXT4_MAX_PATH_LEN + 1];
+    char* path_buf = VMM_alloc_pages_kernelmode(num_pages(EXT4_MAX_PATH_LEN + 1), PAGE_SIZE_4KB);
+    memset(path_buf, 0, EXT4_MAX_PATH_LEN + 1);
     user_strncpy(path_buf, path, EXT4_MAX_PATH_LEN);
 
-    return proc_exec(path_buf, argc, argv);
+    size_t ret = proc_exec(path_buf, argc, argv);
+    VMM_free_pages_kernelmode(path_buf, num_pages(EXT4_MAX_PATH_LEN + 1));
+    return ret;
 }
 
 size_t __attribute__((naked)) sys_exit(size_t) {
@@ -117,10 +120,12 @@ size_t __attribute__((naked)) sys_exit(size_t) {
 size_t sys_print(size_t location, char* str) {
     errorif(str == NULL, return -1, "PRINT: Invalid string pointer");
 
-    static thread_local char buf[MAX_KERNEL_PRINTF_LEN + 1];
-    user_strncpy(buf, str, MAX_KERNEL_PRINTF_LEN);
+    static char buf[MAX_KERNEL_PRINTF_LEN + 1];
 
-    sh_printf("%s", buf);
+    thread_locked (__ATOMIC_RELAXED) {
+        user_strncpy(buf, str, MAX_KERNEL_PRINTF_LEN);
+        sh_printf("%s", buf);
+    }
 
     (void)location;
     return 0;
@@ -154,7 +159,8 @@ size_t sys_unmap_device(size_t device_id, void** device) {
 }
 
 size_t sys_fopen(const char* path) {
-    static thread_local char path_buf[EXT4_MAX_PATH_LEN + 1];
+    char* path_buf = VMM_alloc_pages_kernelmode(num_pages(EXT4_MAX_PATH_LEN + 1), PAGE_SIZE_4KB);
+    memset(path_buf, 0, EXT4_MAX_PATH_LEN + 1);
     user_strncpy(path_buf, path, EXT4_MAX_PATH_LEN);
 
     kernel_log("SYSCALL: Attempting to open file %s", path_buf);
@@ -170,6 +176,7 @@ size_t sys_fopen(const char* path) {
     disable_user_mem_access();
 
     ext4_close_file(kernel_file);
+    VMM_free_pages_kernelmode(path_buf, num_pages(EXT4_MAX_PATH_LEN + 1));
     return (size_t)file;
 }
 
@@ -200,9 +207,12 @@ size_t sys_rdmsr(uint32_t msr) {
 }
 
 size_t sys_debug(char* str, size_t n) {
-    static thread_local char buf[MAX_KERNEL_PRINTF_LEN + 1];
-    user_memcpy(buf, str, min(n, MAX_KERNEL_PRINTF_LEN));
+    static char buf[MAX_KERNEL_PRINTF_LEN + 1];
 
-    kernel_log("P%d: %s", cpu_info->curr_proc->pid, buf);
+    thread_locked (__ATOMIC_RELAXED) {
+        user_memcpy(buf, str, min(n, MAX_KERNEL_PRINTF_LEN));
+        kernel_log("P%d: %s", cpu_info->curr_proc->pid, buf);
+    }
+
     return 0;
 }

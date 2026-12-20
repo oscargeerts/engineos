@@ -186,3 +186,25 @@ size_t proc_exit(size_t code) {                                                 
 
     return code;
 }
+
+void proc_register_allocation(tcb_t* tcb, paddr_t base, size_t n) {
+    proc_frame_allocation_t* alloc_table = tcb->proc_allocations;
+    for (size_t i = 0; i < tcb->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
+        if (alloc_table[i].n) continue;
+
+        alloc_table[i] = (proc_frame_allocation_t){.base = base, .n = n};
+        tcb->proc_num_allocated_frames += n;
+        break;
+    }
+}
+
+void proc_unregister_allocation(tcb_t* tcb, paddr_t base, size_t n) {
+    proc_frame_allocation_t* alloc_table = tcb->proc_allocations;
+    for (size_t i = 0; i < tcb->proc_allocations_size / sizeof(proc_frame_allocation_t); i++) {
+        if (alloc_table[i].base != base) continue;
+
+        alloc_table[i] = (proc_frame_allocation_t){};
+        tcb->proc_num_allocated_frames -= n;
+        break;
+    }
+}

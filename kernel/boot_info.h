@@ -28,8 +28,6 @@ typedef struct {
     size_t kernel_size;
     size_t kernel_loaded_size;
 
-    elf_phdr_t* tls_phdr;
-
     char* bootloader_log;
 
     edid_t* display_edid;

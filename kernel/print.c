@@ -71,14 +71,16 @@ int kp_puts(const char* str) {
 }
 
 int kp_printf(const char* fmt, ...) {
-    static thread_local char buf[MAX_KERNEL_PRINTF_LEN];
+    static char buf[MAX_KERNEL_PRINTF_LEN];
 
     va_list args;
     va_start(args, fmt);
 
-    int len = vsprintf(buf, fmt, args);
-
-    kp_puts(buf);
+    int len;
+    thread_locked (__ATOMIC_RELAXED) {
+        len = vsprintf(buf, fmt, args);
+        kp_puts(buf);
+    }
 
     va_end(args);
     return len;
