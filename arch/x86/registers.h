@@ -77,11 +77,12 @@ typedef union {
 } rflags_t;
 
 typedef union {
-    uint16_t raw;
+    uint64_t raw;
     struct {
-        uint16_t rpl:2;
-        uint16_t ti:1;
-        uint16_t index:13;
+        uint64_t rpl:2;
+        uint64_t ti:1;
+        uint64_t index:13;
+        uint64_t:48;
     };
 } segment_selector_t;
 
@@ -179,6 +180,20 @@ typedef union {
         uint64_t:48;
     };
 } efer_t;
+
+typedef struct {
+    for_all_gp_regs(declare_gp_regs_struct_member);
+
+    uint64_t rip;
+
+    segment_selector_t cs;
+    uint64_t:48;
+
+    rflags_t rflags;
+
+    segment_selector_t ss;
+    uint64_t:48;
+} isr_frame_t;
 
 #define for_all_avx2_regs(DO) \
     DO(ymm0) \

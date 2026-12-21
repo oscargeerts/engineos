@@ -69,7 +69,16 @@ void GDT_initialise() {
     GDT_load_system_entry((void*)(cpu_info_flat->gdt + 5), &cpu_info_flat->tss, sizeof(tss_t) - 1, GDT_ACCESS_TSS, GDT_FLAGS_TSS);
 
     gdtr_t gdtr = {GDT_NUM_ENTRIES * sizeof(gdt_entry_t) - 1, cpu_info_flat->gdt};
-    cpu_info->tss.rsp0 = cpu_info_flat->interrupt_stack + PAGE_SIZE_4KB;
+
+    cpu_info->tss.rsp0 = cpu_info_flat->rsp0_stack + PAGE_SIZE_4KB;
+
+    cpu_info->tss.ist1 = cpu_info_flat->ist1_stack + PAGE_SIZE_4KB;
+    cpu_info->tss.ist2 = cpu_info_flat->ist2_stack + PAGE_SIZE_4KB;
+    cpu_info->tss.ist3 = cpu_info_flat->ist3_stack + PAGE_SIZE_4KB;
+    cpu_info->tss.ist4 = cpu_info_flat->ist4_stack + PAGE_SIZE_4KB;
+    cpu_info->tss.ist5 = cpu_info_flat->ist5_stack + PAGE_SIZE_4KB;
+    cpu_info->tss.ist6 = cpu_info_flat->ist6_stack + PAGE_SIZE_4KB;
+    cpu_info->tss.ist7 = cpu_info_flat->ist7_stack + PAGE_SIZE_4KB;
 
     lgdt(gdtr);
     ltr(GDT_TSS_SEGMENT);

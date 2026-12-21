@@ -36,6 +36,12 @@ int gpt_parse_partitions(dev_nvme_t* drive) {
                     kernel_log("GPT: Found Ext4 Partition at LBA %d.", partition_table[i].start);
                     ext4_initialise(drive, partition_table[i].start);
                     break;
+                case 0: break;
+                default:
+                    kernel_log("GPT: Unknown partition with type %x %x.",
+                               (uint64_t)partition_table[i].type,
+                               (uint64_t)(partition_table[i].type >> 64)
+                    );
             }
         }
     }

@@ -17,9 +17,9 @@
 static void keyboard_enqueue(usb_keyboard_boot_report_t event);
 
 static __attribute__((section("dev_keyboard_rodata"), nonstring)) const char key_char_table[NUM_KEYS] =
-    "\0\0\0\0abcdefghijklmnopqrstuvwxyz1234567890\n\0\b\t -=[]\\;'`,./\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0/*-+\n1234567890.";
+    "\0\0\0\0abcdefghijklmnopqrstuvwxyz1234567890\n\0\b\t -=[]\\\0;'`,./\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0/*-+\n1234567890.";
 static __attribute__((section("dev_keyboard_rodata"), nonstring)) const char key_char_table_shift[NUM_KEYS] =
-    "\0\0\0\0ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()\n\0\b\t _+{}|:\"~<>?\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0/*-+\n1234567890.";
+    "\0\0\0\0ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()\n\0\b\t _+{}|\0:\"~<>?\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0/*-+\n1234567890.";
 
 bool usb_kbd_initialised = false;
 size_t kb_slot, kb_endpoint;

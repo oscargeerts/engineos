@@ -15,15 +15,11 @@
 #define GDT_USER_CS_SEGMENT 0x20l
 #define GDT_TSS_SEGMENT 0x28l
 
-#define GDT_ACCESS_TYPE_LDT 0x2
-#define GDT_ACCESS_TYPE_TSS 0x9
-#define GDT_ACCESS_TYPE_TSS_BUSY 0xb
-
 #define GDT_ACCESS_KERNEL_CS (gdt_access_t){.rw = 1, .e = 1, .s = 1, .p = 1}
 #define GDT_ACCESS_KERNEL_DS (gdt_access_t){.rw = 1, .s = 1, .p = 1}
 #define GDT_ACCESS_USER_DS (gdt_access_t){.rw = 1, .s = 1, .dpl = 3, .p = 1}
 #define GDT_ACCESS_USER_CS (gdt_access_t){.rw = 1, .e = 1, .s = 1, .dpl = 3, .p = 1}
-#define GDT_ACCESS_TSS (gdt_access_t){.type = GDT_ACCESS_TYPE_TSS, .system_p = 1}
+#define GDT_ACCESS_TSS (gdt_access_t){.type = TSS, .system_p = 1}
 
 #define GDT_FLAGS_KERNEL_CS (gdt_flags_t){.l = 1, .g = 1}
 #define GDT_FLAGS_KERNEL_DS (gdt_flags_t){.db = 1, .g = 1}
@@ -43,7 +39,12 @@ typedef union {
         uint8_t p:1;
     };
     struct {
-        uint8_t type:4;
+        enum : uint8_t {
+            LDT = 0x2,
+            TSS = 0x9,
+            TSS_BUSY = 0xb
+        } type:4;
+
         uint8_t:3;
         uint8_t system_p:1;
     };

@@ -32,7 +32,7 @@
 boot_info_t* boot_info;
 EFI_SYSTEM_TABLE* efi_system_table;
 
-static cpu_info_t bsp_cpu_info;
+static __attribute__((noinit)) cpu_info_t bsp_cpu_info;
 
 __attribute__ ((noreturn)) void die() {
     for (;;) __asm__ volatile("cli; hlt");

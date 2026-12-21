@@ -17,12 +17,13 @@
 
 static __attribute__((aligned(IDT_ALIGNMENT))) idt_entry_t idt[IDT_MAX_INTERRUPTS];
 
-void IDT_set_ISR(uint8_t vector, isr_stub_t handler) {
+void IDT_set_ISR(isr_stub_t handler, size_t vector, size_t ist) {
     isr_offset_t offset = (isr_offset_t)handler.raw;
 
     idt[vector] = (idt_entry_t){
         .segment_selector = GDT_KERNEL_CS_SEGMENT,
-        .gate_type = IDT_GATE_TYPE_INTERRUPT,
+        .ist = ist,
+        .gate_type = INTERRUPT_GATE,
         .p = 1,
 
         .offset_low = offset.low,
@@ -38,8 +39,14 @@ void IDT_initialise() {
     outb(PIC1_COMMAND, 0xff);
     outb(PIC2_COMMAND, 0xff);
 
-    for (int v = 0; v < IDT_MAX_INTERRUPTS; v++) {
-        IDT_set_ISR(v, ISR_stub_table[v]);
+    for (size_t v = 0; v < IDT_MAX_INTERRUPTS; v++) {
+        uint8_t ist = 0;
+
+        if (v == NMI_VECTOR) ist = 1;
+        if (v == DF_VECTOR) ist = 2;
+        if (v == MC_VECTOR) ist = 3;
+
+        IDT_set_ISR(ISR_stub_table[v], v, ist);
     }
 
     idtr_t idtr = {sizeof(idt) - 1, idt};

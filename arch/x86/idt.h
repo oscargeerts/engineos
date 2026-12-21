@@ -7,8 +7,9 @@
 #define IDT_MAX_INTERRUPTS 0x100
 #define IDT_ALIGNMENT 0x10
 
-#define IDT_GATE_TYPE_INTERRUPT 0xe
-#define IDT_GATE_TYPE_TRAP 0xf
+#define NMI_VECTOR 0x2
+#define DF_VECTOR 0x8
+#define MC_VECTOR 0x12
 
 #define XHC_VECTOR 0x30
 #define TIMER_VECTOR 0x38
@@ -23,13 +24,10 @@
 
 typedef struct {
     uint64_t rip;
-
     segment_selector_t cs;
-    uint64_t:48;
-
     uint64_t rflags;
     uint64_t rsp;
-    uint64_t ss;
+    segment_selector_t ss;
 } isr_stack_frame_t;
 
 typedef union {
@@ -45,7 +43,13 @@ typedef union {
         uint64_t segment_selector:16;
         uint64_t ist:3;
         uint64_t:5;
-        uint64_t gate_type:4;
+
+        enum : uint64_t {
+            TASK_GATE = 0x5,
+            INTERRUPT_GATE = 0xe,
+            TRAP_GATE = 0xf,
+        } gate_type:4;
+
         uint64_t zero:1;
         uint64_t dpl:2;
         uint64_t p:1;
@@ -72,5 +76,5 @@ typedef struct __attribute__((packed)) {
 
 extern isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS];
 
-void IDT_set_ISR(uint8_t vector, isr_stub_t handler);
+void IDT_set_ISR(isr_stub_t handler, size_t vector, size_t ist);
 void IDT_initialise();

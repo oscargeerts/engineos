@@ -21,8 +21,8 @@ void __attribute__((noreturn)) sched_wait() {
     for (;;) {
         thread_locked (__ATOMIC_SEQ_CST) ap_waiting_bitfield |= (1 << cpu_info->lapic_id);
 #if MONITOR_MWAIT
-        ap_wakeup_vectors[cpu_info.lapic_id] = cpu_info.wakeup_vector;
-        monitor(cpu_info.wakeup_vector);
+        ap_wakeup_vectors[cpu_info->lapic_id] = cpu_info_flat->wakeup_vector;
+        monitor(cpu_info_flat->wakeup_vector);
         mwait((sleep_state_t){.state = 0, .substate = 0});
 #else
         sleep();

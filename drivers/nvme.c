@@ -29,7 +29,7 @@ dev_nvme_t* nvme_drives[NVME_MAX_DRIVES];
 static int nvme_disable_controller(dev_nvme_t* drive) {
     drive->nvme_regs->cc.en = 0;
     kernel_log("NVMe: Disabling controller.");
-    spin_while_timeout_ms (drive->nvme_regs->csts.rdy, 20);
+    spin_while_timeout_ms (drive->nvme_regs->csts.rdy, drive->nvme_regs->cap.to * 500);
     error_if_timeout(return -1, "NVMe: Could not disable controller.");
 
     return 0;
@@ -38,7 +38,7 @@ static int nvme_disable_controller(dev_nvme_t* drive) {
 static int nvme_enable_controller(dev_nvme_t* drive) {
     drive->nvme_regs->cc.en = 1;
     kernel_log("NVMe: Enabling controller.");
-    spin_while_timeout_ms (!drive->nvme_regs->csts.rdy, 20);
+    spin_while_timeout_ms (!drive->nvme_regs->csts.rdy, drive->nvme_regs->cap.to * 500);
     error_if_timeout(return -1, "NVMe: Could not enable controller.");
 
     return 0;
@@ -97,21 +97,21 @@ static int nvme_send_command(dev_nvme_t* drive, nvme_submq_t* submq, nvme_compq_
 }
 
 static int nvme_identify_controller(dev_nvme_t* drive) {
-    nvme_cmd_data_t data = {.prp1 = get_paddr(&drive->nvme_info)};
+    nvme_cmd_data_t data = {.prp1 = get_paddr(drive->nvme_info)};
     nvme_cmd_specific_t cmd_specific = {.dword10 = NVME_IDENTIFY_CONTROLLER};
 
     int status = nvme_send_command(drive, &drive->admin_submq, &drive->admin_compq, NVME_IDENTIFY_OPCODE, 0, data, cmd_specific);
     errorif(status, return -1, "NVMe: Failed to load controller info.");
 
     char nvme_name[41] = {};
-    memcpy(nvme_name, drive->nvme_info.mn, 40);
+    memcpy(nvme_name, drive->nvme_info->mn, 40);
     kernel_log("NVMe: Identified controller as %s.", nvme_name);
     return status;
 }
 
 static int nvme_create_io_queue_pair(dev_nvme_t* drive, nvme_submq_t** subm, nvme_compq_t** comp) {
-    void* subm_addr = VMM_alloc_pages_kernelmode(num_pages(NVME_PAGE_SIZE), PAGE_SIZE_4KB);
-    void* comp_addr = VMM_alloc_pages_kernelmode(num_pages(NVME_PAGE_SIZE), PAGE_SIZE_4KB);
+    void* subm_addr = VMM_alloc_pages_mmio(num_pages(NVME_PAGE_SIZE), PAGE_SIZE_4KB);
+    void* comp_addr = VMM_alloc_pages_mmio(num_pages(NVME_PAGE_SIZE), PAGE_SIZE_4KB);
     memset(subm_addr, 0, PAGE_SIZE_4KB);
     memset(comp_addr, 0, PAGE_SIZE_4KB);
     *subm = subm_addr + PAGE_SIZE_4KB - sizeof(nvme_submq_t);
@@ -143,17 +143,20 @@ static int nvme_create_io_queue_pair(dev_nvme_t* drive, nvme_submq_t** subm, nvm
 }
 
 nvme_read_recipt_t nvme_read_async(dev_nvme_t* drive, void* buf, size_t lba, size_t sectors) {
-    size_t max_transfer_sectors = drive->max_transfer_sectors;
-    size_t num_cmds = uint_div_ceil(sectors, max_transfer_sectors);
+    size_t num_cmds = uint_div_ceil(sectors, drive->max_transfer_sectors);
     size_t cmd_recipt_pages = num_pages(num_cmds*sizeof(nvme_cmd_recipt_t));
     nvme_cmd_recipt_t* cmd_recipts = VMM_alloc_pages_kernelmode(cmd_recipt_pages, PAGE_SIZE_4KB);
 
-    void* prp_lists = VMM_alloc_pages_kernelmode(num_pages(num_cmds * NVME_PAGE_SIZE), PAGE_SIZE_4KB);
+    paddr_t buf_paddr = get_paddr(buf);
+    VMM_map_region(buf_paddr, sectors * NVME_SECTOR_SIZE, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1, .xd = 1});
+    buf = get_vaddr_mmio(buf_paddr);
+
+    void* prp_lists = VMM_alloc_pages_mmio(num_pages(num_cmds * NVME_PAGE_SIZE), PAGE_SIZE_4KB);
 
     for (size_t i = 0; i < num_cmds; i++) {
-        void* curr_buf = buf + i * max_transfer_sectors * NVME_SECTOR_SIZE;
-        size_t curr_lba = lba + i * max_transfer_sectors;
-        size_t curr_sectors = min(sectors - i * max_transfer_sectors, max_transfer_sectors);
+        void* curr_buf = buf + i * drive->max_transfer_sectors * NVME_SECTOR_SIZE;
+        size_t curr_lba = lba + i * drive->max_transfer_sectors;
+        size_t curr_sectors = min(sectors - i * drive->max_transfer_sectors, drive->max_transfer_sectors);
 
         paddr_t* prp_list = prp_lists + i * NVME_PAGE_SIZE;
         paddr_t prp_list_start = align_down(get_paddr(curr_buf), NVME_PAGE_SIZE);
@@ -174,7 +177,7 @@ int nvme_accept_reads(dev_nvme_t* drive, nvme_read_recipt_t* read_recipts, size_
         spin_while(!nvme_all_cmds_done(read_recipts[i].compq, read_recipts[i].recipts, read_recipts[i].num_recipts));
 
         size_t cmd_recipt_pages = num_pages(read_recipts[i].num_recipts*sizeof(nvme_cmd_recipt_t));
-        VMM_free_pages_kernelmode(read_recipts[i].prp_lists, num_pages(read_recipts[i].num_recipts * NVME_PAGE_SIZE));
+        VMM_free_pages_mmio(read_recipts[i].prp_lists, num_pages(read_recipts[i].num_recipts * NVME_PAGE_SIZE));
         VMM_free_pages_kernelmode(read_recipts[i].recipts, cmd_recipt_pages);
 
         int status = nvme_accept_all_completions(drive, read_recipts[i].compq, read_recipts[i].recipts, read_recipts[i].num_recipts);
@@ -219,6 +222,7 @@ int nvme_initialise(void* pcie_base) {
     kernel_log("NVMe: Initialising.");
 
     dev_nvme_t* drive = VMM_alloc_pages_kernelmode(num_pages(sizeof(dev_nvme_t)), PAGE_SIZE_4KB);
+    memset(drive, 0, sizeof(dev_nvme_t));
     thread_locked (__ATOMIC_SEQ_CST) {
         drive->id = drive_id;
         nvme_drives[drive_id++] = drive;
@@ -232,6 +236,10 @@ int nvme_initialise(void* pcie_base) {
     drive->nvme_doorbells = (void*)drive->nvme_regs + NVME_DB_OFFSET;
 
     drive->queue_id = 1;
+    drive->admin_submq_buf = VMM_alloc_pages_mmio(num_pages(NVME_QUEUE_SIZE * sizeof(nvme_submq_entry_t)), PAGE_SIZE_4KB);
+    drive->admin_compq_buf = VMM_alloc_pages_mmio(num_pages(NVME_QUEUE_SIZE * sizeof(nvme_compq_entry_t)), PAGE_SIZE_4KB);
+    memset(drive->admin_submq_buf, 0, NVME_QUEUE_SIZE * sizeof(nvme_submq_entry_t));
+    memset(drive->admin_compq_buf, 0, NVME_QUEUE_SIZE * sizeof(nvme_compq_entry_t));
     drive->admin_submq = (nvme_submq_t){.addr = drive->admin_submq_buf, .size = NVME_QUEUE_SIZE - 1};
     drive->admin_compq = (nvme_compq_t){.addr = drive->admin_compq_buf, .size = NVME_QUEUE_SIZE - 1};
 
@@ -242,10 +250,11 @@ int nvme_initialise(void* pcie_base) {
     drive->nvme_regs->aqa = (nvme_aqa_t){.asqs = drive->admin_submq.size, .acqs = drive->admin_compq.size};
     drive->nvme_regs->cc = (nvme_cc_t){.iosqes = 6, .iocqes = 4}; // 2**6 == 64
 
+    drive->nvme_info = VMM_alloc_pages_mmio(num_pages(sizeof(nvme_identify_controller_t)), PAGE_SIZE_4KB);
     errorif(nvme_enable_controller(drive) == -1, return -1, "NVMe: Initialisation failed.");
 
     nvme_identify_controller(drive);
-    drive->max_transfer_sectors = ((1 << (12 + drive->nvme_regs->cap.mpsmin)) << drive->nvme_info.mdts) / NVME_SECTOR_SIZE;
+    drive->max_transfer_sectors = ((1 << (12 + drive->nvme_regs->cap.mpsmin)) << drive->nvme_info->mdts) / NVME_SECTOR_SIZE;
 
     int ioqp_status = nvme_create_io_queue_pair(drive, &drive->io_submq, &drive->io_compq);
     errorif(ioqp_status, return -1, "NVMe: Initialisation failed: Unable to create IO queue pair.  Status: %d.", ioqp_status);

@@ -99,8 +99,8 @@ static size_t ext4_split_path(char** split, char* path) {
     size_t depth = 0;
     for (int i = 0; path[i]; i++) {
         if (path[i] != '/') continue;
-
         path[i] = '\0';
+        if (path[i+1] == '\0') break;
         split[depth++] = path + i + 1;
     }
 
@@ -157,6 +157,7 @@ static size_t ext4_inode_from_path(const char* path) {
 
 int ext4_is_directory(const char* path) {
     size_t inode = ext4_inode_from_path(path);
+    if (inode == -1ull) return 0;
     return inode_table[inode-1].file_mode & EXT4_INODE_DIRECTORY_TYPE;
 }
 

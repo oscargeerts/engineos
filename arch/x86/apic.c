@@ -32,6 +32,9 @@ static size_t ap_initialised_bitfield;
 static paddr_t kernel_cr3;
 static idtr_t kernel_idtr;
 
+static uint8_t (*ap_stacks)[PAGE_SIZE_4KB];
+static cpu_info_t* ap_cpu_infos;
+
 bool all_aps_initialised() {
     return ap_bitfield == ap_initialised_bitfield;
 }
@@ -62,15 +65,15 @@ void __attribute__((noreturn)) ap_start() {
     set_reg(cr3, kernel_cr3);
     lidt(kernel_idtr);
 
-    cpu_info_t* cpu_info_ptr = VMM_alloc_pages_kernelmode(num_pages(sizeof(cpu_info_t)), PAGE_SIZE_4KB);
+    size_t lapic_id = cpuid(1, 0, ebx) >> 24;
+
+    cpu_info_t* cpu_info_ptr = ap_cpu_infos + lapic_id;
     wrgsbase_kernel(0);
     wrgsbase(cpu_info_ptr);
 
-    size_t lapic_id = cpuid(1, 0, ebx) >> 24;
-
     cpu_info->is_bsp = false;
     cpu_info->lapic_id = lapic_id;
-    cpu_info->kernel_rsp = VMM_alloc_pages_kernelmode(1, PAGE_SIZE_4KB) + PAGE_SIZE_4KB;
+    cpu_info->kernel_rsp = ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB;
     cpu_info->curr_proc = &kernel_proc;
 
     set_stack(cpu_info->kernel_rsp);
@@ -98,6 +101,9 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
 
     kernel_cr3 = get_reg(cr3);
     kernel_idtr = sidt();
+
+    ap_stacks = VMM_alloc_pages_kernelmode(num_lapics, PAGE_SIZE_4KB);
+    ap_cpu_infos = VMM_alloc_pages_kernelmode(num_pages(num_lapics * sizeof(cpu_info_t)), PAGE_SIZE_4KB);
 }
 
 static void x2apic_broadcast_init_ipi() {
