@@ -147,10 +147,6 @@ nvme_read_recipt_t nvme_read_async(dev_nvme_t* drive, void* buf, size_t lba, siz
     size_t cmd_recipt_pages = num_pages(num_cmds*sizeof(nvme_cmd_recipt_t));
     nvme_cmd_recipt_t* cmd_recipts = VMM_alloc_pages_kernelmode(cmd_recipt_pages, PAGE_SIZE_4KB);
 
-    paddr_t buf_paddr = get_paddr(buf);
-    VMM_map_region(buf_paddr, sectors * NVME_SECTOR_SIZE, VMM_MMIO_BASE, (pt_entry_t){.p = 1, .rw = 1, .pat0 = 1, .pat1 = 1, .xd = 1});
-    buf = get_vaddr_mmio(buf_paddr);
-
     void* prp_lists = VMM_alloc_pages_mmio(num_pages(num_cmds * NVME_PAGE_SIZE), PAGE_SIZE_4KB);
 
     for (size_t i = 0; i < num_cmds; i++) {

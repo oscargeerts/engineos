@@ -7,8 +7,6 @@
 
 #include "../drivers/nvme.h"
 
-#define ROOTFS_PARTITION_LBA 0x20800
-
 #define EXT4_MAGIC 0xef53
 
 #define EXT4_INFO_SIZE (NVME_SECTOR_SIZE*num_sectors(sizeof(ext4_superblock_t) + sizeof(ext4_block_group_descriptor_t)))
@@ -20,8 +18,6 @@
 #define EXT4_MAX_FILE_DEPTH 16
 #define EXT4_MAX_PATH_LEN 4096
 
-#define EXT4_MAX_INODES 2048
-
 #define EXT4_INODE_DIRECTORY_TYPE 0x4000
 
 #define EXT4_FILETYPE_UNKNOWN 0
@@ -32,6 +28,31 @@
 #define EXT4_FILETYPE_FIFO 5
 #define EXT4_FILETYPE_SOCKET 6
 #define EXT4_FILETYPE_SYMLINK 7
+
+typedef union {
+    uint32_t raw;
+    struct {
+        uint32_t compression:1;
+        uint32_t filetype:1;
+        uint32_t recover:1;
+        uint32_t journel_dev:1;
+        uint32_t meta_bg:1;
+        uint32_t:1;
+        uint32_t extents:1;
+        uint32_t desc_64bit:1;
+        uint32_t mmp:1;
+        uint32_t flex_bg:1;
+        uint32_t ea_inode:1;
+        uint32_t:1;
+        uint32_t dirdata:1;
+        uint32_t csum_seed:1;
+        uint32_t largedir:1;
+        uint32_t inline_data:1;
+        uint32_t encrypt:1;
+        uint32_t casefold:1;
+        uint32_t:14;
+    };
+} ext4_s_features_incompat_t;
 
 typedef struct __attribute__((packed)) {
     uint32_t num_inodes;
@@ -65,7 +86,7 @@ typedef struct __attribute__((packed)) {
     uint16_t inode_size;
     uint16_t superblock_block_group;
     uint32_t optional_features;
-    uint32_t required_features;
+    ext4_s_features_incompat_t features_incompat;
     uint32_t writeable_features;
     uint8_t uuid[16];
     char volume_name[16];

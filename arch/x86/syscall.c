@@ -171,9 +171,9 @@ size_t sys_fopen(const char* path) {
     void* buf = VMM_alloc_pages_usermode(kernel_file->pages);
     user_memcpy(buf, kernel_file->buf, kernel_file->size);
 
-    enable_user_mem_access();
+    stac();
     *file = (FILE){.buf = buf, .pages = kernel_file->pages, .size = kernel_file->size};
-    disable_user_mem_access();
+    clac();
 
     ext4_close_file(kernel_file);
     VMM_free_pages_kernelmode(path_buf, num_pages(EXT4_MAX_PATH_LEN + 1));
@@ -181,10 +181,10 @@ size_t sys_fopen(const char* path) {
 }
 
 size_t sys_fclose(FILE* file) {
-    enable_user_mem_access();
+    stac();
     void* buf = file->buf;
     size_t pages = file->pages;
-    disable_user_mem_access();
+    clac();
 
     VMM_free_pages_usermode(buf, pages);
     VMM_free_pages_usermode(file, num_pages(sizeof(FILE)));

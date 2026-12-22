@@ -23,7 +23,7 @@
 
 #define ENABLE_EXITBOOTSERVICES 1
 
-#define ENABLE_SMP 1
+#define ENABLE_SMP 0
 
 #define MONITOR_MWAIT 1
 

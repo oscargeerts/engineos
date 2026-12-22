@@ -63,9 +63,13 @@ display_t* map_dev_display() {
     };
 
     paddr_t fb_paddr = get_paddr(framebuffer);
-    VMM_map_region(fb_paddr, *display.framebuffer_size, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1, .pat1 = 1, .xd = 1});
+    VMM_map_region(fb_paddr, framebuffer_size, USER_PHYS_MAP_BASE, (pt_entry_t){.p = 1, .rw = 1, .us = 1, .pat1 = 1, .xd = 1});
 
-    return (display_t*)map_device(sections, DISPLAY_NUM_DEVICE_SECTIONS, (void**)&display, sizeof(display_t));
+    display_t* ret = (display_t*)map_device(sections, DISPLAY_NUM_DEVICE_SECTIONS, (void**)&display, sizeof(display_t));
+    stac();
+    ret->framebuffer = get_vaddr_user(fb_paddr);
+    clac();
+    return ret;
 }
 
 void unmap_dev_display(display_t* dp) {

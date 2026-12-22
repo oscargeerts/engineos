@@ -87,7 +87,7 @@ static tcb_t* proc_new_tcb(int argc, char** argv) {
 }
 
 static char** proc_populate_argv(tcb_t* tcb, int argc, char** argv) {
-    enable_user_mem_access();
+    stac();
     size_t argv_len = 0;
     for (int i = 0; i < argc; i++) {
         argv_len += strlen(argv[i]) + 1;
@@ -99,7 +99,7 @@ static char** proc_populate_argv(tcb_t* tcb, int argc, char** argv) {
         new_argv[i] = (void*)strcpy(curr, argv[i]) - tcb->proc_stack + (void*)PROC_STACK_BASE;
         curr += strlen(curr) + 1;
     }
-    disable_user_mem_access();
+    clac();
 
     return (void*)new_argv - tcb->proc_stack + (void*)PROC_STACK_BASE;
 }

@@ -144,22 +144,22 @@ void __attribute__((naked)) memcpy_nt(void*, void*, size_t){
 }
 
 void* user_memset(void* s, int c, size_t n) {
-    enable_user_mem_access();
+    stac();
     void* ret = memset(s, c, n);
-    disable_user_mem_access();
+    clac();
     return ret;
 }
 
 void* user_memcpy(void* restrict dst, const void* restrict src, size_t n) {
-    enable_user_mem_access();
+    stac();
     void* ret = memcpy(dst, src, n);
-    disable_user_mem_access();
+    clac();
     return ret;
 }
 
 void* user_strncpy(void* restrict dst, const void* restrict src, size_t n) {
-    enable_user_mem_access();
+    stac();
     void* ret = strncpy(dst, src, n);
-    disable_user_mem_access();
+    clac();
     return ret;
 }

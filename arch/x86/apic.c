@@ -44,6 +44,9 @@ bool no_aps_initialised() {
 }
 
 void __attribute__((noreturn)) ap_start() {
+    cli();
+    clac();
+
     cr0_t cr0 = {.pe = 1, .mp = 1, .et = 1, .ne = 1, .wp = 1, .pg = 1};
     set_reg(cr0, cr0.raw);
 
@@ -59,15 +62,12 @@ void __attribute__((noreturn)) ap_start() {
     xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
     xsetbv(0, xcr0.raw);
 
-    disable_interrupts();
-    disable_user_mem_access();
-
     set_reg(cr3, kernel_cr3);
     lidt(kernel_idtr);
 
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
 
-    cpu_info_t* cpu_info_ptr = ap_cpu_infos + lapic_id;
+    cpu_info_t* cpu_info_ptr = (void*)ap_cpu_infos + lapic_id * PAGE_SIZE_4KB * num_pages(sizeof(cpu_info_t));
     wrgsbase_kernel(0);
     wrgsbase(cpu_info_ptr);
 
@@ -103,7 +103,7 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
     kernel_idtr = sidt();
 
     ap_stacks = VMM_alloc_pages_kernelmode(num_lapics, PAGE_SIZE_4KB);
-    ap_cpu_infos = VMM_alloc_pages_kernelmode(num_pages(num_lapics * sizeof(cpu_info_t)), PAGE_SIZE_4KB);
+    ap_cpu_infos = VMM_alloc_pages_kernelmode(num_lapics * num_pages(sizeof(cpu_info_t)), PAGE_SIZE_4KB);
 }
 
 static void x2apic_broadcast_init_ipi() {

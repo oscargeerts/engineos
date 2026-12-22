@@ -13,10 +13,10 @@
 
 #define fence() __asm__ volatile("" ::: "memory")
 
-#define disable_interrupts() __asm__ volatile("cli");
-#define enable_interrupts() __asm__ volatile("sti");
-#define disable_user_mem_access() __asm__ volatile("clac");
-#define enable_user_mem_access() __asm__ volatile("stac");
+#define sti() __asm__ volatile("sti");
+#define cli() __asm__ volatile("cli");
+#define stac() __asm__ volatile("stac");
+#define clac() __asm__ volatile("clac");
 
 #define swapgs() __asm__ volatile("swapgs");
 

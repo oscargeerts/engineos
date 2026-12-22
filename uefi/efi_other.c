@@ -16,7 +16,8 @@
 #define x2apic_write(reg, val) wrmsr(X2APIC_REG_MSR(reg), val)
 
 void efi_set_control_registers() {
-    disable_interrupts();
+    cli();
+    clac();
 
     cr0_t cr0 = {.pe = 1, .mp = 1, .et = 1, .ne = 1, .wp = 1, .pg = 1};
     set_reg(cr0, cr0.raw);
@@ -32,9 +33,6 @@ void efi_set_control_registers() {
 
     xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
     xsetbv(0, xcr0.raw);
-
-    disable_interrupts();
-    disable_user_mem_access();
 }
 
 size_t TSC_get_frequency() {

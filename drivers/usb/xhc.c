@@ -500,7 +500,7 @@ static int xhc_initialise_device(int port) {
     if (QEMU && xhc_port_regs[port].portsc.ccs == 0) return -1;
 
     spin_while_timeout_ms(xhc_port_regs[port].portsc.ccs == 0, 100);
-    error_if_timeout(return -1, "No device on port %d.", port);
+    error_if_timeout(return -1, "USB: No device on port %d.", port);
 
     if (xhc_port_regs[port].portsc.csc) portsc_write(port, .csc = 1); // RW1C
 
