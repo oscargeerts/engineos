@@ -2,7 +2,7 @@ ENTRY(kernel_main)
 
 MEMORY {
     LOWMEM (rx): ORIGIN = 0x0, LENGTH = 20K
-    ROM (rx): ORIGIN = 0xffffffff80100000, LENGTH = 2097132K
+    ROM (rx): ORIGIN = 0xffffffff80005000, LENGTH = 2097132K
 }
 
 PHDRS {

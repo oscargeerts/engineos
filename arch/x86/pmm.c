@@ -208,7 +208,29 @@ static void PMM_allocate_frame_bitmap() {
 }
 
 static int PMM_parse_EFI_memory_region(EFI_MEMORY_DESCRIPTOR* entry) {
+    static const char* memtypes[] = {
+        [EfiReservedMemoryType] = stringify(EfiReservedMemoryType),
+        [EfiLoaderCode] = stringify(EfiLoaderCode),
+        [EfiLoaderData] = stringify(EfiLoaderData),
+        [EfiBootServicesCode] = stringify(EfiBootServicesCode),
+        [EfiBootServicesData] = stringify(EfiBootServicesData),
+        [EfiRuntimeServicesCode] = stringify(EfiRuntimeServicesCode),
+        [EfiRuntimeServicesData] = stringify(EfiRuntimeServicesData),
+        [EfiConventionalMemory] = stringify(EfiConventionalMemory),
+        [EfiUnusableMemory] = stringify(EfiUnusableMemory),
+        [EfiACPIReclaimMemory] = stringify(EfiACPIReclaimMemory),
+        [EfiACPIMemoryNVS] = stringify(EfiACPIMemoryNVS),
+        [EfiMemoryMappedIO] = stringify(EfiMemoryMappedIO),
+        [EfiMemoryMappedIOPortSpace] = stringify(EfiMemoryMappedIOPortSpace),
+        [EfiPalCode] = stringify(EfiPalCode),
+        [EfiPersistentMemory] = stringify(EfiPersistentMemory),
+        [EfiUnacceptedMemoryType] = stringify(EfiUnacceptedMemoryType),
+        [EfiMaxMemoryType] = stringify(EfiMaxMemoryType),
+    };
+
     size_t base = entry->PhysicalStart;
+
+    PMM_trace_log("PMM: %x-%x (%s)", base, base + entry->NumberOfPages*PAGE_SIZE_4KB - 1, memtypes[entry->Type]);
 
     switch (entry->Type) {
         // Free or reclaimable memory

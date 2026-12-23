@@ -9,6 +9,8 @@
 
 #define NMI_VECTOR 0x2
 #define DF_VECTOR 0x8
+#define GP_VECTOR 0xd
+#define PF_VECTOR 0xe
 #define MC_VECTOR 0x12
 
 #define XHC_VECTOR 0x30

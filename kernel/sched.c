@@ -14,17 +14,22 @@ static volatile kernel_task_t kernel_task;
 static size_t ap_waiting_bitfield;
 
 #if MONITOR_MWAIT
-static char* ap_wakeup_vectors[MAX_LAPICS];
+static volatile char* ap_wakeup_vectors[MAX_LAPICS];
 #endif
 
 void __attribute__((noreturn)) sched_wait() {
     for (;;) {
-        thread_locked (__ATOMIC_SEQ_CST) ap_waiting_bitfield |= (1 << cpu_info->lapic_id);
 #if MONITOR_MWAIT
-        ap_wakeup_vectors[cpu_info->lapic_id] = cpu_info_flat->wakeup_vector;
+        volatile char* wakeup_vector = cpu_info_flat->wakeup_vector;
+        ap_wakeup_vectors[cpu_info->lapic_id] = wakeup_vector;
+        *wakeup_vector = 0;
+
+        thread_locked (__ATOMIC_SEQ_CST) ap_waiting_bitfield |= (1 << cpu_info->lapic_id);
+
         monitor(cpu_info_flat->wakeup_vector);
-        mwait((sleep_state_t){.state = 0, .substate = 0});
+        if (*wakeup_vector == 0) mwait((sleep_state_t){.state = 0, .substate = 0});
 #else
+        thread_locked (__ATOMIC_SEQ_CST) ap_waiting_bitfield |= (1 << cpu_info->lapic_id);
         sleep();
 #endif
         if (likely(kernel_task.task_ready)) sched_run_kernel_task();
@@ -54,7 +59,7 @@ static void sched_wakeup(size_t id) {
 #if KVM
         vmcall(KVM_HC_KICK_CPU, 0, id, 0, 0);
 #else
-        *ap_wakeup_vectors[id] = 0;
+        *ap_wakeup_vectors[id] = 1;
 #endif
 }
 

@@ -105,8 +105,8 @@ int main() {
     keyboard_t* kb = map_keyboard();
     display_t* dp = map_display();
 
-    printf("fb 0x%lx size %ld\n", dp->framebuffer, *dp->framebuffer_size);
-    printf("%ldx%ld (%ld)\n", dp->video_mode->xres, dp->video_mode->yres, dp->video_mode->stride);
+    printf("Framebuffer located at 0x%lx with size %ld.\n", dp->framebuffer, *dp->framebuffer_size);
+    printf("Resolution: %ldx%ld (Stride: %ld)\n", dp->video_mode->xres, dp->video_mode->yres, dp->video_mode->stride);
 
     memset_non_temporal(dp->framebuffer, 0, *dp->framebuffer_size);
 

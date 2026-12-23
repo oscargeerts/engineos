@@ -9,6 +9,8 @@
 
 #include "../../kernel/proc.h"
 
+#define CACHE_LINE_SIZE 0x40
+
 #define MONITOR_ALIGNMENT 0x40
 
 #define fence() __asm__ volatile("" ::: "memory")

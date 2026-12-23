@@ -21,8 +21,8 @@ typedef struct {
 
     tcb_t* curr_proc;
 
-#if !QEMU
-    char __attribute__((aligned(MONITOR_ALIGNMENT))) wakeup_vector[64];
+#if MONITOR_MWAIT
+    volatile __attribute__((aligned(MONITOR_ALIGNMENT))) char wakeup_vector[CACHE_LINE_SIZE];
 #endif
 
     __attribute__((aligned(GDT_ALIGNMENT))) gdt_entry_t gdt[GDT_NUM_ENTRIES];

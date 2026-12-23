@@ -13,6 +13,7 @@
 #define MAX_LAPICS 64
 
 #define X2APIC_ENABLED 0x400
+#define XAPIC_ENABLED 0x800
 
 #define NO_DEASSERT 0b01
 #define DEASSERT 0b10

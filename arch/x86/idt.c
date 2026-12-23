@@ -41,10 +41,11 @@ void IDT_initialise() {
 
     for (size_t v = 0; v < IDT_MAX_INTERRUPTS; v++) {
         uint8_t ist = 0;
-
         if (v == NMI_VECTOR) ist = 1;
         if (v == DF_VECTOR) ist = 2;
-        if (v == MC_VECTOR) ist = 3;
+        if (v == GP_VECTOR) ist = 3;
+        if (v == PF_VECTOR) ist = 4;
+        if (v == MC_VECTOR) ist = 5;
 
         IDT_set_ISR(ISR_stub_table[v], v, ist);
     }
@@ -57,58 +58,89 @@ void IDT_initialise() {
     bsp_log("IDT: Initialised.");
 }
 
-#pragma GCC push_options
-#pragma GCC diagnostic push
-#pragma GCC target("general-regs-only")
-#pragma GCC diagnostic ignored "-Wunused-parameter"
+static void __attribute__((naked, used)) ISR_common() {
+    __asm__ volatile(
+        "push rax;"
+        "push rbx;"
+        "push rcx;"
+        "push rdx;"
+        "push rsi;"
+        "push rdi;"
+        "push rbp;"
+        "push r8;"
+        "push r9;"
+        "push r10;"
+        "push r11;"
+        "push r12;"
+        "push r13;"
+        "push r14;"
+        "push r15;"
+
+        "lea rbx, [rsp + 120];"
+        "lea rdi, [rbx + 24];"  // Stack frame
+        "mov rsi, [rbx + 16];"  // Error code
+        "mov rdx, [rbx + 8];"   // Vector
+        "mov rcx, [rbx];"       // Name
+        "call ISR_dispatch;"
+    );
+}
+
+static void __attribute__((used)) ISR_dispatch(isr_stack_frame_t* stack_frame, uint64_t err, uint64_t vector, const char* name) {
+    (void)vector;
+
+    if (stack_frame->cs.rpl != 0) swapgs();
+
+    if (err) panic("%s at %x\nError code: %x", name, stack_frame->rip, err);
+    panic("%s at %x", name, stack_frame->rip);
+}
 
 #define ISR_stub(vector, name) \
-static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_stack_frame_t* stack_frame, uint64_t err) { \
-    panic(name" (error code %x)", err); \
+static void __attribute__((naked, used)) ISR_stub##vector() { \
+    __asm__ volatile("push %0; push %1; jmp ISR_common" :: "i"(vector), "i"(name)); \
 } _Static_assert(1)
 
 #define ISR_stub_no_error_code(vector, name) \
-static void __attribute__((interrupt, target("general-regs-only"))) ISR_stub##vector(isr_stack_frame_t* stack_frame) { \
-    panic(name); \
+static void __attribute__((naked, used)) ISR_stub##vector() { \
+    __asm__ volatile("push 0; push %0; push %1; jmp ISR_common" :: "i"(vector), "i"(name)); \
 } _Static_assert(1)
 
 #define IRQ_ISR_placeholder_stub(vector, name) \
-static void __attribute__((interrupt, target("general-regs-only"))) IRQ_ISR_stub##vector(isr_stack_frame_t* stack_frame) { \
-    panic("Unhandled IRQ: "name); \
+static void __attribute__((naked, used)) IRQ_ISR_stub##vector() { \
+    __asm__ volatile("push 0; push %0; push %1; jmp ISR_common" :: "i"(vector), "i"(name)); \
 } _Static_assert(1)
 
-ISR_stub_no_error_code(0, "Division error.");
-ISR_stub_no_error_code(1, "Debug interrupt.");
-ISR_stub_no_error_code(2, "Non-maskable Interrupt.");
-ISR_stub_no_error_code(3, "Breakpoint.");
-ISR_stub_no_error_code(4, "Overflow.");
-ISR_stub_no_error_code(5, "Bound range exceeded.");
-ISR_stub_no_error_code(6, "Invalid opcode.");
-ISR_stub_no_error_code(7, "Device not available.");
-ISR_stub(8, "Double fault.");
-ISR_stub_no_error_code(9, "Coprocessor segment overrun.");
-ISR_stub(10, "Invalid TSS.");
-ISR_stub(11, "Segment not present.");
-ISR_stub(12, "Stack-segment fault.");
-ISR_stub(13, "General protection fault.");
+ISR_stub_no_error_code(0, "Division error");
+ISR_stub_no_error_code(1, "Debug interrupt");
+ISR_stub_no_error_code(2, "Non-maskable Interrupt");
+ISR_stub_no_error_code(3, "Breakpoint");
+ISR_stub_no_error_code(4, "Overflow");
+ISR_stub_no_error_code(5, "Bound range exceeded");
+ISR_stub_no_error_code(6, "Invalid opcode");
+ISR_stub_no_error_code(7, "Device not available");
+ISR_stub(8, "Double fault");
+ISR_stub_no_error_code(9, "Coprocessor segment overrun");
+ISR_stub(10, "Invalid TSS");
+ISR_stub(11, "Segment not present");
+ISR_stub(12, "Stack-segment fault");
+ISR_stub(13, "General protection fault");
 // PF_handler
-ISR_stub_no_error_code(15, "Reserved interrupt. (??)");
-ISR_stub_no_error_code(16, "x86 floating-point exception.");
-ISR_stub(17, "Alignment check.");
-ISR_stub_no_error_code(18, "Machine check.");
-ISR_stub_no_error_code(19, "SIMD floating-point exception.");
-ISR_stub_no_error_code(20, "Virtualization exception.");
-ISR_stub_no_error_code(21, "Control protection exception.");
-ISR_stub_no_error_code(22, "Reserved interrupt. (??)");
-ISR_stub_no_error_code(23, "Reserved interrupt. (??)");
-ISR_stub_no_error_code(24, "Reserved interrupt. (??)");
-ISR_stub_no_error_code(25, "Reserved interrupt. (??)");
-ISR_stub_no_error_code(26, "Reserved interrupt. (??)");
-ISR_stub_no_error_code(27, "Reserved interrupt. (??)");
-ISR_stub_no_error_code(28, "Hypervisor injection exception.");
-ISR_stub_no_error_code(29, "VMM communication exception.");
+ISR_stub_no_error_code(15, "Reserved interrupt (??)");
+ISR_stub_no_error_code(16, "x86 floating-point exception");
+ISR_stub(17, "Alignment check");
+ISR_stub_no_error_code(18, "Machine check");
+ISR_stub_no_error_code(19, "SIMD floating-point exception");
+ISR_stub_no_error_code(20, "Virtualization exception");
+ISR_stub_no_error_code(21, "Control protection exception");
+ISR_stub_no_error_code(22, "Reserved interrupt (??)");
+ISR_stub_no_error_code(23, "Reserved interrupt (??)");
+ISR_stub_no_error_code(24, "Reserved interrupt (??)");
+ISR_stub_no_error_code(25, "Reserved interrupt (??)");
+ISR_stub_no_error_code(26, "Reserved interrupt (??)");
+ISR_stub_no_error_code(27, "Reserved interrupt (??)");
+ISR_stub_no_error_code(28, "Hypervisor injection exception");
+ISR_stub_no_error_code(29, "VMM communication exception");
 ISR_stub(30, "Security exception");
-ISR_stub_no_error_code(31, "Reserved interrupt. (??)");
+ISR_stub_no_error_code(31, "Reserved interrupt (??)");
 
 IRQ_ISR_placeholder_stub(0, "PIT");
 #if PS2
@@ -117,35 +149,35 @@ IRQ_ISR_placeholder_stub(0, "PIT");
 IRQ_ISR_placeholder_stub(1, "PS2 Keyboard");
 #endif
 IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
-IRQ_ISR_placeholder_stub(3, "COM2.");
-IRQ_ISR_placeholder_stub(4, "COM1.");
-IRQ_ISR_placeholder_stub(5, "LPT2.");
-IRQ_ISR_placeholder_stub(6, "Floppy disk.");
-IRQ_ISR_placeholder_stub(7, "LPT1 / Spurious IRQ.");
-IRQ_ISR_placeholder_stub(8, "CMOS real-time clock.");
+IRQ_ISR_placeholder_stub(3, "COM2");
+IRQ_ISR_placeholder_stub(4, "COM1");
+IRQ_ISR_placeholder_stub(5, "LPT2");
+IRQ_ISR_placeholder_stub(6, "Floppy disk");
+IRQ_ISR_placeholder_stub(7, "LPT1 / Spurious IRQ");
+IRQ_ISR_placeholder_stub(8, "CMOS real-time clock");
 IRQ_ISR_placeholder_stub(9, "Free (Peripherals/Legacy SCSI/NIC) (??)");
 IRQ_ISR_placeholder_stub(10, "Free (Peripherals/Legacy SCSI/NIC) (??)");
 IRQ_ISR_placeholder_stub(11, "Free (Peripherals/Legacy SCSI/NIC) (??)");
-IRQ_ISR_placeholder_stub(12, "PS2 mouse.");
-IRQ_ISR_placeholder_stub(13, "FPU / Coprocessor / Inter-processor.");
-IRQ_ISR_placeholder_stub(14, "Primary ATA hard disk.");
-IRQ_ISR_placeholder_stub(15, "Secondary ATA hard disk.");
+IRQ_ISR_placeholder_stub(12, "PS2 mouse");
+IRQ_ISR_placeholder_stub(13, "FPU / Coprocessor / Inter-processor");
+IRQ_ISR_placeholder_stub(14, "Primary ATA hard disk");
+IRQ_ISR_placeholder_stub(15, "Secondary ATA hard disk");
 
-static void __attribute__((interrupt)) sched_wakeup(isr_stack_frame_t* frame) {
+static void __attribute__((interrupt, target("general-regs-only"))) sched_wakeup(isr_stack_frame_t* frame) {
+    (void)frame;
     sched_run_kernel_task();
     x2apic_send_eoi();
 }
 
-static void __attribute__((interrupt, noreturn)) AP_die(isr_stack_frame_t* frame) {
+static void __attribute__((interrupt, target("general-regs-only"), noreturn)) AP_die(isr_stack_frame_t* frame) {
+    (void)frame;
     die();
 }
 
-static void __attribute__((interrupt)) ignore_spurious(isr_stack_frame_t* frame) {
+static void __attribute__((interrupt, target("general-regs-only"))) ignore_spurious(isr_stack_frame_t* frame) {
+    (void)frame;
     return;
 }
-
-#pragma GCC diagnostic pop
-#pragma GCC pop_options
 
 isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {ISR_stub0}, // Division error

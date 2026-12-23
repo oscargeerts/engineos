@@ -66,6 +66,7 @@ void __attribute__((noreturn)) ap_start() {
     lidt(kernel_idtr);
 
     size_t lapic_id = cpuid(1, 0, ebx) >> 24;
+    set_stack(ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB);
 
     cpu_info_t* cpu_info_ptr = (void*)ap_cpu_infos + lapic_id * PAGE_SIZE_4KB * num_pages(sizeof(cpu_info_t));
     wrgsbase_kernel(0);
@@ -76,8 +77,6 @@ void __attribute__((noreturn)) ap_start() {
     cpu_info->kernel_rsp = ap_stacks + (lapic_id + 1) * PAGE_SIZE_4KB;
     cpu_info->curr_proc = &kernel_proc;
 
-    set_stack(cpu_info->kernel_rsp);
-
     GDT_initialise();
 
     wrmsr(MSR_IA32_STAR, (GDT_USER_DS_SEGMENT-0x8)<<48 | GDT_KERNEL_CS_SEGMENT<<32);
@@ -85,6 +84,7 @@ void __attribute__((noreturn)) ap_start() {
     wrmsr(MSR_IA32_SFMASK, (rflags_t){.tf = 1, .ie = 1, .df = 1, .ac = 1}.raw);
 
     wrmsr(MSR_LAPIC_BASE, rdmsr(MSR_LAPIC_BASE) | X2APIC_ENABLED);
+    wrmsr(MSR_LAPIC_BASE, rdmsr(MSR_LAPIC_BASE) | XAPIC_ENABLED);
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 

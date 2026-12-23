@@ -6,6 +6,9 @@
 #define CONCAT_RAW(a, b) a##b
 #define CONCAT(a, b) CONCAT_RAW(a, b)
 
+#define STRINGIFY_RAW(x) #x
+#define stringify(x) STRINGIFY_RAW(x)
+
 #define ARG_SLIDE(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, N, ...) N
 #define NARGS(...) ARG_SLIDE(__VA_ARGS__ __VA_OPT__(,) 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
 #define MACRO_DISPATCH(prefix, nargs) CONCAT(prefix, nargs)
