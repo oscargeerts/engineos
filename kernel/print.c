@@ -8,6 +8,7 @@
 #include "memory.h"
 #include "tty.h"
 
+#include "../arch/x86/cpu_info.h"
 #include "../arch/x86/time.h"
 
 static void kp_newline();

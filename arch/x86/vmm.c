@@ -25,23 +25,19 @@ static void VMM_remap_phys_mem(pt_entry_t* pml4t, vaddr_t base);
 static pt_entry_t* VMM_alloc_page_table(pt_entry_t* location, pt_entry_t flags);
 static void VMM_free_page_table(pt_entry_t* table_ptr);
 
-static volatile bool page_table_lock = 0;
+static lock_t page_table_lock;
 
-void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stack_frame_t* stack_frame, uint64_t err_raw) {
-    (void)stack_frame;
-
+void PF_handler(isr_stack_frame_t* stack_frame, uint64_t err_raw) {
     pf_err_code_t err = {err_raw};
     vaddr_t vaddr = {get_reg(cr2)};
 
     if (err.user) {
-        swapgs();
         sh_printf("Killed.  Memory access violation at %x.\n", vaddr);
         kernel_log("VMM: Process %d killed due to memory access violation at %x.", cpu_info->curr_proc->pid, vaddr);
         sys_exit(-1);
     }
 
     if (err.present && vaddr.raw < VMM_PHYS_MEM_BASE) {
-        swapgs();
         const char* violation = err.instruction_fetch ? "SMEP" : "SMAP";
         sh_printf("Killed.  %s violation at %x.\n", violation, vaddr);
         kernel_log("VMM: Process %d killed due to %s violation at %x.", cpu_info->curr_proc->pid, violation, vaddr);
@@ -55,11 +51,12 @@ void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stac
     // VMM_PHYS_MEM_BASE + phys_mem_size to VMM_KERNEL_BASE_ADDR is MMIO
     // etc.
 
-    panic("Unhandled Page Fault at %x due to %s-mode %s %s page",
-        vaddr,
+    panic("Unhandled Page Fault at %x due to %s-mode %s %s page %x",
+        stack_frame->rip,
         err.user ? "user" : "kernel",
         err.write ? "write to" : (err.instruction_fetch ? "instruction fetch at" : "read from"),
-        err.present ? "protected" : "non-present"
+        err.present ? "protected" : "non-present",
+        vaddr
     );
 }
 

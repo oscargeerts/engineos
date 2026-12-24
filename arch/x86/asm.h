@@ -15,12 +15,17 @@
 
 #define fence() __asm__ volatile("" ::: "memory")
 
-#define sti() __asm__ volatile("sti");
-#define cli() __asm__ volatile("cli");
-#define stac() __asm__ volatile("stac");
-#define clac() __asm__ volatile("clac");
+#define pushf() __asm__ volatile("pushf" ::: "memory")
+#define popf() __asm__ volatile("popf" ::: "memory", "cc")
 
-#define swapgs() __asm__ volatile("swapgs");
+#define sti() __asm__ volatile("sti" ::: "memory");
+#define cli() __asm__ volatile("cli" ::: "memory");
+#define std() __asm__ volatile("std" ::: "memory");
+#define cld() __asm__ volatile("cld" ::: "memory");
+#define stac() __asm__ volatile("stac" ::: "memory");
+#define clac() __asm__ volatile("clac" ::: "memory");
+
+#define swapgs() __asm__ volatile("swapgs" ::: "memory");
 
 #define pause() __asm__ volatile("pause" ::: "memory")
 #define sleep() __asm__ volatile("sti; hlt; nop"); // nop present so idle threads appear sleeping to GDB
@@ -36,12 +41,12 @@
 
 #define get_reg(reg) ({ \
     uint64_t val; \
-    __asm__ volatile("mov %0, " #reg : "=r"(val)); \
+    __asm__ volatile("mov %0, " #reg : "=r"(val) :: "memory"); \
     val; \
 })
 
 #define set_reg(reg, val) do { \
-    __asm__ volatile("mov " #reg ", %0" :: "r"(val)); \
+    __asm__ volatile("mov " #reg ", %0" :: "r"(val) : "memory"); \
 } while (0);
 
 typedef union {
@@ -210,7 +215,7 @@ static inline void mwait(sleep_state_t sleep_state) {
 
 static inline void cpu_save_state(tcb_t* tcb) {
     for_all_callee_saved_regs(push_gp_reg);
-    push_flags();
+    pushf();
     save_stack(tcb->rsp);
     xsaves(tcb->xsaves_buf);
 }
@@ -218,7 +223,7 @@ static inline void cpu_save_state(tcb_t* tcb) {
 static inline void cpu_load_state(tcb_t* tcb) {
     xrstors(tcb->xsaves_buf);
     set_stack(tcb->rsp);
-    pop_flags();
+    popf();
     for_all_callee_saved_regs(pop_gp_reg);
 }
 

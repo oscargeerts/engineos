@@ -229,5 +229,5 @@ void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest);
 void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t vector);
 void x2apic_send_eoi();
 
-void __attribute__((interrupt, target("general-regs-only"))) timer_interrupt_handler(isr_stack_frame_t* stack_frame);
+void timer_interrupt_handler(isr_stack_frame_t* stack_frame);
 void x2apic_set_timer(size_t cycles);

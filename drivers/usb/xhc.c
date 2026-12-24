@@ -52,7 +52,7 @@ xhc_trb_ring_t event_ring = {NULL, XHC_EVENT_RING_ENTRIES, .rcs = 1};
 
 xhc_port_info_t port_info[XHC_MAX_PORTS];
 
-void __attribute__((interrupt, target("general-regs-only"))) xhc_interrupt_handler(isr_stack_frame_t* stack_frame) {
+void xhc_interrupt_handler(isr_stack_frame_t* stack_frame) {
     size_t interrupter = 0;
 
     xhc_opp_regs->usbsts.eint = 1; // RW1C

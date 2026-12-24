@@ -2,7 +2,7 @@
 #include <efi.h>
 
 #include "pmm.h"
-
+#include "cpu_info.h"
 #include "time.h"
 #include "vmm.h"
 
@@ -49,7 +49,7 @@ size_t PMM_first_free_frame;
 
 size_t PMM_frames_allocated;
 
-static volatile bool PMM_lock = 0;
+static lock_t PMM_lock;
 
 static void PMM_set_frame_used(size_t frame) {
     PMM_frame_bitmap[frame / 8] |= (1ull << (frame % 8));

@@ -7,6 +7,7 @@
 #include "../kernel/macros.h"
 #include "../kernel/memory.h"
 
+#include "../arch/x86/cpu_info.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 

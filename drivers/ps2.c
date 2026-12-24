@@ -97,7 +97,7 @@ void PS2_halt_input() {
     *keyboard.accept_keyboard_input = 0;
 }
 
-void __attribute__((interrupt, target("general-regs-only"))) keyboard_ISR(isr_stack_frame_t* stack_frame) {
+void keyboard_ISR(isr_stack_frame_t* stack_frame) {
     static volatile uint8_t is_multibyte_scancode = 0;
     (void)stack_frame;
 

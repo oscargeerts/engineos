@@ -614,7 +614,7 @@ extern xhc_trb_ring_t event_ring;
 extern bool xhc_is_initialised;
 extern xhc_port_info_t port_info[XHC_MAX_PORTS];
 
-void __attribute__((interrupt, target("general-regs-only"))) xhc_interrupt_handler(isr_stack_frame_t* stack_frame);
+void xhc_interrupt_handler(isr_stack_frame_t* stack_frame);
 
 int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret);
 int xhc_poll_transfer_event(xhc_trb_ring_t* ring, xhc_command_completion_event_trb_t* ret);

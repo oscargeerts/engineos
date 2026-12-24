@@ -18,7 +18,7 @@ static void debug_log_output(char* str);
 
 static bool is_valid_frame(stack_frame_t* frame);
 
-static volatile bool log_lock = 0;
+static lock_t log_lock;
 
 #if DEFERED_LOGGING
 static __attribute__((noinit)) char debug_log_buf[PAGE_SIZE_2MB];

@@ -145,7 +145,7 @@ static inline paddr_t get_paddr_user(vaddr_t vaddr) {
     return vaddr.raw & (USER_PHYS_MAP_BASE-1);
 }
 
-void __attribute__((interrupt, target("general-regs-only"))) PF_handler(isr_stack_frame_t* stack_frame, uint64_t err);
+void PF_handler(isr_stack_frame_t* stack_frame, uint64_t err);
 
 paddr_t get_paddr(vaddr_t vaddr);
 

@@ -15,6 +15,19 @@
 #include "../../drivers/ps2.h"
 #include "../../drivers/usb/xhc.h"
 
+static void sched_wakeup(isr_stack_frame_t* frame);
+static void __attribute__((noreturn)) AP_die(isr_stack_frame_t* frame);
+static void ignore_spurious(isr_stack_frame_t* frame);
+
+isr_stub_t ISR_dispatch_table[IDT_MAX_INTERRUPTS] = {
+    [PF_VECTOR] = {PF_handler},
+    [TIMER_VECTOR] = {timer_interrupt_handler},
+    [XHC_VECTOR] = {xhc_interrupt_handler},
+    [SCHED_WAKEUP_VECTOR] = {sched_wakeup},
+    [AP_DIE_VECTOR] = {AP_die},
+    [SPURIOUS_VECTOR] = {ignore_spurious}
+};
+
 static __attribute__((aligned(IDT_ALIGNMENT))) idt_entry_t idt[IDT_MAX_INTERRUPTS];
 
 void IDT_set_ISR(isr_stub_t handler, size_t vector, size_t ist) {
@@ -60,6 +73,10 @@ void IDT_initialise() {
 
 static void __attribute__((naked, used)) ISR_common() {
     __asm__ volatile(
+        "push [rsp + 24];"
+        "push rbp;"
+        "mov rbp, rsp;"
+
         "push rax;"
         "push rbx;"
         "push rcx;"
@@ -75,23 +92,53 @@ static void __attribute__((naked, used)) ISR_common() {
         "push r13;"
         "push r14;"
         "push r15;"
+        "pushf;"
 
-        "lea rbx, [rsp + 120];"
-        "lea rdi, [rbx + 24];"  // Stack frame
-        "mov rsi, [rbx + 16];"  // Error code
-        "mov rdx, [rbx + 8];"   // Vector
-        "mov rcx, [rbx];"       // Name
+        "lea rbx, [rsp + 136];"
+        "lea rdi, [rbx + 32];"  // Stack frame
+        "mov rsi, [rbx + 24];"  // Error code
+        "mov rdx, [rbx + 16];"  // Vector
+        "mov rcx, [rbx + 8];"   // Name
         "call ISR_dispatch;"
+
+        "popf;"
+        "pop r15;"
+        "pop r14;"
+        "pop r13;"
+        "pop r12;"
+        "pop r11;"
+        "pop r10;"
+        "pop r9;"
+        "pop r8;"
+        "pop rbp;"
+        "pop rdi;"
+        "pop rsi;"
+        "pop rdx;"
+        "pop rcx;"
+        "pop rbx;"
+        "pop rax;"
+
+        "leave;"
+
+        "add rsp, 32;"
+        "iretq;"
     );
 }
 
 static void __attribute__((used)) ISR_dispatch(isr_stack_frame_t* stack_frame, uint64_t err, uint64_t vector, const char* name) {
-    (void)vector;
+    if (stack_frame->cs.rpl != 0) swapgs();
+    cld();
+    clac();
+
+    if (ISR_dispatch_table[vector].raw == NULL) {
+        if (err == -1ull) panic("%s at %x", name, stack_frame->rip);
+        else panic("%s at %x with error code %x", name, stack_frame->rip, err);
+    }
+
+    if (err == -1ull) ISR_dispatch_table[vector].isr_no_err(stack_frame);
+    else ISR_dispatch_table[vector].isr(stack_frame, err);
 
     if (stack_frame->cs.rpl != 0) swapgs();
-
-    if (err) panic("%s at %x\nError code: %x", name, stack_frame->rip, err);
-    panic("%s at %x", name, stack_frame->rip);
 }
 
 #define ISR_stub(vector, name) \
@@ -101,12 +148,12 @@ static void __attribute__((naked, used)) ISR_stub##vector() { \
 
 #define ISR_stub_no_error_code(vector, name) \
 static void __attribute__((naked, used)) ISR_stub##vector() { \
-    __asm__ volatile("push 0; push %0; push %1; jmp ISR_common" :: "i"(vector), "i"(name)); \
+    __asm__ volatile("push -1; push %0; push %1; jmp ISR_common" :: "i"(vector), "i"(name)); \
 } _Static_assert(1)
 
-#define IRQ_ISR_placeholder_stub(vector, name) \
+#define IRQ_ISR_stub(vector, name) \
 static void __attribute__((naked, used)) IRQ_ISR_stub##vector() { \
-    __asm__ volatile("push 0; push %0; push %1; jmp ISR_common" :: "i"(vector), "i"(name)); \
+    __asm__ volatile("push -1; push %0; push %1; jmp ISR_common" :: "i"(vector), "i"(name)); \
 } _Static_assert(1)
 
 ISR_stub_no_error_code(0, "Division error");
@@ -123,7 +170,7 @@ ISR_stub(10, "Invalid TSS");
 ISR_stub(11, "Segment not present");
 ISR_stub(12, "Stack-segment fault");
 ISR_stub(13, "General protection fault");
-// PF_handler
+ISR_stub(14, "Page fault");
 ISR_stub_no_error_code(15, "Reserved interrupt (??)");
 ISR_stub_no_error_code(16, "x86 floating-point exception");
 ISR_stub(17, "Alignment check");
@@ -142,39 +189,41 @@ ISR_stub_no_error_code(29, "VMM communication exception");
 ISR_stub(30, "Security exception");
 ISR_stub_no_error_code(31, "Reserved interrupt (??)");
 
-IRQ_ISR_placeholder_stub(0, "PIT");
-#if PS2
-// keyboard_ISR
-#else
-IRQ_ISR_placeholder_stub(1, "PS2 Keyboard");
-#endif
-IRQ_ISR_placeholder_stub(2, "Cascade line (??)");
-IRQ_ISR_placeholder_stub(3, "COM2");
-IRQ_ISR_placeholder_stub(4, "COM1");
-IRQ_ISR_placeholder_stub(5, "LPT2");
-IRQ_ISR_placeholder_stub(6, "Floppy disk");
-IRQ_ISR_placeholder_stub(7, "LPT1 / Spurious IRQ");
-IRQ_ISR_placeholder_stub(8, "CMOS real-time clock");
-IRQ_ISR_placeholder_stub(9, "Free (Peripherals/Legacy SCSI/NIC) (??)");
-IRQ_ISR_placeholder_stub(10, "Free (Peripherals/Legacy SCSI/NIC) (??)");
-IRQ_ISR_placeholder_stub(11, "Free (Peripherals/Legacy SCSI/NIC) (??)");
-IRQ_ISR_placeholder_stub(12, "PS2 mouse");
-IRQ_ISR_placeholder_stub(13, "FPU / Coprocessor / Inter-processor");
-IRQ_ISR_placeholder_stub(14, "Primary ATA hard disk");
-IRQ_ISR_placeholder_stub(15, "Secondary ATA hard disk");
+IRQ_ISR_stub(0, "PIT");
+IRQ_ISR_stub(1, "PS2 Keyboard");
+IRQ_ISR_stub(2, "Cascade line (??)");
+IRQ_ISR_stub(3, "COM2");
+IRQ_ISR_stub(4, "COM1");
+IRQ_ISR_stub(5, "LPT2");
+IRQ_ISR_stub(6, "Floppy disk");
+IRQ_ISR_stub(7, "LPT1 / Spurious IRQ");
+IRQ_ISR_stub(8, "CMOS real-time clock");
+IRQ_ISR_stub(9, "Free (Peripherals/Legacy SCSI/NIC) (??)");
+IRQ_ISR_stub(10, "Free (Peripherals/Legacy SCSI/NIC) (??)");
+IRQ_ISR_stub(11, "Free (Peripherals/Legacy SCSI/NIC) (??)");
+IRQ_ISR_stub(12, "PS2 mouse");
+IRQ_ISR_stub(13, "FPU / Coprocessor / Inter-processor");
+IRQ_ISR_stub(14, "Primary ATA hard disk");
+IRQ_ISR_stub(15, "Secondary ATA hard disk");
 
-static void __attribute__((interrupt, target("general-regs-only"))) sched_wakeup(isr_stack_frame_t* frame) {
+IRQ_ISR_stub(TIMER_VECTOR, "Local APIC timer");
+IRQ_ISR_stub(XHC_VECTOR, "xHC interrupt");
+IRQ_ISR_stub(SCHED_WAKEUP_VECTOR, "Scheduler wakeup");
+IRQ_ISR_stub(AP_DIE_VECTOR, "AP die");
+IRQ_ISR_stub(SPURIOUS_VECTOR, "Spurious interrupt");
+
+static void sched_wakeup(isr_stack_frame_t* frame) {
     (void)frame;
     sched_run_kernel_task();
     x2apic_send_eoi();
 }
 
-static void __attribute__((interrupt, target("general-regs-only"), noreturn)) AP_die(isr_stack_frame_t* frame) {
+static void __attribute__((noreturn)) AP_die(isr_stack_frame_t* frame) {
     (void)frame;
     die();
 }
 
-static void __attribute__((interrupt, target("general-regs-only"))) ignore_spurious(isr_stack_frame_t* frame) {
+static void ignore_spurious(isr_stack_frame_t* frame) {
     (void)frame;
     return;
 }
@@ -194,7 +243,7 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {ISR_stub11}, // Segment Not Present
     {ISR_stub12}, // Stack-Segment Fault
     {ISR_stub13}, // General Protection Fault
-    {PF_handler}, // Page fault
+    {ISR_stub14}, // Page fault
     {ISR_stub15}, // Reserved
     {ISR_stub16}, // x87 Floating-Point Exception
     {ISR_stub17}, // Alignment Check
@@ -213,11 +262,6 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {ISR_stub30}, // Security Exception
     {ISR_stub31}, // Reserved
     {IRQ_ISR_stub0}, // PIT
-#if PS2
-    {keyboard_ISR}, // Keyboard interupt
-#else
-    {IRQ_ISR_stub1},
-#endif
     {IRQ_ISR_stub2}, // Cascade line (never used)
     {IRQ_ISR_stub3}, // COM2
     {IRQ_ISR_stub4}, // COM1
@@ -233,9 +277,9 @@ isr_stub_t ISR_stub_table[IDT_MAX_INTERRUPTS] = {
     {IRQ_ISR_stub14}, // Primary ATA Hard Disk
     {IRQ_ISR_stub15}, // Secondary ATA Hard Disk
 
-    [TIMER_VECTOR] = {timer_interrupt_handler},
-    [XHC_VECTOR] = {xhc_interrupt_handler},
-    [SCHED_WAKEUP_VECTOR] = {sched_wakeup},
-    [AP_DIE_VECTOR] = {AP_die},
-    [SPURIOUS_VECTOR] = {ignore_spurious}
+    [TIMER_VECTOR] = {CONCAT_RAW(IRQ_ISR_stub, TIMER_VECTOR)},
+    [XHC_VECTOR] = {CONCAT_RAW(IRQ_ISR_stub, XHC_VECTOR)},
+    [SCHED_WAKEUP_VECTOR] = {CONCAT_RAW(IRQ_ISR_stub, SCHED_WAKEUP_VECTOR)},
+    [AP_DIE_VECTOR] = {CONCAT_RAW(IRQ_ISR_stub, AP_DIE_VECTOR)},
+    [SPURIOUS_VECTOR] = {CONCAT_RAW(IRQ_ISR_stub, SPURIOUS_VECTOR)}
 };

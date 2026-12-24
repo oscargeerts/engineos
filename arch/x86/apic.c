@@ -178,7 +178,7 @@ void x2apic_send_eoi() {
     x2apic_write(eoi, 0);
 }
 
-void __attribute__((interrupt, target("general-regs-only"))) timer_interrupt_handler(isr_stack_frame_t* stack_frame) {
+void timer_interrupt_handler(isr_stack_frame_t* stack_frame) {
     kernel_log("timer");
 
     (void)stack_frame;

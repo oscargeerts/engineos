@@ -45,9 +45,6 @@ typedef struct {
     for_all_gp_regs(declare_gp_regs_struct_member)
 } gp_regs_t;
 
-#define push_flags() __asm__ volatile("pushf")
-#define pop_flags() __asm__ volatile("popf")
-
 typedef union {
     uint64_t raw;
     struct {
