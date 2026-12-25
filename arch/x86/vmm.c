@@ -5,6 +5,7 @@
 #include "vmm.h"
 #include "cpu_info.h"
 #include "idt.h"
+#include "locks.h"
 #include "syscall.h"
 #include "time.h"
 
@@ -74,7 +75,7 @@ paddr_t get_paddr(vaddr_t vaddr) {
     uint64_t frame, offset;
     pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
 
-    thread_locked (page_table_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (page_table_lock) {
         pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
         if (pdpt == VADDR_NULL) return PADDR_INVALID;
         if (pdpt[vaddr.pdp].ps) {
@@ -173,7 +174,7 @@ static void VMM_free_page_table(pt_entry_t* table_ptr) {
 }
 
 void VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t size) {
-    thread_locked (page_table_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (page_table_lock) {
         pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
 
         pml4t[vaddr.pml4].raw |= flags.raw;
@@ -206,7 +207,7 @@ void VMM_map_page(paddr_t paddr, vaddr_t vaddr, pt_entry_t flags, page_size_t si
 }
 
 void VMM_unmap_page(vaddr_t vaddr, page_size_t size) {
-    thread_locked(page_table_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (page_table_lock) {
         pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
 
         pt_entry_t* pdpt = get_vaddr(pml4t[vaddr.pml4].raw & PT_ENTRY_ADDR_MASK);
@@ -235,7 +236,7 @@ void VMM_map_region(paddr_t base, size_t size, vaddr_t offset, pt_entry_t flags)
     // Ensure 'vlimit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;
 
-    thread_locked (page_table_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (page_table_lock) {
         vaddr_t curr = vbase;
         pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
         do {
@@ -280,7 +281,7 @@ void VMM_unmap_region(vaddr_t vbase, size_t size) {
     // Ensure 'limit' covers all required pages.
     if (vlimit.offset) vlimit.pt++;
 
-    thread_locked (page_table_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (page_table_lock) {
         vaddr_t curr = vbase;
         pt_entry_t* pml4t = get_vaddr(get_reg(cr3));
         do {

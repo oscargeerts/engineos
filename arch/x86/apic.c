@@ -6,6 +6,7 @@
 #include "cpu_info.h"
 #include "gdt.h"
 #include "idt.h"
+#include "locks.h"
 #include "syscall.h"
 #include "time.h"
 #include "vmm.h"
@@ -88,7 +89,7 @@ void __attribute__((noreturn)) ap_start() {
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 
-    thread_locked (__ATOMIC_RELAXED) ap_initialised_bitfield |= (1 << lapic_id);
+    thread_locked ap_initialised_bitfield |= (1 << lapic_id);
     sched_wait();
 }
 

@@ -8,6 +8,7 @@
 #include "../kernel/memory.h"
 
 #include "../arch/x86/cpu_info.h"
+#include "../arch/x86/locks.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
@@ -220,7 +221,7 @@ int nvme_initialise(void* pcie_base) {
 
     dev_nvme_t* drive = VMM_alloc_pages_kernelmode(num_pages(sizeof(dev_nvme_t)), PAGE_SIZE_4KB);
     memset(drive, 0, sizeof(dev_nvme_t));
-    thread_locked (__ATOMIC_SEQ_CST) {
+    thread_locked {
         drive->id = drive_id;
         nvme_drives[drive_id++] = drive;
     }

@@ -5,6 +5,7 @@
 #include "asm.h"
 #include "cpu_info.h"
 #include "gdt.h"
+#include "locks.h"
 #include "time.h"
 #include "vmm.h"
 
@@ -122,7 +123,7 @@ size_t sys_print(size_t location, char* str) {
 
     static char buf[MAX_KERNEL_PRINTF_LEN + 1];
 
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked {
         user_strncpy(buf, str, MAX_KERNEL_PRINTF_LEN);
         sh_printf("%s", buf);
     }
@@ -209,7 +210,7 @@ size_t sys_rdmsr(uint32_t msr) {
 size_t sys_debug(char* str, size_t n) {
     static char buf[MAX_KERNEL_PRINTF_LEN + 1];
 
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked {
         user_memcpy(buf, str, min(n, MAX_KERNEL_PRINTF_LEN));
         kernel_log("P%d: %s", cpu_info->curr_proc->pid, buf);
     }

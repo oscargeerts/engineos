@@ -74,45 +74,6 @@ static inline void void_args(...) {return;}
 // }
 #define spin_while(cond) SPIN_WHILE_UNIQUE(cond, __COUNTER__)
 
-// TODO move this stuff to some spinlocks.h file or similar
-typedef struct {
-    volatile bool lock;
-    size_t lapic_id;
-} lock_t;
-
-typedef struct {
-    lock_t* lock;
-    int memmodel;
-} tl_lock_t;
-
-// Stub for automatically releasing lock when returning out of thread_locked (...) block.
-static inline void tl_cleanup(tl_lock_t* tl_lock) {
-    __atomic_clear(&tl_lock->lock->lock, tl_lock->memmodel);
-}
-
-// Fourth argument controls whether to declare the lock i.e. if the lock is local to the invokation
-#define THREAD_LOCKED_UNIQUE(id, memmodel, lock_name, ...) \
-    CONCAT(outer, id): for (__VA_OPT__(static lock_t lock_name);;) \
-        for (tl_lock_t __attribute__((cleanup(tl_cleanup))) CONCAT(lock_ptr, id) = {&lock_name, memmodel};;) \
-            if (1) { \
-                 if (lock_name.lapic_id != cpu_info->lapic_id) { \
-                    spin_while (__atomic_test_and_set(&lock_name.lock, memmodel)); \
-                    lock_name.lapic_id = cpu_info->lapic_id; \
-                } \
-                goto CONCAT(body, id); \
-            } else while (1) \
-                if (1) break CONCAT(outer, id); \
-                else CONCAT(body, id):
-
-#define THREAD_LOCKED_0(id) THREAD_LOCKED_UNIQUE(id, __ATOMIC_RELAXED, CONCAT(lock, id), declare)
-#define THREAD_LOCKED_1(id, memmodel) THREAD_LOCKED_UNIQUE(id, memmodel, CONCAT(lock, id), declare)
-#define THREAD_LOCKED_2(id, lock_name, memmodel) THREAD_LOCKED_UNIQUE(id, memmodel, lock_name)
-
-// thread_locked (...) {
-//     ...
-// }
-#define thread_locked(...) MACRO_DISPATCH(THREAD_LOCKED_, NARGS(__VA_ARGS__))(__COUNTER__, __VA_ARGS__)
-
 // Won't work if stack is changed by timed code
 #define TIME_UNIQUE(conversion, id) \
     CONCAT(outer, id): for (size_t CONCAT(start, id), CONCAT(end, id);;) \

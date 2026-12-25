@@ -3,6 +3,7 @@
 
 #include "pmm.h"
 #include "cpu_info.h"
+#include "locks.h"
 #include "time.h"
 #include "vmm.h"
 
@@ -132,7 +133,7 @@ static size_t PMM_get_contiguous_frames(size_t n, size_t alignment) {
 
 paddr_t PMM_alloc_frames_aligned(size_t n, size_t alignment) {
     size_t base_frame;
-    thread_locked (PMM_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (PMM_lock) {
         base_frame = PMM_get_contiguous_frames(n, alignment);
 
         // This may be caused by fragmentation.  TODO attempt to resolve if possible.
@@ -154,7 +155,7 @@ paddr_t PMM_alloc_frames(size_t n) {
 
 void PMM_free_frames(paddr_t base, size_t n) {
     size_t base_frame = base >> 12;
-    thread_locked (PMM_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (PMM_lock) {
         PMM_set_frames_unused(base_frame, n);
 
         if (base_frame < PMM_first_free_frame) PMM_first_free_frame = base_frame;

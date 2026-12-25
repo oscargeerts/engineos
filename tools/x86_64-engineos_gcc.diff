@@ -1,0 +1,152 @@
+diff --git a/config.sub b/config.sub
+index 38f3d037a78..07fe5e22b21 100755
+--- a/config.sub
++++ b/config.sub
+@@ -1749,7 +1749,7 @@ case $os in
+ 	     | onefs* | tirtos* | phoenix* | fuchsia* | redox* | bme* \
+ 	     | midnightbsd* | amdhsa* | unleashed* | emscripten* | wasi* \
+ 	     | nsk* | powerunix* | genode* | zvmoe* | qnx* | emx* | zephyr* \
+-	     | fiwix* )
++	     | fiwix* | engineos* )
+ 		;;
+ 	# This one is extra strict with allowed versions
+ 	sco3.2v2 | sco3.2v[4-9]* | sco5v6*)
+diff --git a/fixincludes/mkfixinc.sh b/fixincludes/mkfixinc.sh
+index 7112f4dcd64..94f8f7d6223 100755
+--- a/fixincludes/mkfixinc.sh
++++ b/fixincludes/mkfixinc.sh
+@@ -19,6 +19,8 @@ case $machine in
+     powerpcle-*-eabisim* | \
+     powerpcle-*-eabi* | \
+     *-*-vxworks7* | \
++    *-engineos* | \
++    *-*-engineos* | \
+     *-musl* )
+ 	#  IF there is no include fixing,
+ 	#  THEN create a no-op fixer and exit
+diff --git a/gcc/config.gcc b/gcc/config.gcc
+index 0477bf22c8a..cb97992917e 100644
+--- a/gcc/config.gcc
++++ b/gcc/config.gcc
+@@ -879,6 +879,13 @@ case ${target} in
+   rust_target_objs="${rust_target_objs} dragonfly-rust.o"
+   target_has_targetrustm=yes
+   ;;
++*-*-engineos*)
++  gas=yes
++  gnu_ld=yes
++  default_use_cxa_atexit=yes
++  use_gcc_stdint=provide
++  native_system_header_dir=/include
++  ;;
+ *-*-freebsd*)
+   # This is the generic ELF configuration of FreeBSD.  Later
+   # machine-specific sections may refine and add to this
+@@ -1991,6 +1998,12 @@ i[34567]86-*-elf*)
+ x86_64-*-elf*)
+ 	tm_file="${tm_file} i386/unix.h i386/att.h elfos.h newlib-stdint.h i386/i386elf.h i386/x86-64.h"
+ 	;;
++i[34567]86-*-engineos*)
++        tm_file="${tm_file} i386/unix.h i386/att.h elfos.h glibc-stdint.h i386/i386elf.h engineos.h gnu-user.h"
++        ;;
++x86_64-*-engineos*)
++        tm_file="${tm_file} i386/unix.h i386/att.h elfos.h glibc-stdint.h i386/i386elf.h i386/x86-64.h engineos.h gnu-user.h"
++        ;;
+ x86_64-*-rtems*)
+ 	tm_file="${tm_file} i386/unix.h i386/att.h elfos.h newlib-stdint.h i386/i386elf.h i386/x86-64.h i386/rtemself.h rtems.h"
+ 	;;
+diff --git a/gcc/config/engineos.h b/gcc/config/engineos.h
+new file mode 100644
+index 00000000000..a3db38fc670
+--- /dev/null
++++ b/gcc/config/engineos.h
+@@ -0,0 +1,22 @@
++#undef TARGET_ENGINEOS
++#define TARGET_ENGINEOS 1
++
++#undef LIB_SPEC
++#define LIB_SPEC "-lc"
++
++#undef STARTFILE_SPEC
++#define STARTFILE_SPEC "crt0.o%s crti.o%s crtbegin.o%s"
++#undef ENDFILE_SPEC
++#define ENDFILE_SPEC "crtend.o%s crtn.o%s"
++
++#undef STANDARD_STARTFILE_PREFIX
++#define STANDARD_STARTFILE_PREFIX "/libc/"
++
++#undef TARGET_OS_CPP_BUILTINS
++#define TARGET_OS_CPP_BUILTINS() do { \
++    builtin_define ("__engineos__"); \
++    builtin_assert ("system=engineos"); \
++} while(0);
++
++#undef PID_TYPE
++#define PID_TYPE "long unsigned int"
+diff --git a/gcc/config/i386/i386.opt b/gcc/config/i386/i386.opt
+index 158090c2bde..ef7e0234063 100644
+--- a/gcc/config/i386/i386.opt
++++ b/gcc/config/i386/i386.opt
+@@ -201,9 +201,9 @@ m80387
+ Target Mask(80387) Save
+ Use hardware fp.
+ 
+-m96bit-long-double
+-Target RejectNegative InverseMask(128BIT_LONG_DOUBLE) Save
+-sizeof(long double) is 12.
++; m96bit-long-double
++; Target RejectNegative InverseMask(128BIT_LONG_DOUBLE) Save
++; sizeof(long double) is 12.
+ 
+ mlong-double-80
+ Target RejectNegative Negative(mlong-double-64) InverseMask(LONG_DOUBLE_64) Save
+diff --git a/gcc/output.h b/gcc/output.h
+index 1f628ea2371..7274c54dbf4 100644
+--- a/gcc/output.h
++++ b/gcc/output.h
+@@ -617,7 +617,7 @@ extern bool default_binds_local_p (const_tree);
+ extern bool default_binds_local_p_1 (const_tree, int);
+ extern bool default_binds_local_p_2 (const_tree);
+ extern bool default_binds_local_p_3 (const_tree, bool, bool, bool, bool);
+-extern void default_globalize_label (FILE *, const char *);
++extern void default_globalize_label (_IO_FILE *, const char *);
+ extern void default_globalize_decl_name (FILE *, tree);
+ extern void default_emit_unwind_label (FILE *, tree, int, int);
+ extern void default_emit_except_table_label (FILE *);
+diff --git a/libgcc/config.host b/libgcc/config.host
+index 319d6cfe0ef..574044527e2 100644
+--- a/libgcc/config.host
++++ b/libgcc/config.host
+@@ -754,6 +754,14 @@ x86_64-*-elf* | x86_64-*-rtems*)
+ 	    ;;
+ 	esac
+ 	;;
++i[34567]86-*-engineos*)
++	extra_parts="$extra_parts crti.o crtbegin.o crtend.o crtn.o"
++	tmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"
++	;;
++x86_64-*-engineos*)
++	extra_parts="$extra_parts crti.o crtbegin.o crtend.o crtn.o"
++	tmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"
++	;;
+ x86_64-*-fuchsia*)
+ 	tmake_file="$tmake_file t-libgcc-pic"
+ 	;;
+diff --git a/libstdc++-v3/crossconfig.m4 b/libstdc++-v3/crossconfig.m4
+index c94f5719075..f227f392e25 100644
+--- a/libstdc++-v3/crossconfig.m4
++++ b/libstdc++-v3/crossconfig.m4
+@@ -88,6 +88,13 @@ case "${host}" in
+     AC_DEFINE(HAVE_HYPOT)
+     ;;
+ 
++  *-engineos*)
++    GLIBCXX_CHECK_COMPILER_FEATURES
++    GLIBCXX_CHECK_LINKER_FEATURES
++    GLIBCXX_CHECK_MATH_SUPPORT
++    GLIBCXX_CHECK_STDLIB_SUPPORT
++    ;;
++
+   *-freebsd*)
+     SECTION_FLAGS='-ffunction-sections -fdata-sections'
+     AC_SUBST(SECTION_FLAGS) 

@@ -8,6 +8,7 @@
 #include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
 #include "../arch/x86/cpu_info.h"
+#include "../arch/x86/locks.h"
 #include "../arch/x86/time.h"
 
 static volatile kernel_task_t kernel_task;
@@ -29,7 +30,7 @@ void __attribute__((noreturn)) sched_wait() {
         monitor(cpu_info_flat->wakeup_vector);
         if (*wakeup_vector == 0) mwait((sleep_state_t){.state = 0, .substate = 0});
 #else
-        thread_locked (__ATOMIC_SEQ_CST) ap_waiting_bitfield |= (1 << cpu_info->lapic_id);
+        thread_locked ap_waiting_bitfield |= (1 << cpu_info->lapic_id);
         sleep();
 #endif
         if (likely(kernel_task.task_ready)) sched_run_kernel_task();
@@ -40,7 +41,7 @@ int sched_run_kernel_task() {
     kernel_task_t task;
     int ret = -1;
 
-    thread_locked (__ATOMIC_SEQ_CST) {
+    thread_locked {
         task = kernel_task;
         kernel_task.task_ready = 0;
     }
@@ -64,7 +65,7 @@ static void sched_wakeup(size_t id) {
 }
 
 int sched_queue_kernel_task(kernel_task_sig_t task, void* args, size_t args_size) {
-    thread_locked (__ATOMIC_SEQ_CST) {
+    thread_locked {
         size_t next_ap = __builtin_ffsll(ap_waiting_bitfield) - 1;
         if (next_ap == -1ull) goto none_available;
 

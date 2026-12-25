@@ -9,6 +9,8 @@
 
 #include "../arch/x86/apic.h"
 
+bool panic_active = false;
+
 __attribute__((noreturn)) void panic(const char* fmt, ...) {
     static __attribute__((noinit)) char print_buf[MAX_KERNEL_PRINTF_LEN];
 
@@ -19,6 +21,8 @@ __attribute__((noreturn)) void panic(const char* fmt, ...) {
     for_all_gp_regs(mov_gp_reg_to_struct_member);
 
     x2apic_broadcast_ipi(AP_DIE_VECTOR, DEST_ALL_NON_SELF);
+
+    panic_active = true;
 
     debug_log_printf("SYSTEM: Kernel panic.\n");
 

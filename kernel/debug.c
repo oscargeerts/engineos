@@ -4,12 +4,12 @@
 #include "debug.h"
 #include "boot_info.h"
 #include "config.h"
-#include "macros.h"
 #include "print.h"
 
 #include "../arch/x86/asm.h"
 #include "../arch/x86/apic.h"
 #include "../arch/x86/cpu_info.h"
+#include "../arch/x86/locks.h"
 #include "../arch/x86/registers.h"
 #include "../arch/x86/time.h"
 
@@ -30,7 +30,7 @@ void debug_log_printf(const char* fmt, ...) {
     va_start(args, fmt);
 
 #if DEFERED_LOGGING
-    thread_locked (log_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (log_lock) {
         debug_log_buf_idx += sprintf(debug_log_buf + debug_log_buf_idx, "[T%d][%tm] ", cpu_info->lapic_id, system_clock_us());
         debug_log_buf_idx += vsprintf(debug_log_buf + debug_log_buf_idx, fmt, args);
     }
@@ -65,7 +65,7 @@ void debug_log_flush() {
 #if DEFERED_LOGGING
     char* boot_log = get_vaddr_kernel((paddr_t)boot_info->bootloader_log);
 
-    thread_locked (log_lock, __ATOMIC_RELAXED) {
+    thread_locked_global (log_lock) {
         debug_log_output(boot_log);
         debug_log_output(debug_log_buf);
     }

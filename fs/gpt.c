@@ -7,6 +7,7 @@
 #include "../kernel/macros.h"
 
 #include "../arch/x86/cpu_info.h"
+#include "../arch/x86/locks.h"
 #include "../arch/x86/time.h"
 #include "../arch/x86/vmm.h"
 
@@ -18,7 +19,7 @@ static gpt_partition_t* partition_table = NULL;
 int gpt_parse_partitions(dev_nvme_t* drive) {
     kernel_log("GPT: Parsing partitions of NVMe drive.");
 
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked {
         errorif(nvme_read(drive, &gpt_header, GPT_HEADER_LBA, 1) == -1, return -1, "GPT: Could not read GPT header.");
         kernel_log("GPT: %d partitions detected.", gpt_header.num_partitions);
 

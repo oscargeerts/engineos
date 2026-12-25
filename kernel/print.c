@@ -9,6 +9,7 @@
 #include "tty.h"
 
 #include "../arch/x86/cpu_info.h"
+#include "../arch/x86/locks.h"
 #include "../arch/x86/time.h"
 
 static void kp_newline();
@@ -78,7 +79,7 @@ int kp_printf(const char* fmt, ...) {
     va_start(args, fmt);
 
     int len;
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked {
         len = vsprintf(buf, fmt, args);
         kp_puts(buf);
     }
