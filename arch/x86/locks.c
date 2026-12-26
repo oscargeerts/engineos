@@ -16,5 +16,6 @@ void lock_acquire(tl_lock_t* tl_lock) {
 void lock_release(tl_lock_t* tl_lock) {
     int memmodel = (tl_lock->memmodel == __ATOMIC_SEQ_CST) ? __ATOMIC_SEQ_CST : __ATOMIC_RELEASE;
 
+    tl_lock->lock->lapic_id = -1ull;
     __atomic_clear(&tl_lock->lock->lock, memmodel);
 }

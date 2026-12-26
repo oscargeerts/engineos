@@ -7,6 +7,7 @@
 
 #include "../../kernel/config.h"
 #include "../../kernel/proc.h"
+#include "../../kernel/sched.h"
 
 // Flat version used only for taking address of member; far slower
 #define cpu_info ((__seg_gs cpu_info_t*)0)
@@ -18,6 +19,8 @@ typedef struct {
 
     bool is_bsp;
     size_t lapic_id;
+
+    kernel_task_t* curr_task;
 
     tcb_t* curr_proc;
 

@@ -28,7 +28,7 @@
 #define swapgs() __asm__ volatile("swapgs" ::: "memory");
 
 #define pause() __asm__ volatile("pause" ::: "memory")
-#define sleep() __asm__ volatile("sti; hlt; nop"); // nop present so idle threads appear sleeping to GDB
+#define sleep() __asm__ volatile("sti; hlt; nop" ::: "memory"); // nop present so idle threads appear sleeping to GDB
 
 #define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr) :: "memory")
 #define set_stack(ptr) __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(ptr) : "memory")

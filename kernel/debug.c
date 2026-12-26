@@ -35,7 +35,7 @@ void debug_log_printf(const char* fmt, ...) {
         debug_log_buf_idx += vsprintf(debug_log_buf + debug_log_buf_idx, fmt, args);
     }
 #else
-    thread_locked (__ATOMIC_RELAXED) {
+    thread_locked_global (log_lock) {
         static char buf[MAX_KERNEL_PRINTF_LEN];
         vsprintf(buf, fmt, args);
 
