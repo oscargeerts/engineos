@@ -11,6 +11,10 @@
 
 #define MSR_IA32_TSC_DEADLINE 0x6e0
 
+#define MSR_IA32_PM_ENABLE 0x770
+#define MSR_IA32_HWP_CAPABILITIES 0x771
+#define MSR_IA32_HWP_REQUEST 0x774
+
 #define MSR_X2APIC_BASE 0x800
 
 #define MSR_HV_X64_TSC_FREQUENCY 0x40000022
@@ -41,3 +45,40 @@ typedef union {
         uint64_t:32;
     };
 } msr_perf_select_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t hwp_enable:1;
+        uint64_t:63;
+    };
+} msr_ia32_pm_enable_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t highest_performance:8;
+        uint64_t guaranteed_performance:8;
+        uint64_t most_efficient_perf:8;
+        uint64_t lowest_performance:8;
+        uint64_t:32;
+    };
+} msr_ia32_hwp_capabilities_t;
+
+typedef union {
+    uint64_t raw;
+    struct {
+        uint64_t minimum_performance:8;
+        uint64_t maximum_performance:8;
+        uint64_t desired_performance:8;
+        uint64_t energy_performance_pref:8;
+        uint64_t activity_window:10;
+        uint64_t package_control:1;
+        uint64_t:16;
+        uint64_t activity_window_valid:1;
+        uint64_t epp_valid:1;
+        uint64_t desired_valid:1;
+        uint64_t maximum_valid:1;
+        uint64_t minimum_valid:1;
+    };
+} msr_ia32_hwp_request_t;

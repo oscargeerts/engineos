@@ -33,6 +33,15 @@ void efi_set_control_registers() {
 
     xcr0_t xcr0 = {.x87 = 1, .sse = 1, .avx = 1};
     xsetbv(0, xcr0.raw);
+
+#if HWP_ENABLED
+    wrmsr(MSR_IA32_PM_ENABLE, 1);
+    msr_ia32_hwp_capabilities_t hwp_cap = {.raw = rdmsr(MSR_IA32_HWP_CAPABILITIES)};
+    msr_ia32_hwp_request_t hwp_req = {.raw = rdmsr(MSR_IA32_HWP_REQUEST)};
+    hwp_req.maximum_performance = hwp_cap.highest_performance;
+    hwp_req.minimum_performance = hwp_cap.highest_performance;
+    wrmsr(MSR_IA32_HWP_REQUEST, hwp_req.raw);
+#endif
 }
 
 size_t TSC_get_frequency() {

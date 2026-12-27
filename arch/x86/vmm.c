@@ -52,8 +52,12 @@ void PF_handler(isr_stack_frame_t* stack_frame, uint64_t err_raw) {
     // VMM_PHYS_MEM_BASE + phys_mem_size to VMM_KERNEL_BASE_ADDR is MMIO
     // etc.
 
-    panic("Unhandled Page Fault at %x due to %s-mode %s %s page %x",
-        stack_frame->rip,
+    elf_sym_t symbol;
+    char* func_name = elf_find_symbol_name(&symbol, boot_info->kernel, stack_frame->rip);
+    size_t offset = (size_t)stack_frame->rip - symbol.value;
+
+    panic("Unhandled Page Fault at %x (%s+%d) due to %s-mode %s %s page %x",
+        stack_frame->rip, func_name, offset,
         err.user ? "user" : "kernel",
         err.write ? "write to" : (err.instruction_fetch ? "instruction fetch at" : "read from"),
         err.present ? "protected" : "non-present",

@@ -25,10 +25,10 @@
 #define PIC2_OFFSET 0x28
 
 typedef struct {
-    uint64_t rip;
+    void* rip;
     segment_selector_t cs;
     uint64_t rflags;
-    uint64_t rsp;
+    void* rsp;
     segment_selector_t ss;
 } isr_stack_frame_t;
 

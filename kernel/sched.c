@@ -22,10 +22,10 @@ void __attribute__((noreturn)) sched_wait() {
 
         thread_locked {
             entry = kt_queue + kt_queue_ctail;
-            entry->ap_id = cpu_info->lapic_id + 1;
-
             kt_queue_ctail = (kt_queue_ctail + 1) % (SCHED_KT_QUEUE_ENTRIES);
         }
+
+        entry->ap_id = cpu_info->lapic_id + 1;
 
 #if MONITOR_MWAIT
         entry->wakeup_vector = cpu_info_flat->wakeup_vector;
@@ -35,6 +35,7 @@ void __attribute__((noreturn)) sched_wait() {
 #else
         if (!entry->task_ready) sleep();
 #endif
+        // Guard here in case AP woken by interrupt instead of sched_wakeup
         if (entry->task_ready) sched_run_kernel_task(entry);
     }
 }

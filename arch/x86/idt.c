@@ -125,8 +125,12 @@ static void __attribute__((used)) ISR_dispatch(isr_stack_frame_t* stack_frame, u
     clac();
 
     if (ISR_dispatch_table[vector].raw == NULL) {
-        if (err == -1ull) panic("%s at %x", name, stack_frame->rip);
-        else panic("%s at %x with error code %x", name, stack_frame->rip, err);
+        elf_sym_t symbol;
+        char* func_name = elf_find_symbol_name(&symbol, boot_info->kernel, stack_frame->rip);
+        size_t offset = (size_t)stack_frame->rip - symbol.value;
+
+        if (err == -1ull) panic("%s at %x (%s+%d)", name, stack_frame->rip, func_name, offset);
+        else panic("%s at %x (%s+%d) with error code %x", name, stack_frame->rip, func_name, offset, err);
     }
 
     if (err == -1ull) ISR_dispatch_table[vector].isr_no_err(stack_frame);

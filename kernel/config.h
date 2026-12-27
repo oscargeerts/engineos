@@ -32,4 +32,6 @@
 #define NVIDIA_TU102 1
 
 #define DISPLAY_EDID 1
+
+#define HWP_ENABLED 1
 #endif
