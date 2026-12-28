@@ -14,6 +14,9 @@
 #define MONITOR_ALIGNMENT 0x40
 
 #define fence() __asm__ volatile("" ::: "memory")
+#define lfence() __asm__ volatile("lfence" ::: "memory")
+#define mfence() __asm__ volatile("mfence" ::: "memory")
+#define sfence() __asm__ volatile("sfence" ::: "memory")
 
 #define pushf() __asm__ volatile("pushf" ::: "memory")
 #define popf() __asm__ volatile("popf" ::: "memory", "cc")
@@ -211,20 +214,6 @@ static inline void monitor(vaddr_t wakeup_addr) {
 
 static inline void mwait(sleep_state_t sleep_state) {
     __asm__ volatile("mwait" :: "a"(sleep_state), "c"(0));
-}
-
-static inline void cpu_save_state(tcb_t* tcb) {
-    for_all_callee_saved_regs(push_gp_reg);
-    pushf();
-    save_stack(tcb->rsp);
-    xsaves(tcb->xsaves_buf);
-}
-
-static inline void cpu_load_state(tcb_t* tcb) {
-    xrstors(tcb->xsaves_buf);
-    set_stack(tcb->rsp);
-    popf();
-    for_all_callee_saved_regs(pop_gp_reg);
 }
 
 static inline uint64_t vmcall(uint64_t rax, uint64_t rbx, uint64_t rcx, uint64_t rdx, uint64_t rsi) {

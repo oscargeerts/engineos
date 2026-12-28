@@ -48,7 +48,8 @@ struct __attribute__((aligned(32))) tcb {
     pt_entry_t* pml4t;
     paddr_t cr3;
 
-    paddr_t rsp;
+    void* rsp;
+    void* kernel_rsp;
 
     void* xsaves_buf;
 };

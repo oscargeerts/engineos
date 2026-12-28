@@ -139,7 +139,9 @@ static void proc_free(tcb_t* tcb) {
 static size_t proc_spawn(tcb_t* new) {
     kernel_log("PROC: Spawning new process with PID %d.", new->pid);
 
-    cpu_save_state(cpu_info->curr_proc);
+    for_all_callee_saved_regs(push_gp_reg);
+    save_stack(cpu_info->curr_proc->rsp);
+    xsaves(cpu_info->curr_proc->xsaves_buf);
     cpu_info->curr_proc->cr3 = get_reg(cr3);
 
     set_reg(cr3, new->cr3);
@@ -180,7 +182,9 @@ size_t proc_exit(size_t code) {                                                 
     cpu_info->curr_proc = parent;
     cpu_info->kernel_rsp = parent->proc_kernel_stack + parent->proc_kernel_stack_size;
 
-    cpu_load_state(cpu_info->curr_proc);
+    xrstors(cpu_info->curr_proc->xsaves_buf);
+    set_stack(cpu_info->curr_proc->rsp);
+    for_all_callee_saved_regs(pop_gp_reg);
 
     proc_free(old_tcb);
 

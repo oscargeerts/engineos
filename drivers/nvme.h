@@ -304,8 +304,6 @@ typedef struct {
 
     size_t max_transfer_sectors;
 
-    //__attribute__((aligned(NVME_PAGE_SIZE))) nvme_submq_entry_t admin_submq_buf[NVME_QUEUE_SIZE];
-    //__attribute__((aligned(NVME_PAGE_SIZE))) nvme_compq_entry_t admin_compq_buf[NVME_QUEUE_SIZE];
     nvme_submq_entry_t* admin_submq_buf;
     nvme_compq_entry_t* admin_compq_buf;
     nvme_submq_t admin_submq;
@@ -315,7 +313,6 @@ typedef struct {
     nvme_submq_t* io_submq;
     nvme_compq_t* io_compq;
 
-    //__attribute__((aligned(NVME_PAGE_SIZE))) nvme_identify_controller_t nvme_info;
     nvme_identify_controller_t* nvme_info;
 } dev_nvme_t;
 

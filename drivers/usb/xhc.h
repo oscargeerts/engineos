@@ -27,16 +27,6 @@
 
 #define XHC_PORT_REGS_OFFSET 0x400
 
-#define XHC_EXT_CAP_RESERVED 0
-#define XHC_EXT_CAP_USB_LEGACY 1
-#define XHC_EXT_CAP_SUPPORTED_PROTOCOL 2
-#define XHC_EXT_CAP_EXT_POWER_MANAGEMENT 3
-#define XHC_EXT_CAP_IO_VIRTUALISATION 4
-#define XHC_EXT_CAP_MSG_INTERRUPT 5
-#define XHC_EXT_CAP_LOCAL_MEMORY 6
-#define XHC_EXT_CAP_USB_DEBUG_CAPABILITY 10
-#define XHC_EXT_CAP_EXT_MSG_INTERRUPT 17
-
 #define XHC_EP_TYPE_INTERRUPT_IN 7
 
 #define XHC_EVENT_CC_SUCCESS 1
@@ -253,7 +243,18 @@ typedef struct {
 typedef union {
     uint32_t raw;
     struct {
-        uint32_t capability_id:8;
+        enum : uint32_t {
+            XHC_EXT_CAP_RESERVED = 0,
+            XHC_EXT_CAP_USB_LEGACY = 1,
+            XHC_EXT_CAP_SUPPORTED_PROTOCOL = 2,
+            XHC_EXT_CAP_EXT_POWER_MANAGEMENT = 3,
+            XHC_EXT_CAP_IO_VIRTUALISATION = 4,
+            XHC_EXT_CAP_MSG_INTERRUPT = 5,
+            XHC_EXT_CAP_LOCAL_MEMORY = 6,
+            XHC_EXT_CAP_USB_DEBUG_CAPABILITY = 10,
+            XHC_EXT_CAP_EXT_MSG_INTERRUPT = 17,
+        } capability_id:8;
+
         uint32_t next:8;
         uint32_t capability_specific:16;
     };
