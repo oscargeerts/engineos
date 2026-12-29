@@ -142,7 +142,9 @@ static size_t proc_spawn(tcb_t* new) {
     for_all_callee_saved_regs(push_gp_reg);
     save_stack(cpu_info->curr_proc->rsp);
     xsaves(cpu_info->curr_proc->xsaves_buf);
+
     cpu_info->curr_proc->cr3 = get_reg(cr3);
+    cpu_info->curr_proc->child = new;
 
     set_reg(cr3, new->cr3);
     cpu_info->kernel_rsp = new->proc_kernel_stack + new->proc_kernel_stack_size;

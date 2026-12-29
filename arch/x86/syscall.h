@@ -22,4 +22,6 @@ size_t sys_alloc_pages(size_t n);
 size_t sys_free_pages(void* base, size_t alloc_size);
 size_t sys_rdmsr(uint32_t msr);
 
+size_t sys_switch_to_parent();
+size_t sys_switch_to_child();
 size_t sys_debug(char* str, size_t n);

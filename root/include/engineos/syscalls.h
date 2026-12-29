@@ -19,6 +19,8 @@
 // Debugging
 #define SYS_NOP -1ull
 #define SYS_DEBUG -2ull
+#define SYS_PARENT -3ull
+#define SYS_CHILD -4ull
 
 #define DEVICE_ID_KEYBOARD 0
 #define DEVICE_ID_DISPLAY 1

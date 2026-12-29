@@ -24,6 +24,7 @@ struct __attribute__((aligned(32))) tcb {
     pid_t pid;
     tcb_t* next;
     tcb_t* parent;
+    tcb_t* child;
 
     void* entry;
 

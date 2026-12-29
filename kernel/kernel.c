@@ -15,6 +15,7 @@
 #include "../arch/x86/apic.h"
 #include "../arch/x86/asm.h"
 #include "../arch/x86/cpu_info.h"
+#include "../arch/x86/ctx.h"
 #include "../arch/x86/gdt.h"
 #include "../arch/x86/idt.h"
 #include "../arch/x86/ioapic.h"

@@ -4,6 +4,7 @@
 
 #include "asm.h"
 #include "cpu_info.h"
+#include "ctx.h"
 #include "gdt.h"
 #include "locks.h"
 #include "time.h"
@@ -94,6 +95,8 @@ size_t __attribute__((used)) syscall(size_t rdi, size_t rsi, size_t rdx, size_t 
 
         case SYS_NOP: return 0;
         case SYS_DEBUG: return sys_debug((char*)rdi, rsi);
+        case SYS_PARENT: return sys_switch_to_parent();
+        case SYS_CHILD: return sys_switch_to_child();
     }
 
     (void)r10;
@@ -215,5 +218,15 @@ size_t sys_debug(char* str, size_t n) {
         kernel_log("P%d: %s", cpu_info->curr_proc->pid, buf);
     }
 
+    return 0;
+}
+
+size_t sys_switch_to_parent() {
+    ctx_switch(cpu_info->curr_proc, cpu_info->curr_proc->parent);
+    return 0;
+}
+
+size_t sys_switch_to_child() {
+    ctx_switch(cpu_info->curr_proc, cpu_info->curr_proc->child);
     return 0;
 }
