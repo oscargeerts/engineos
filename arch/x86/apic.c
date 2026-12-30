@@ -25,8 +25,6 @@ static void x2apic_enable();
 static void x2apic_broadcast_init_ipi();
 static void x2apic_broadcast_sipi();
 
-static size_t bsp_lapic_id;
-
 static size_t ap_bitfield;
 static size_t ap_initialised_bitfield;
 
@@ -41,7 +39,7 @@ bool all_aps_initialised() {
 }
 
 bool no_aps_initialised() {
-    return ap_initialised_bitfield == (1ull << bsp_lapic_id);
+    return ap_initialised_bitfield == (1ull << cpu_info->lapic_id);
 }
 
 void __attribute__((noreturn)) ap_start() {
@@ -118,10 +116,10 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
 
 static void x2apic_broadcast_init_ipi() {
 #if KVM
-    lapic_icr_t init_ipi = {.delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
+    lapic_icr_t init_ipi = {.delivery_mode = INIT};
     vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info->lapic_id), 0, 0, init_ipi.raw);
 #else
-    lapic_icr_t init_ipi = {.dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_INIT, .init_deassert = NO_DEASSERT};
+    lapic_icr_t init_ipi = {.delivery_mode = INIT, .dest_shorthand = ALL_NON_SELF};
     x2apic_write(icr, init_ipi.raw);
 #endif
 }
@@ -129,10 +127,10 @@ static void x2apic_broadcast_init_ipi() {
 static void x2apic_broadcast_sipi() {
     paddr_t vector = get_paddr_kernel((void*)ap_trampoline) >> 12;
 #if KVM
-    lapic_icr_t sipi = {.vector = vector, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
+    lapic_icr_t sipi = {.vector = vector, .delivery_mode = SIPI};
     vmcall(KVM_HC_SEND_IPI, ap_bitfield ^ (1 << cpu_info->lapic_id), 0, 0, sipi.raw);
 #else
-    lapic_icr_t sipi = {.vector = vector, .dest_type = DEST_ALL_NON_SELF, .delivery_mode = DELIVERY_SIPI, .init_deassert = NO_DEASSERT};
+    lapic_icr_t sipi = {.vector = vector, .delivery_mode = SIPI, .dest_shorthand = ALL_NON_SELF};
     x2apic_write(icr, sipi.raw);
 #endif
 }
@@ -164,16 +162,16 @@ int lapics_initialise(uint8_t lapics[], size_t num_lapics) {
 
 void x2apic_send_ipi(size_t lapic_id, uint8_t vector) {
 #if KVM
-    lapic_icr_t icr = {.vector = vector, .init_deassert = NO_DEASSERT};
+    lapic_icr_t icr = {.vector = vector};
     vmcall(KVM_HC_SEND_IPI, 1 << lapic_id, 0, 0, icr.raw);
 #else
-    lapic_icr_t ipi = {.vector = vector, .init_deassert = NO_DEASSERT, .ap_id = lapic_id};
+    lapic_icr_t ipi = {.vector = vector, .ap_id = lapic_id};
     x2apic_write(icr, ipi.raw);
 #endif
 }
 
-void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest) {
-    lapic_icr_t ipi = {.vector = vector, .dest_type = dest, .init_deassert = NO_DEASSERT};
+void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_shorthand_t dest) {
+    lapic_icr_t ipi = {.vector = vector, .dest_shorthand = dest};
     x2apic_write(icr, ipi.raw);
 }
 

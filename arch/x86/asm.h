@@ -30,6 +30,8 @@
 
 #define swapgs() __asm__ volatile("swapgs" ::: "memory");
 
+#define wbinvd() __asm__ volatile("wbinvd" ::: "memory");
+
 #define pause() __asm__ volatile("pause" ::: "memory")
 #define sleep() __asm__ volatile("sti; hlt; nop" ::: "memory"); // nop present so idle threads appear sleeping to GDB
 

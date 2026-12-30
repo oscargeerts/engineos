@@ -20,7 +20,7 @@ __attribute__((noreturn)) void panic(const char* fmt, ...) {
     gp_regs_t gp_regs;
     for_all_gp_regs(mov_gp_reg_to_struct_member);
 
-    x2apic_broadcast_ipi(AP_DIE_VECTOR, DEST_ALL_NON_SELF);
+    x2apic_broadcast_ipi(AP_DIE_VECTOR, ALL_NON_SELF);
 
     panic_active = true;
 

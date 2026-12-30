@@ -8,6 +8,8 @@
 [section .text_lowmem]
 [global ap_trampoline:function]
 ap_trampoline:
+    cli
+
     mov eax, ap_pml4t               ; Set cr3 to identity and higher half mapped page table
     mov cr3, eax
 
@@ -23,9 +25,7 @@ ap_trampoline:
     mov cr0, eax
 
     CODE_SEG equ code_desc - ap_gdt
-    DATA_SEG equ data_desc - ap_gdt
 
-    cli
     lgdt [ap_gdtr]
     jmp CODE_SEG:start_long_mode
 
@@ -37,25 +37,25 @@ start_long_mode:
 alignb 0x1000
 
 [global ap_pml4t:data PT_SIZE]
-ap_pml4t:                           ; 0x1000
+ap_pml4t:                           ; 0x6000
 dq ap_pdpt_low + 0x3
 times PT_ENTRIES - 2 dq 0
 dq ap_pdpt_high + 0x3
 
 [global ap_pdpt_low:data PT_SIZE]
-ap_pdpt_low:                        ; 0x2000
+ap_pdpt_low:                        ; 0x7000
 dq 0x183
 dq 0x40000183
 times PT_ENTRIES - 2 dq 0
 
 [global ap_pdpt_high:data PT_SIZE]
-ap_pdpt_high:                       ; 0x3000
+ap_pdpt_high:                       ; 0x8000
 times PT_ENTRIES - 2 dq 0
 dq 0x183
 dq 0x40000183
 
 [global ap_gdt:data (ap_gdtr - ap_gdt)]
-ap_gdt:                             ; 0x4000
+ap_gdt:                             ; 0x9000
 null_desc:
     dq 0
 code_desc:

@@ -15,12 +15,6 @@
 #define X2APIC_ENABLED 0x400
 #define XAPIC_ENABLED 0x800
 
-#define NO_DEASSERT 0b01
-#define DEASSERT 0b10
-
-#define DELIVERY_INIT 5
-#define DELIVERY_SIPI 6
-
 #define KVM_HC_KICK_CPU 5
 #define KVM_HC_SEND_IPI 10
 
@@ -40,12 +34,12 @@
 #define x2apic_write(reg, val) wrmsr(X2APIC_REG_MSR(reg), val)
 #endif
 
-typedef enum {
-    DEST_NONE = 0b00,
-    DEST_SELF = 0b01,
-    DEST_ALL = 0b10,
-    DEST_ALL_NON_SELF = 0b11,
-} lapic_dest_t;
+typedef enum : uint64_t {
+    NONE = 0b00,
+    SELF = 0b01,
+    ALL = 0b10,
+    ALL_NON_SELF = 0b11,
+} lapic_dest_shorthand_t;
 
 typedef union {
     uint32_t raw;
@@ -85,7 +79,7 @@ typedef union {
         uint32_t phase:1;
         uint32_t:1;
         uint32_t init_deassert:2;
-        uint32_t dest_type:3;
+        uint32_t dest_shorthand:3;
         uint32_t:0;
     };
 } lapic_icr1_t;
@@ -99,19 +93,44 @@ typedef union {
 } lapic_icr2_t;
 
 typedef union {
-    uint64_t raw;
-    struct {
+   uint64_t raw;
+   struct {
         uint64_t vector:8;
-        uint64_t delivery_mode:3;
-        uint64_t logical_dest:1;
-        uint64_t phase:1;
-        uint64_t:1;
-        uint64_t init_deassert:2;
+
+        enum : uint64_t {
+            FIXED = 0b000,
+            LOWEST_PRIORITY = 0b001,
+            SMI = 0b010,
+            NMI = 0b100,
+            INIT = 0b101,
+            SIPI = 0b110,
+            EXTINT = 0b111,
+        } delivery_mode:3;
+
+        enum : uint64_t {
+            PHYSICAL = 0,
+            LOGICAL = 1,
+        } destination_mode:1;
+
         uint64_t:2;
-        uint64_t dest_type:3;
-        uint64_t:11;
+
+        enum : uint64_t {
+            DEASSERT = 0,
+            ASSERT = 1,
+        } level:1;
+
+        enum : uint64_t {
+            EDGE = 0,
+            LEVEL = 1,
+        } trigger_mode:1;
+
+        uint64_t:2;
+
+        lapic_dest_shorthand_t dest_shorthand:2;
+
+        uint64_t:12;
         uint64_t ap_id:32;
-    };
+   };
 } lapic_icr_t;
 
 typedef union {
@@ -225,7 +244,7 @@ void __attribute__((noreturn)) ap_start();
 int lapics_initialise(uint8_t lapics[], size_t num_lapics);
 
 void x2apic_send_ipi(size_t lapic_id, uint8_t vector);
-void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_t dest);
+void x2apic_broadcast_ipi(uint8_t vector, lapic_dest_shorthand_t dest);
 void x2apic_install_msi_x_interrupt(volatile msi_x_table_entry_t* entry, size_t vector);
 void x2apic_send_eoi();
 
