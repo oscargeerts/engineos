@@ -33,7 +33,7 @@
 boot_info_t* boot_info;
 EFI_SYSTEM_TABLE* efi_system_table;
 
-static __attribute__((noinit)) cpu_info_t bsp_cpu_info;
+static cpu_info_t bsp_cpu_info;
 
 __attribute__ ((noreturn)) void die() {
     for (;;) __asm__ volatile("cli; hlt");
@@ -68,6 +68,7 @@ int kernel_main(boot_info_t* boot_info_ptr) {
     boot_info = get_vaddr_kernel((paddr_t)boot_info_ptr);
     boot_info->kernel = get_vaddr_kernel((paddr_t)boot_info->kernel);
 
+    wrgsbase_kernel(0);
     wrgsbase(&bsp_cpu_info);
     cpu_info->is_bsp = true;
     cpu_info->lapic_id = cpuid(1, 0, ebx) >> 24;

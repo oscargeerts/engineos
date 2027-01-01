@@ -27,16 +27,18 @@ void __attribute__((noreturn)) sched_wait() {
 
         entry->ap_id = cpu_info->lapic_id + 1;
 
+        while (!entry->task_ready) {
 #if MONITOR_MWAIT
-        entry->wakeup_vector = cpu_info_flat->wakeup_vector;
-        *entry->wakeup_vector = 0;
-        monitor((void*)entry->wakeup_vector);
-        if (*entry->wakeup_vector == 0) mwait((sleep_state_t){.state = 0, .substate = 0});
+            entry->wakeup_vector = cpu_info_flat->wakeup_vector;
+            *entry->wakeup_vector = 0;
+            monitor((void*)entry->wakeup_vector);
+            while (*entry->wakeup_vector == 0) mwait((sleep_state_t){.state = 0, .substate = 0});
 #else
-        if (!entry->task_ready) sleep();
+            sleep();
 #endif
-        // Guard here in case AP woken by interrupt instead of sched_wakeup
-        if (entry->task_ready) sched_run_kernel_task(entry);
+        }
+
+        sched_run_kernel_task(entry);
     }
 }
 
