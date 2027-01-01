@@ -496,23 +496,19 @@ static int xhc_get_device_context(size_t port) {
 }
 
 static int xhc_initialise_device(int port) {
-    // QEMU handles port events synchronously; if CCS is zero after controller start there's no device
-    if (QEMU && xhc_port_regs[port].portsc.ccs == 0) return -1;
-
-    spin_while_timeout_ms(xhc_port_regs[port].portsc.ccs == 0, 100);
-    error_if_timeout(return -1, "USB: No device on port %d.", port);
+    if (xhc_port_regs[port].portsc.ccs == 0) return -1;
 
     if (xhc_port_regs[port].portsc.csc) portsc_write(port, .csc = 1); // RW1C
 
     kernel_log("USB: USB %d.%d device found on port %d.", port_info[port].major_version, port_info[port].minor_version, port);
 
-    errorif(xhc_reset_port(port) == -1, return -1, "USB: Failed to reset port %d.");
-    errorif(xhc_enable_slot(port) == -1, return -1, "USB: Failed to enable port %d.");
-    errorif(xhc_allocate_transfer_ring(&port_info[port].transfer_ring) == -1, return -1, "USB: Failed to allocate transfer ring to port %d.");
-    errorif(xhc_get_device_context(port) == -1, return -1, "USB: Failed to get device context of port %d.");
-    errorif(usb_get_device_descriptor(port) == -1, return -1, "USB: Failed to get device descriptor of port %d.");
-    errorif(usb_get_configuration_descriptors(port) == -1, return -1, "USB: Failed to get configuration descriptors of port %d.");
-    errorif(usb_parse_device_descriptors(port) == -1, return -1, "USB: Failed to parse device descriptors of port %d.");
+    errorif(xhc_reset_port(port) == -1, return -1, "USB: Failed to reset port %d.", port);
+    errorif(xhc_enable_slot(port) == -1, return -1, "USB: Failed to enable port %d.", port);
+    errorif(xhc_allocate_transfer_ring(&port_info[port].transfer_ring) == -1, return -1, "USB: Failed to allocate transfer ring to port %d.", port);
+    errorif(xhc_get_device_context(port) == -1, return -1, "USB: Failed to get device context of port %d.", port);
+    errorif(usb_get_device_descriptor(port) == -1, return -1, "USB: Failed to get device descriptor of port %d.", port);
+    errorif(usb_get_configuration_descriptors(port) == -1, return -1, "USB: Failed to get configuration descriptors of port %d.", port);
+    errorif(usb_parse_device_descriptors(port) == -1, return -1, "USB: Failed to parse device descriptors of port %d.", port);
 
     return 0;
 }

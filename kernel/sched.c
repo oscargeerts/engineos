@@ -31,10 +31,12 @@ void __attribute__((noreturn)) sched_wait() {
 #if MONITOR_MWAIT
             entry->wakeup_vector = cpu_info_flat->wakeup_vector;
             *entry->wakeup_vector = 0;
-            monitor((void*)entry->wakeup_vector);
-            while (*entry->wakeup_vector == 0) mwait((sleep_state_t){.state = 0, .substate = 0});
+            while (*entry->wakeup_vector == 0) {
+                monitor((void*)entry->wakeup_vector);
+                mwait((sleep_state_t){.state = 0, .substate = 0});
+            }
 #else
-            sleep();
+            hlt();
 #endif
         }
 

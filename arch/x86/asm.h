@@ -4,10 +4,7 @@
 #include <stdint.h>
 
 #include "gdt.h"
-#include "registers.h"
 #include "vmm.h"
-
-#include "../../kernel/proc.h"
 
 #define CACHE_LINE_SIZE 0x40
 
@@ -33,7 +30,7 @@
 #define wbinvd() __asm__ volatile("wbinvd" ::: "memory");
 
 #define pause() __asm__ volatile("pause" ::: "memory")
-#define sleep() __asm__ volatile("sti; hlt; nop" ::: "memory"); // nop present so idle threads appear sleeping to GDB
+#define hlt() __asm__ volatile("hlt; nop" ::: "memory"); // nop present so idle threads appear sleeping to GDB
 
 #define save_stack(ptr) __asm__ volatile("mov %0, rsp" : "=r"(ptr) :: "memory")
 #define set_stack(ptr) __asm__ volatile("mov rsp, %0; mov rbp, %0" :: "r"(ptr) : "memory")
@@ -230,4 +227,8 @@ static inline uint64_t vmcall(uint64_t rax, uint64_t rbx, uint64_t rcx, uint64_t
 
 static inline void movnti(uint32_t* dst, uint32_t val) {
     __asm__ volatile("movnti dword ptr [%0], %1" :: "D"(dst), "S"(val));
+}
+
+static inline void lock_bts(volatile uint64_t* addr, uint64_t bit) {
+    __asm__ volatile("lock bts %0, %1" : "+m"(*addr) : "Ir"(bit));
 }

@@ -95,7 +95,8 @@ void __attribute__((noreturn)) ap_start() {
     x2apic_write(sivr, ((lapic_sivr_t){.spurious_vector = SPURIOUS_VECTOR, .apic_enable = 1}.raw));
     x2apic_write(tpr, 0);
 
-    thread_locked ap_initialised_bitfield |= (1 << lapic_id);
+    lock_bts(&ap_initialised_bitfield, lapic_id);
+    sti();
     sched_wait();
 }
 
@@ -104,7 +105,7 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
         ap_bitfield |= 1 << lapics[i];
     }
 
-    ap_initialised_bitfield |= (1 << cpu_info->lapic_id);
+    ap_initialised_bitfield = (1 << cpu_info->lapic_id);
 
     kernel_cr3 = get_reg(cr3);
     kernel_idtr = sidt();
