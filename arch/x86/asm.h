@@ -232,3 +232,9 @@ static inline void movnti(uint32_t* dst, uint32_t val) {
 static inline void lock_bts(volatile uint64_t* addr, uint64_t bit) {
     __asm__ volatile("lock bts %0, %1" : "+m"(*addr) : "Ir"(bit));
 }
+
+static inline bool lock_cmpxchg(volatile uint64_t *ptr, uint64_t *expected, uint64_t val) {
+    bool success;
+    __asm__ volatile("lock cmpxchg %1, %3" : "=@ccz"(success), "+m"(*ptr), "+a"(*expected) : "r"(val) : "memory", "cc");
+    return success;
+}

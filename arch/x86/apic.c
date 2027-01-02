@@ -1,7 +1,6 @@
 #include <stddef.h>
 
 #include "apic.h"
-#include "acpi.h"
 #include "asm.h"
 #include "cpu_info.h"
 #include "gdt.h"
@@ -12,7 +11,6 @@
 #include "vmm.h"
 
 #include "../../kernel/config.h"
-#include "../../kernel/elf.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
 #include "../../kernel/sched.h"
@@ -31,8 +29,8 @@ static size_t ap_initialised_bitfield;
 static paddr_t kernel_cr3;
 static idtr_t kernel_idtr;
 
-static uint8_t (*ap_stacks)[PAGE_SIZE_4KB];
-static cpu_info_t** ap_cpu_infos;
+static __attribute__((noinit)) uint8_t (*ap_stacks)[PAGE_SIZE_4KB];
+static __attribute__((noinit)) cpu_info_t* ap_cpu_infos[MAX_LAPICS];
 
 bool all_aps_initialised() {
     return ap_bitfield == ap_initialised_bitfield;
@@ -79,6 +77,7 @@ void __attribute__((noreturn)) ap_start() {
     wrgsbase_kernel(0);
     wrgsbase(ap_cpu_infos[lapic_id]);
 
+    memset(cpu_info_flat, 0, sizeof(cpu_info_t));
     cpu_info->is_bsp = false;
     cpu_info->lapic_id = lapic_id;
     cpu_info->kernel_rsp = ap_stacks[lapic_id + 1];
@@ -112,10 +111,8 @@ static void ap_load_info(uint8_t lapics[], size_t num_lapics) {
 
     ap_stacks = VMM_alloc_pages_kernelmode(num_lapics, PAGE_SIZE_4KB);
 
-    ap_cpu_infos = VMM_alloc_pages_kernelmode(num_pages(num_lapics * sizeof(cpu_info_t*)), PAGE_SIZE_4KB);
     for (size_t i = 0; i < num_lapics; i++) {
         ap_cpu_infos[i] = VMM_alloc_pages_kernelmode(num_pages(sizeof(cpu_info_t)), PAGE_SIZE_4KB);
-        memset(ap_cpu_infos[i], 0, sizeof(cpu_info_t));
     }
 }
 

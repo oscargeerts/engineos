@@ -5,12 +5,11 @@
 #include "idt.h"
 #include "msr.h"
 
-#include "../../kernel/debug.h"
 #include "../../kernel/macros.h"
 
 #include "../../drivers/pci.h"
 
-#define MAX_LAPICS 64
+#define MAX_LAPICS 256
 
 #define X2APIC_ENABLED 0x400
 #define XAPIC_ENABLED 0x800
@@ -35,7 +34,7 @@
 #endif
 
 typedef enum : uint64_t {
-    NONE = 0b00,
+    DEST_NONE = 0b00,
     SELF = 0b01,
     ALL = 0b10,
     ALL_NON_SELF = 0b11,

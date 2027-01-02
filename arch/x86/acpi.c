@@ -3,7 +3,6 @@
 
 #include "acpi.h"
 #include "apic.h"
-#include "asm.h"
 #include "ioapic.h"
 #include "iommu.h"
 #include "time.h"
@@ -12,7 +11,6 @@
 #include "../../kernel/config.h"
 #include "../../kernel/kernel.h"
 #include "../../kernel/memory.h"
-#include "../../kernel/sched.h"
 
 #include "../../drivers/pci.h"
 
@@ -70,7 +68,7 @@ static int ACPI_parse_MADT() {
     kernel_log("ACPI: Parsing MADT...");
 
     size_t num_lapics = 0;
-    uint8_t lapics[MAX_LAPICS];
+    static uint8_t lapics[MAX_LAPICS];
 
     acpi_madt_field_hdr_t* start = (void*)(madt + 1);
     acpi_madt_field_hdr_t* end = (void*)madt + madt->hdr.length;

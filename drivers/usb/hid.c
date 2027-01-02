@@ -73,7 +73,7 @@ void usb_queue_keyboard_buf_trb() {
 
     paddr_t buf_paddr = get_paddr(&keyboard_event_buf[keyboard_tr.tail]);
     xhc_normal_trb_t normal = {
-        .trb_type = XHC_TRB_TYPE_NORMAL, .data_buffer_paddr = buf_paddr, .trb_transfer_length = 8, .ioc = 1, .isp = 1, .c = keyboard_tr.rcs
+        .trb_type = NORMAL, .data_buffer_paddr = buf_paddr, .trb_transfer_length = 8, .ioc = 1, .isp = 1, .c = keyboard_tr.rcs
     };
 
     keyboard_tr.buf[keyboard_tr.tail++] = normal.raw;
@@ -126,10 +126,10 @@ int usb_initialise_keyboard(int port, usb_interface_descriptor_t* kb_intr) {
     xhc_configure_endpoint(port, get_paddr(input_ctx));
 
     xhc_setup_stage_trb_t setup = {
-        .trb_type = XHC_TRB_TYPE_SETUP_STAGE, .trb_transfer_length = 8, .idt = 1,
+        .trb_type = SETUP_STAGE, .trb_transfer_length = 8, .idt = 1,
         .b_request = USB_REQ_SET_CONFIGURATION, .w_value = 1, .c = 1,
     };
-    xhc_status_stage_trb_t status = {.trb_type = XHC_TRB_TYPE_STATUS_STAGE, .ioc = 1, .c = 1, .dir = 1};
+    xhc_status_stage_trb_t status = {.trb_type = STATUS_STAGE, .ioc = 1, .c = 1, .dir = 1};
 
     xhc_trb_ring_t* ep0_ring = &port_info[port].transfer_ring;
     ep0_ring->buf[ep0_ring->tail++] = setup.raw;

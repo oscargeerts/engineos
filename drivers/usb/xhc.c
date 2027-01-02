@@ -66,7 +66,7 @@ void xhc_interrupt_handler(isr_stack_frame_t* stack_frame) {
         }
 
         switch (event.control.trb_type) {
-            case XHC_TRB_TYPE_TRANSFER_EVENT:
+            case TRANSFER_EVENT:
                 xhc_transfer_event_trb_t transfer_event = {event};
                 if (transfer_event.slot_id != kb_slot || transfer_event.endpoint_id != kb_endpoint) break;
 
@@ -77,6 +77,12 @@ void xhc_interrupt_handler(isr_stack_frame_t* stack_frame) {
                 xhc_doorbells[kb_slot].db_target = kb_endpoint;
 
                 usb_handle_keyboard_event(*transfer);
+                break;
+            case COMMAND_COMPLETION_EVENT:
+                xhc_command_completion_event_trb_t cc_event = {event};
+                kernel_log("USB: Command %x completed with code %d.", cc_event.command_trb_pointer, cc_event.completion_code);
+                break;
+            case PORT_STATUS_CHANGE_EVENT:
                 break;
             default:
                 kernel_log("USB: Unhandled event of type %d.", event.control.trb_type);
@@ -164,7 +170,7 @@ static void xhc_initialise_cmd_ring() {
     // Set final slot in command ring to Link TRB pointing to start of command ring
     cmd_ring.buf[XHC_CMD_RING_ENTRIES - 1] = (xhc_link_trb_t){
         .ring_segment_pointer = cmd_ring_paddr,
-        .trb_type = XHC_TRB_TYPE_LINK,
+        .trb_type = LINK,
         .c = 1,
         .tc = 1,
     }.raw;
@@ -301,7 +307,7 @@ int xhc_poll_transfer_event(xhc_trb_ring_t* ring, xhc_command_completion_event_t
         xhc_advance_event_ring_tail(ring);
 
         switch (curr->control.trb_type) {
-            case XHC_TRB_TYPE_TRANSFER_EVENT:
+            case TRANSFER_EVENT:
                 ret->raw = *curr;
                 return 0;
             default:
@@ -320,7 +326,7 @@ int xhc_poll_completion_event(xhc_trb_ring_t* ring, xhc_command_completion_event
         xhc_advance_event_ring_tail(ring);
 
         switch (curr->control.trb_type) {
-            case XHC_TRB_TYPE_COMMAND_COMPLETION_EVENT:
+            case COMMAND_COMPLETION_EVENT:
                 ret->raw = *curr;
                 return 0;
             default:
@@ -365,7 +371,7 @@ xhc_command_completion_event_trb_t xhc_send_controller_command(xhc_trb_t* trb) {
 
 int xhc_enable_slot(size_t port) {
     xhc_enable_slot_command_trb_t trb = {
-        .trb_type = XHC_TRB_TYPE_ENABLE_SLOT,
+        .trb_type = ENABLE_SLOT,
         .slot_type = port_info[port].slot_type
     };
 
@@ -381,7 +387,7 @@ int xhc_address_device(size_t port, paddr_t input_ctx_paddr) {
     xhc_address_device_trb_t trb = {
         .input_ctx_ptr = input_ctx_paddr,
         .bsr = 0,
-        .trb_type = XHC_TRB_TYPE_ADDRESS_DEVICE,
+        .trb_type = ADDRESS_DEVICE,
         .slot = port_info[port].slot
     };
 
@@ -395,7 +401,7 @@ int xhc_address_device(size_t port, paddr_t input_ctx_paddr) {
 int xhc_configure_endpoint(size_t port, paddr_t input_ctx_paddr) {
     xhc_configure_endpoint_trb_t trb = {
         .input_ctx_ptr = input_ctx_paddr,
-        .trb_type = XHC_TRB_TYPE_CONFIGURE_ENDPOINT,
+        .trb_type = CONFIGURE_ENDPOINT,
         .slot_id = port_info[port].slot,
     };
 
@@ -448,7 +454,7 @@ int xhc_allocate_transfer_ring(xhc_trb_ring_t* ret) {
     // Set final slot in ring to Link TRB pointing to start of ring
     transfer_ring_buf[XHC_CMD_RING_ENTRIES - 1] = (xhc_link_trb_t){
         .ring_segment_pointer = get_paddr_mmio(transfer_ring_buf),
-        .trb_type = XHC_TRB_TYPE_LINK,
+        .trb_type = LINK,
         .c = 1,
         .tc = 1,
     }.raw;

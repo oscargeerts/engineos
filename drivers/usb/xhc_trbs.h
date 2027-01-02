@@ -6,19 +6,22 @@
 
 #include "../../arch/x86/pmm.h"
 
-#define XHC_TRB_TYPE_NONE 0
-#define XHC_TRB_TYPE_NORMAL 1
-#define XHC_TRB_TYPE_SETUP_STAGE 2
-#define XHC_TRB_TYPE_DATA_STAGE 3
-#define XHC_TRB_TYPE_STATUS_STAGE 4
-#define XHC_TRB_TYPE_LINK 6
-#define XHC_TRB_TYPE_NOP 8
-#define XHC_TRB_TYPE_ENABLE_SLOT 9
-#define XHC_TRB_TYPE_DISABLE_SLOT 10
-#define XHC_TRB_TYPE_ADDRESS_DEVICE 11
-#define XHC_TRB_TYPE_CONFIGURE_ENDPOINT 12
-#define XHC_TRB_TYPE_TRANSFER_EVENT 32
-#define XHC_TRB_TYPE_COMMAND_COMPLETION_EVENT 33
+typedef enum : uint32_t {
+    TRB_TYPE_NONE = 0,
+    NORMAL = 1,
+    SETUP_STAGE = 2,
+    DATA_STAGE = 3,
+    STATUS_STAGE = 4,
+    LINK = 6,
+    NOP = 8,
+    ENABLE_SLOT = 9,
+    DISABLE_SLOT = 10,
+    ADDRESS_DEVICE = 11,
+    CONFIGURE_ENDPOINT = 12,
+    TRANSFER_EVENT = 32,
+    COMMAND_COMPLETION_EVENT = 33,
+    PORT_STATUS_CHANGE_EVENT = 34,
+} xhc_trb_type_t;
 
 typedef struct {
     uint64_t parameter;
@@ -29,7 +32,7 @@ typedef struct {
             uint32_t c:1;
             uint32_t ent:1;
             uint32_t avl:8;
-            uint32_t trb_type:6;
+            xhc_trb_type_t trb_type:6;
             uint32_t control:16;
         };
     } control;
@@ -53,7 +56,7 @@ typedef union {
         uint32_t immediate_data:1;
         uint32_t:2;
         uint32_t bei:1;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t:0;
     };
 } xhc_normal_trb_t;
@@ -77,7 +80,7 @@ typedef union {
         uint32_t ioc:1;
         uint32_t idt:1;
         uint32_t:3;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t transfer_type:2;
         uint32_t:0;
     };
@@ -100,7 +103,7 @@ typedef union {
         uint32_t ioc:1;
         uint32_t immediate_data:1;
         uint32_t:3;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t dir:1;
         uint32_t:0;
     };
@@ -120,7 +123,7 @@ typedef union {
         uint32_t ch:1;
         uint32_t ioc:1;
         uint32_t:4;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t dir:1;
         uint32_t:0;
     };
@@ -140,7 +143,7 @@ typedef union {
         uint32_t ch:1;
         uint32_t ioc:1;
         uint32_t:4;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t:16;
     };
 } xhc_link_trb_t;
@@ -153,7 +156,7 @@ typedef union {
         uint32_t:32;
         uint32_t c:1;
         uint32_t:9;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t slot_type:5;
         uint32_t:11;
     };
@@ -169,7 +172,7 @@ typedef union {
         uint32_t c:1;
         uint32_t:8;
         uint32_t bsr:1;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t:8;
         uint32_t slot:8;
     };
@@ -185,7 +188,7 @@ typedef union {
         uint32_t c:1;
         uint32_t:8;
         uint32_t decnofigure:1;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t:8;
         uint32_t slot_id:8;
     };
@@ -203,7 +206,7 @@ typedef union {
         uint32_t:1;
         uint32_t ed:1;
         uint32_t:7;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t endpoint_id:4;
         uint32_t:4;
         uint32_t slot_id:8;
@@ -220,8 +223,26 @@ typedef union {
 
         uint32_t c:1;
         uint32_t:9;
-        uint32_t trb_type:6;
+        xhc_trb_type_t trb_type:6;
         uint32_t vf_id:8;
         uint32_t slot_id:8;
     };
 } xhc_command_completion_event_trb_t;
+
+typedef union {
+    xhc_trb_t raw;
+    struct {
+        uint32_t:24;
+        uint32_t port_id:8;
+
+        pad_bytes(4);
+
+        uint32_t:24;
+        uint32_t completion_code:8;
+
+        uint32_t c:1;
+        uint32_t:9;
+        xhc_trb_type_t trb_type:6;
+        uint32_t:16;
+    };
+} xhc_port_status_change_event_trb;
